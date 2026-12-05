@@ -51,4 +51,15 @@ describe('oledCodegen (FR-DEV-14)', () => {
   it('declLine throws a descriptive error for an unrecognized bus', () => {
     expect(() => oledCodegen.declLine('SPI9')).toThrow(/SPI9/);
   });
+
+  // FR-DEV-46: libDaisy's OledDisplay::Init(Config) has no default argument;
+  // a default-constructed Config calls the transport's Defaults().
+  it('emits an init line that compiles against real libDaisy', () => {
+    expect(oledCodegen.initLines()).toEqual(['  ds_ide_oled.Init(decltype(ds_ide_oled)::Config());']);
+  });
+
+  it('isInitLine still recognises the legacy argument-less init line', () => {
+    expect(oledCodegen.isInitLine('  ds_ide_oled.Init();')).toBe(true);
+  });
 });
+

@@ -39,7 +39,7 @@ Most SSD1306 modules are 4-pin I2C, but a new OLED is placed on SPI1.
 
 ---
 
-### [ ] fix: Generate an OLED init that compiles against real libDaisy (FR-DEV-46)
+### [x] fix: Generate an OLED init that compiles against real libDaisy (FR-DEV-46)
 
 The codegen emits `ds_ide_oled.Init();`, but libDaisy's `OledDisplay::Init(Config)` has no default argument, so the project does not build for hardware; the shim hides this with `= Config()`.
 

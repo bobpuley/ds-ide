@@ -67,8 +67,16 @@ const base = makeSimplePeripheralCodegen({
   initLinePrefixes: [INIT_PREFIX],
 });
 
+// FR-DEV-46: libDaisy's OledDisplay::Init(Config) has no default argument.
+// A default-constructed Config runs the transport's Defaults(), which wires
+// exactly the pins the Wiring Editor shows for either bus, so the line is
+// bus-invariant. It keeps the INIT_PREFIX, so isInitLine also matches the
+// legacy `ds_ide_oled.Init();` and a toggle/bus switch replaces it.
+const INIT_LINE = `${INIT_PREFIX}decltype(${OLED_NAME})::Config());`;
+
 export const oledCodegen: PeripheralCodegenStrategy = {
   ...base,
+  initLines: () => [INIT_LINE],
   declLine,
   isDeclLine,
   busOfDeclLine,

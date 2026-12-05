@@ -31,7 +31,7 @@ The [`midi-synth`](../midi-synth) example plus a 128 by 64 OLED display that dra
 ## Limits to know about
 
 - The emulator's OLED has no text, no fonts and no line or rectangle helpers, only single pixels. Code that uses `WriteString()` or `DrawLine()` from the real libDaisy will not build here yet.
-- The example uses the SPI display bus. Pins D7 to D10 are used by it, so avoid them for other controls.
+- The example uses the 4-wire SPI display bus: D7 CS, D8 SCK, D9 DC, D10 MOSI and D30 RESET. Avoid those pins for other controls. A new OLED you add yourself defaults to I2C1 (D11 SCL, D12 SDA).
 
 ## Files
 

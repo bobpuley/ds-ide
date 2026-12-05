@@ -21,12 +21,8 @@
 // effect on shim behavior, which is identical across buses.
 namespace daisy {
 
+// Names as declared in libDaisy v8.1.0's dev/oled_ssd130x.h (FR-DEV-46).
 struct SSD130x4WireSpi128x64Driver {};
-// ⚠️ ASSUMPTION: this I2C driver type name follows real libDaisy's SPI
-// driver naming convention but is unconfirmed against a real
-// dev/oled_ssd130x.h header (not present in this project's corpus) — verify
-// before a hardware build with I2C-mode OLED is attempted. Doesn't affect
-// emulator behavior, only real-hardware source compatibility.
 struct SSD130xI2c128x64Driver {};
 
 // Emits an `oledFrame` IPC message carrying the current framebuffer, base64
@@ -53,7 +49,9 @@ public:
         void Defaults() {}
     };
 
-    void Init(const Config& config = Config()) {
+    // FR-DEV-46: same signature as libDaisy (no default argument), so a call
+    // that would not compile on hardware does not compile here either.
+    void Init(const Config& config) {
         (void)config;
         std::memset(buffer_, 0, sizeof(buffer_));
     }

@@ -108,3 +108,32 @@ describe('peripheralEditText (FR-UDM-7)', () => {
       .toBe(removePeripheralInitFromSource(removePeripheralFromSource(on, 'oled'), 'oled'));
   });
 });
+
+// FR-DEV-46: an OLED written by an earlier version has `ds_ide_oled.Init();`.
+describe('legacy OLED init line (FR-DEV-46)', () => {
+  const LEGACY = [
+    '// ds-ide:peripherals:begin',
+    '  OledDisplay<SSD130x4WireSpi128x64Driver> ds_ide_oled;',
+    '// ds-ide:peripherals:end',
+    'int main() {',
+    '// ds-ide:peripherals:init:begin',
+    '  ds_ide_oled.Init();',
+    '// ds-ide:peripherals:init:end',
+    '}',
+    '',
+  ].join('\n');
+
+  it('switching the bus replaces it with the libDaisy-compatible init', () => {
+    const off = peripheralEditText(LEGACY, 'oled', false);
+    const on = peripheralEditText(off, 'oled', true, 'I2C1');
+    expect(on).not.toContain('ds_ide_oled.Init();');
+    expect(on).toContain('  ds_ide_oled.Init(decltype(ds_ide_oled)::Config());');
+    expect(on).toContain('  OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;');
+  });
+
+  it('disabling removes it', () => {
+    const off = peripheralEditText(LEGACY, 'oled', false);
+    expect(off).not.toContain('ds_ide_oled');
+  });
+});
+
