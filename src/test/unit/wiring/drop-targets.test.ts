@@ -96,8 +96,8 @@ describe('computeDropTargets (FR-UDM-6)', () => {
     it('oled has one lane per candidate bus', () => {
       const t = computeDropTargets('oled', PIN_DEFS, EMPTY);
       expect(t.map(x => [x.kind, x.bus, x.pins])).toEqual([
-        ['lane', 'SPI1', [7, 8, 9, 10, 30]],
         ['lane', 'I2C1', [11, 12]],
+        ['lane', 'SPI1', [7, 8, 9, 10, 30]],
       ]);
     });
 
@@ -145,7 +145,7 @@ describe('computeDropTargets (FR-UDM-6)', () => {
     it('a disabled peripheral in the display states does not count as occupying', () => {
       const off = { ...enabled('oled', 'SPI1'), enabled: false };
       expect(computeDropTargets('oled', PIN_DEFS, { wiredPins: [], peripherals: [off] }).map(x => x.bus))
-        .toEqual(['SPI1', 'I2C1']);
+        .toEqual(['I2C1', 'SPI1']);
       expect(startPins(computeDropTargets('led', PIN_DEFS, { wiredPins: [], peripherals: [off] }))).toContain(7);
     });
   });

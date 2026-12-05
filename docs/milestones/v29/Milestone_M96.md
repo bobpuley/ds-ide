@@ -25,7 +25,7 @@ The SPI1 footprint is derived from the generic `SPI1_*` pins, so D9 is shown as 
 
 ---
 
-### [ ] fix: Default a new OLED to I2C1 (FR-DEV-46)
+### [x] fix: Default a new OLED to I2C1 (FR-DEV-46)
 
 Most SSD1306 modules are 4-pin I2C, but a new OLED is placed on SPI1.
 

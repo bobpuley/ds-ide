@@ -17,20 +17,17 @@ import { makeSimplePeripheralCodegen } from './shared';
 
 const OLED_NAME = 'ds_ide_oled';
 
-// ⚠️ ASSUMPTION: 'SSD130x4WireSpi128x64Driver' is confirmed against the one
-// real corpus example (daisy-seed-knowledge/examples/OLED/OLED.cpp). The I2C
-// driver type name follows the same libDaisy naming convention but is NOT
-// confirmed against a real libDaisy header — this project's corpus has no
-// dev/oled_ssd130x.h to check against. Verify this name before a hardware
-// build with I2C-mode OLED is attempted; it does not affect emulator
-// behavior (the shim defines its own type regardless of which name is
-// declared), only real-hardware compilation.
+// FR-DEV-46: driver type names as declared in libDaisy's
+// src/dev/oled_ssd130x.h (v8.1.0). Each transport's Config::Defaults() wires
+// I2C1 on D11 SCL / D12 SDA (address 0x3C), and 4-wire SPI1 on D7 CS, D8 SCK,
+// D9 DC, D10 MOSI, D30 RESET.
 const DRIVER_BY_BUS: Record<string, string> = {
   SPI1: 'SSD130x4WireSpi128x64Driver',
   I2C1: 'SSD130xI2c128x64Driver',
 };
 
-const DEFAULT_BUS = 'SPI1';
+// Must equal registry.ts's busChoices[0] (FR-DEV-46).
+const DEFAULT_BUS = 'I2C1';
 
 // FR-EXT-31: unrecognized bus is structurally impossible (only registry.ts's
 // own busChoices should ever reach here) — throws instead of silently

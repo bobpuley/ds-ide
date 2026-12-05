@@ -38,7 +38,15 @@ describe('insertPeripheralIntoSource (FR-DEV-11)', () => {
 
   it('defaults a multi-bus peripheral to its codegen default bus when none is given', () => {
     const result = insertPeripheralIntoSource('int main() {}\n', 'oled');
-    expect(result).toContain('SSD130x4WireSpi128x64Driver');
+    expect(result).toContain('OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;');
+  });
+
+  // FR-DEV-46: enabling an OLED with no existing declaration (the checkbox
+  // path resolves the bus via currentBusOf) writes the I2C driver.
+  it('enabling an undeclared OLED through the default bus writes the I2C driver', () => {
+    const src = 'int main() {}\n';
+    const result = peripheralEditText(src, 'oled', true, currentBusOf(src, 'oled') ?? undefined);
+    expect(result).toContain('OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;');
   });
 });
 

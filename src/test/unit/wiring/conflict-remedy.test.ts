@@ -181,7 +181,7 @@ describe('candidateBusesFor (FR-DEV-13/14)', () => {
   });
 
   it('returns every candidate bus for a multi-bus peripheral', () => {
-    expect(candidateBusesFor('oled')).toEqual(['SPI1', 'I2C1']);
+    expect(candidateBusesFor('oled')).toEqual(['I2C1', 'SPI1']);
   });
 
   it('returns an empty list for an id with no bus at all', () => {

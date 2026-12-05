@@ -66,14 +66,21 @@ describe('computePeripheralDisplayStates (FR-DEV-11)', () => {
   // bus, so its current bus must be read back from which declLine() variant
   // is present in source — never a static registry field, since there isn't
   // one to read.
-  it('defaults oled to its first bus choice (SPI1) when never enabled', () => {
+  it('defaults oled to its first bus choice (I2C1) when never enabled (FR-DEV-46)', () => {
     const states = computePeripheralDisplayStates('void Init() {}');
     const oled = states.find(s => s.id === 'oled');
     expect(oled).toBeDefined();
     expect(oled!.enabled).toBe(false);
-    expect(oled!.bus).toBe('SPI1');
+    expect(oled!.bus).toBe('I2C1');
     const pins = [...oled!.pins].sort((a, b) => a.pin - b.pin);
-    expect(pins.map(p => p.pin)).toEqual([7, 8, 9, 10, 30]);
+    expect(pins.map(p => p.pin)).toEqual([11, 12]);
+  });
+
+  it('keeps SPI1 for an OLED already declared with the SPI driver (FR-DEV-46)', () => {
+    const source = 'OledDisplay<SSD130x4WireSpi128x64Driver> ds_ide_oled;\nvoid Init() {}';
+    const oled = computePeripheralDisplayStates(source).find(s => s.id === 'oled')!;
+    expect(oled.enabled).toBe(true);
+    expect(oled.bus).toBe('SPI1');
   });
 
   it('reads back I2C1 as oled\'s current bus once its I2C1 declaration is present', () => {

@@ -79,7 +79,7 @@ describe('REGISTRY (FR-DEV-2)', () => {
     expect(REGISTRY['oled']!.declaredClassName).toBeNull();
     expect(REGISTRY['oled']!.primitive).toBeUndefined();
     expect(REGISTRY['oled']!.peripheralCodegen).toBeDefined();
-    expect(REGISTRY['oled']!.busChoices).toEqual(['SPI1', 'I2C1']);
+    expect(REGISTRY['oled']!.busChoices).toEqual(['I2C1', 'SPI1']);
   });
 
   it('declares midiTrs as a bus-attached device fixed to USART1 (FR-DEV-16)', () => {

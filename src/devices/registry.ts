@@ -102,7 +102,7 @@ export interface DeviceDescriptor {
   bus?: string;
   /**
    * Present only for a bus-attached peripheral with more than one candidate
-   * bus (FR-DEV-14; today: only oled — SPI1 or I2C1). Distinct from `bus`
+   * bus (FR-DEV-14; today: oled — I2C1 or SPI1 — and midiUsb). Distinct from `bus`
    * above: `bus` is a single fixed assignment, this is the full set a user
    * can choose among. The currently-selected bus is read back from source
    * text via the peripheral's `peripheralCodegen.busOfDeclLine` (see
@@ -279,7 +279,9 @@ export const REGISTRY: Record<string, DeviceDescriptor> = {
     pinFill: '#1a3a4a',
     declaredClassName: null,
     attachmentKind: 'bus',
-    busChoices: ['SPI1', 'I2C1'],
+    // FR-DEV-46: I2C1 first — a newly placed OLED defaults to it (most
+    // SSD1306 modules are 4-pin I2C); peripheral-state defaults to busChoices[0].
+    busChoices: ['I2C1', 'SPI1'],
     // FR-DEV-46: libDaisy's SSD130x4WireSpiTransport::Config::Defaults() —
     // the display is write-only, so D9 is DC rather than MISO, and RESET is
     // the plain GPIO D30 (also USB_HS_D_+, so it conflicts with MIDI USB on

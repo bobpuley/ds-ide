@@ -309,10 +309,10 @@ describe('device palette (FR-UDM-5)', () => {
     expect(paletteRequirement('rgbled')).toBe('3 pins (R·G·B)');
     expect(paletteRequirement('encoder')).toBe('3 pins (A·B·SW)');
     expect(paletteRequirement('sdcard')).toBe('SDMMC1');
-    expect(paletteRequirement('oled')).toBe('SPI1 / I2C1');
+    expect(paletteRequirement('oled')).toBe('I2C1 / SPI1');
     expect(paletteRequirement('midiTrs')).toBe('USART1');
     expect(paletteRequirement('midiUsb')).toBe('USB port / USB_HS_D');
-    expect(html).toContain('<div class="meta">SPI1 / I2C1</div>');
+    expect(html).toContain('<div class="meta">I2C1 / SPI1</div>');
   });
 
   it('renders every chip as an icon tile in a two-column grid (alt1 palette)', () => {
