@@ -96,7 +96,7 @@ describe('computeDropTargets (FR-UDM-6)', () => {
     it('oled has one lane per candidate bus', () => {
       const t = computeDropTargets('oled', PIN_DEFS, EMPTY);
       expect(t.map(x => [x.kind, x.bus, x.pins])).toEqual([
-        ['lane', 'SPI1', [7, 8, 9, 10]],
+        ['lane', 'SPI1', [7, 8, 9, 10, 30]],
         ['lane', 'I2C1', [11, 12]],
       ]);
     });

@@ -10,7 +10,7 @@ Make the OLED's wiring and generated code match real libDaisy on both standard h
 
 ## Sprint Tasks
 
-### [ ] fix: Resolve the OLED's SPI1 footprint from libDaisy's 4-wire wiring (FR-DEV-46)
+### [x] fix: Resolve the OLED's SPI1 footprint from libDaisy's 4-wire wiring (FR-DEV-46)
 
 The SPI1 footprint is derived from the generic `SPI1_*` pins, so D9 is shown as MISO (the SSD1306 is write-only; D9 is DC) and D30 (RESET) is missing, so its conflicts are never detected.
 

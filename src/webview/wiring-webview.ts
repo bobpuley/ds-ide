@@ -4,7 +4,7 @@ import type { PinDef, WiredPin, PeripheralDisplayState } from '../wiring/wiring-
 import { computePinDisplayStates } from '../wiring/wired-pin-state';
 import { validateId } from '../wiring/id-validation';
 import { REGISTRY, wiredControlIds, accentVar } from '../devices/registry';
-import { computeBusBrackets } from '../wiring/bus-bracket';
+import { computeBusBrackets, splitPinsBySide } from '../wiring/bus-bracket';
 import { computePinOverlayStates } from '../wiring/pin-overlay-state';
 import {
   describePlacedDevice, peripheralOwningPin, describePlacement, placementMessage, type PopoverTarget,
@@ -384,7 +384,7 @@ function openDevicePopover(target: PopoverTarget, e: MouseEvent): void {
 }
 
 // Redraws every enabled peripheral's collapsed bracket (FR-DEV-12) — one
-// bracket per peripheral, spanning its topmost-to-bottommost pin row, never
+// bracket per peripheral and board side (FR-DEV-46), spanning its topmost-to-bottommost pin row, never
 // one label per pin.
 function renderBusBrackets(): void {
   svg.querySelectorAll('.bus-grp').forEach(node => node.remove());
@@ -622,33 +622,33 @@ function paintDrag(): void {
   if (d) {
     for (const [key, t] of d.targets) {
       if (t.kind !== 'lane') continue;
-      const defs = t.pins.map(p => PIN_DEFS.find(pd => pd.pin === p)).filter((x): x is PinDef => !!x);
-      const first = defs[0];
-      if (!first) continue;
-      const rows = defs.map(pd => pd.row);
-      const y0 = pinY(Math.min(...rows)) - 13;
-      const y1 = pinY(Math.max(...rows)) + 13;
-      const left = first.side === 'L';
+      // FR-DEV-46: a footprint spanning both sides (SPI OLED) draws one
+      // rect per side, all bound to the same target.
       const occ = t.conflicts.length > 0;
-      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      rect.setAttribute('x', left ? '14' : '380');
-      rect.setAttribute('y', String(y0));
-      rect.setAttribute('width', '166');
-      rect.setAttribute('height', String(y1 - y0));
-      rect.setAttribute('rx', '6');
-      rect.classList.add('drop-lane');
-      if (occ) rect.classList.add('occ');
-      if (d.hover === t) rect.classList.add('hot');
-      rect.dataset['target'] = key;
-      const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      lbl.setAttribute('x', left ? '150' : '410');
-      lbl.setAttribute('y', String((y0 + y1) / 2 + 3));
-      lbl.setAttribute('text-anchor', 'middle');
-      lbl.classList.add('drop-lane-lbl');
-      if (occ) lbl.classList.add('occ');
-      lbl.textContent = (occ ? '⚠ ' : '') + (t.bus ?? '');
-      lbl.dataset['target'] = key;
-      lanesLayer.append(rect, lbl);
+      for (const seg of splitPinsBySide(t.pins, PIN_DEFS)) {
+        const y0 = pinY(seg.minRow) - 13;
+        const y1 = pinY(seg.maxRow) + 13;
+        const left = seg.side === 'L';
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', left ? '14' : '380');
+        rect.setAttribute('y', String(y0));
+        rect.setAttribute('width', '166');
+        rect.setAttribute('height', String(y1 - y0));
+        rect.setAttribute('rx', '6');
+        rect.classList.add('drop-lane');
+        if (occ) rect.classList.add('occ');
+        if (d.hover === t) rect.classList.add('hot');
+        rect.dataset['target'] = key;
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        lbl.setAttribute('x', left ? '150' : '410');
+        lbl.setAttribute('y', String((y0 + y1) / 2 + 3));
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.classList.add('drop-lane-lbl');
+        if (occ) lbl.classList.add('occ');
+        lbl.textContent = (occ ? '⚠ ' : '') + (t.bus ?? '');
+        lbl.dataset['target'] = key;
+        lanesLayer.append(rect, lbl);
+      }
     }
   }
 

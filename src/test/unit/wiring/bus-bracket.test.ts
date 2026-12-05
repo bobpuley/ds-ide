@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeBusBrackets } from '../../../wiring/bus-bracket';
+import { computeBusBrackets, splitPinsBySide } from '../../../wiring/bus-bracket';
 import { PIN_DEFS } from '../../../devices/pin-table.gen';
 import type { PeripheralDisplayState } from '../../../wiring/peripheral-state';
 
@@ -52,5 +52,39 @@ describe('computeBusBrackets (FR-DEV-12)', () => {
   it('assigns the correct board side from the pin table', () => {
     const brackets = computeBusBrackets([SDCARD_ENABLED], PIN_DEFS);
     expect(brackets[0]!.side).toBe('L'); // D1–D6 are all left-side pins
+  });
+
+  // FR-DEV-46: the SPI OLED spans both board sides (D7-D10 left, D30 right).
+  it('splits a footprint that spans both board sides into one bracket per side', () => {
+    const spiOled: PeripheralDisplayState = {
+      id: 'oled', label: 'OLED', enabled: true, bus: 'SPI1',
+      pins: [
+        { pin: 7, signal: 'SPI1_NSS' }, { pin: 8, signal: 'SPI1_SCK' }, { pin: 9, signal: 'OLED_DC' },
+        { pin: 10, signal: 'SPI1_MOSI' }, { pin: 30, signal: 'OLED_RESET' },
+      ],
+    };
+    const brackets = computeBusBrackets([spiOled], PIN_DEFS);
+    expect(brackets.map(b => [b.id, b.side, b.pins.map(p => p.pin)])).toEqual([
+      ['oled', 'L', [7, 8, 9, 10]],
+      ['oled', 'R', [30]],
+    ]);
+    const rowOf = (pin: number) => PIN_DEFS.find(d => d.pin === pin)!.row;
+    expect([brackets[0]!.minRow, brackets[0]!.maxRow]).toEqual([rowOf(7), rowOf(10)]);
+    expect([brackets[1]!.minRow, brackets[1]!.maxRow]).toEqual([rowOf(30), rowOf(30)]);
+  });
+});
+
+describe('splitPinsBySide (FR-DEV-46)', () => {
+  it('groups pins per board side, left first, with each side\'s row span', () => {
+    const rowOf = (pin: number) => PIN_DEFS.find(d => d.pin === pin)!.row;
+    expect(splitPinsBySide([30, 7, 8, 9, 10], PIN_DEFS)).toEqual([
+      { side: 'L', pins: [7, 8, 9, 10], minRow: rowOf(7), maxRow: rowOf(10) },
+      { side: 'R', pins: [30], minRow: rowOf(30), maxRow: rowOf(30) },
+    ]);
+  });
+
+  it('returns a single segment for a one-sided footprint and none for no pins', () => {
+    expect(splitPinsBySide([11, 12], PIN_DEFS).map(s => s.side)).toEqual(['L']);
+    expect(splitPinsBySide([], PIN_DEFS)).toEqual([]);
   });
 });

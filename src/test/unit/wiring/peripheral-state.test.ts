@@ -73,7 +73,7 @@ describe('computePeripheralDisplayStates (FR-DEV-11)', () => {
     expect(oled!.enabled).toBe(false);
     expect(oled!.bus).toBe('SPI1');
     const pins = [...oled!.pins].sort((a, b) => a.pin - b.pin);
-    expect(pins.map(p => p.pin)).toEqual([7, 8, 9, 10]);
+    expect(pins.map(p => p.pin)).toEqual([7, 8, 9, 10, 30]);
   });
 
   it('reads back I2C1 as oled\'s current bus once its I2C1 declaration is present', () => {

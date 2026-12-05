@@ -111,6 +111,14 @@ export interface DeviceDescriptor {
    */
   busChoices?: string[];
   /**
+   * FR-DEV-46: per-bus pin footprint override, keyed by a `busChoices` (or
+   * `bus`) value — for a device that does not use its bus's whole namespace
+   * (attachment.ts's resolveBusFootprint). Read by resolveDeviceBusFootprint;
+   * a bus with no entry here keeps the generic resolution. Today only the
+   * OLED's SPI1 (libDaisy's 4-wire SSD130x transport defaults).
+   */
+  busFootprints?: Record<string, { pin: number; signal: string }[]>;
+  /**
    * Required for attachmentKind 'pins' (FR-DEV-8) — how many pins one
    * instance occupies (e.g. rgbled: 3, for r/g/b). Lets the Wiring Editor's
    * auto-adjacent-pin allocator (multi-pin-alloc.ts) stay generic rather than
@@ -272,6 +280,19 @@ export const REGISTRY: Record<string, DeviceDescriptor> = {
     declaredClassName: null,
     attachmentKind: 'bus',
     busChoices: ['SPI1', 'I2C1'],
+    // FR-DEV-46: libDaisy's SSD130x4WireSpiTransport::Config::Defaults() —
+    // the display is write-only, so D9 is DC rather than MISO, and RESET is
+    // the plain GPIO D30 (also USB_HS_D_+, so it conflicts with MIDI USB on
+    // USB_HS_D exactly as on hardware). I2C1 keeps the generic D11/D12.
+    busFootprints: {
+      SPI1: [
+        { pin: 7, signal: 'SPI1_NSS' },
+        { pin: 8, signal: 'SPI1_SCK' },
+        { pin: 9, signal: 'OLED_DC' },
+        { pin: 10, signal: 'SPI1_MOSI' },
+        { pin: 30, signal: 'OLED_RESET' },
+      ],
+    },
     initArgs: null,
     peripheralCodegen: oledCodegen,
     hasLiveView: true,

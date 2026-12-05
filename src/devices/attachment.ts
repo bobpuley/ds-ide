@@ -6,11 +6,17 @@
 // pin-table regeneration) is always reflected.
 import { PIN_DEFS } from './pin-table.gen';
 import type { PinDef } from './pin-table.gen';
+import { REGISTRY } from './registry';
 
 export type Attachment =
   | { kind: 'pin'; pin: number }
   | { kind: 'pins'; pins: number[] }
-  | { kind: 'bus'; bus: string }
+  /**
+   * `device` (a registry id) selects that device's own footprint on `bus`
+   * when its registry entry declares one (FR-DEV-46, `busFootprints`);
+   * without it the generic bus-namespace footprint is used.
+   */
+  | { kind: 'bus'; bus: string; device?: string }
   | { kind: 'connector'; id: string };
 
 // Not yet exposed in any UI (connectors like this are M47's USB MIDI target)
@@ -48,6 +54,21 @@ export function resolveBusFootprint(busName: string, pinDefs: PinDef[] = PIN_DEF
   return resolved;
 }
 
+// The footprint a specific device occupies on `busName` (FR-DEV-46): the
+// device's registry `busFootprints[busName]` override when it declares one —
+// for a device that uses only part of a bus namespace plus extra GPIOs, like
+// the OLED's 4-wire SPI (no MISO; D9 = DC, D30 = RESET) — and the generic
+// namespace resolution otherwise. Every *device* footprint goes through here.
+export function resolveDeviceBusFootprint(
+  deviceId: string,
+  busName: string,
+  pinDefs: PinDef[] = PIN_DEFS,
+): ResolvedPin[] {
+  const override = REGISTRY[deviceId]?.busFootprints?.[busName];
+  if (override) return override.map(({ pin, signal }) => ({ pin, signal }));
+  return resolveBusFootprint(busName, pinDefs);
+}
+
 // Resolves any attachment kind to its current set of occupied pins.
 // Connectors occupy no numbered GPIO pin, so they resolve to an empty pin
 // footprint — collisions on a connector are tracked separately (see
@@ -59,7 +80,9 @@ export function resolveFootprint(attachment: Attachment, pinDefs: PinDef[] = PIN
     case 'pins':
       return attachment.pins.map(pin => ({ pin, signal: null }));
     case 'bus':
-      return resolveBusFootprint(attachment.bus, pinDefs);
+      return attachment.device !== undefined
+        ? resolveDeviceBusFootprint(attachment.device, attachment.bus, pinDefs)
+        : resolveBusFootprint(attachment.bus, pinDefs);
     case 'connector':
       return [];
   }

@@ -6,7 +6,7 @@
 // effect source text itself, not workspaceState or a YAML file (see
 // peripheral-config.ts for the writer side).
 import { REGISTRY } from '../devices/registry';
-import { resolveBusFootprint } from '../devices/attachment';
+import { resolveDeviceBusFootprint } from '../devices/attachment';
 import type { ResolvedPin } from '../devices/attachment';
 
 export interface PeripheralDisplayState {
@@ -75,7 +75,7 @@ export function computePeripheralDisplayStates(source: string): PeripheralDispla
   return peripheralIds().map(id => {
     const d = REGISTRY[id]!;
     const bus = currentBusOf(source, id);
-    const pins = bus ? resolveBusFootprint(bus) : [];
+    const pins = bus ? resolveDeviceBusFootprint(id, bus) : [];
     return { id, label: d.label, enabled: isPeripheralEnabled(source, id), pins, bus };
   });
 }

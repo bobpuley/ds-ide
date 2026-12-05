@@ -155,7 +155,7 @@ describe('buildOccupants (FR-DEV-13)', () => {
     const occupants = buildOccupants(source, 'sdcard');
     const oled = occupants.find(o => o.id === 'oled');
     expect(oled).toBeDefined();
-    expect(oled!.attachment).toEqual({ kind: 'bus', bus: 'I2C1' });
+    expect(oled!.attachment).toEqual({ kind: 'bus', bus: 'I2C1', device: 'oled' });
   });
 
   // A new control being wired isn't toggling any peripheral, so there is
