@@ -12,13 +12,14 @@ import type { PinDef, WiredPin } from './wiring-panel';
 import type { PeripheralDisplayState } from './peripheral-state';
 import { computePinDisplayStates, type PinDisplayClass } from './wired-pin-state';
 import { computeBusBrackets } from './bus-bracket';
+import type { PinOwner } from './pin-popover';
 
 export interface PinOverlayState {
   pin: number;
   className: PinDisplayClass | 'pin-bus';
   assignedId: string | null;
-  /** "pin · signal · owner" tooltip text — set only for a pin-bus pin. */
-  tip: string | null;
+  /** The owning peripheral's signal + label (FR-WE-15 popover) — set only for a pin-bus pin. */
+  owner: PinOwner | null;
 }
 
 export function computePinOverlayStates(
@@ -34,17 +35,17 @@ export function computePinOverlayStates(
 
   return computePinDisplayStates(pinDefs, wiredPins).map(ws => {
     if (wiredPinNumbers.has(ws.pin)) {
-      return { pin: ws.pin, className: ws.className, assignedId: ws.assignedId, tip: null };
+      return { pin: ws.pin, className: ws.className, assignedId: ws.assignedId, owner: null };
     }
     const info = owned.get(ws.pin);
     if (!info) {
-      return { pin: ws.pin, className: ws.className, assignedId: ws.assignedId, tip: null };
+      return { pin: ws.pin, className: ws.className, assignedId: ws.assignedId, owner: null };
     }
     return {
       pin: ws.pin,
       className: 'pin-bus' as const,
       assignedId: null,
-      tip: `D${ws.pin} · ${info.signal ?? '—'} · ${info.owner}`,
+      owner: { signal: info.signal, owner: info.owner },
     };
   });
 }

@@ -64,19 +64,19 @@
     <label><input type="radio" name="orient" value="cur"> Current (USB top, pin 1 top-left)</label>
     <label><input type="radio" name="orient" value="rot" checked> Rotated 180° (matches Daisy docs)</label></fieldset>
   <fieldset><legend>2 · Hover popover</legend>
-    <label><input type="radio" name="pop" value="A" checked> A · by column (Primary/Alt 1/Alt 2)</label>
-    <label><input type="radio" name="pop" value="B"> B · grouped by peripheral</label>
+    <label><input type="radio" name="pop" value="A"> A · by column (Primary/Alt 1/Alt 2)</label>
+    <label><input type="radio" name="pop" value="B" checked> B · grouped by peripheral</label>
     <label><input type="radio" name="pop" value="C"> C · compact list</label>
-    <label><input type="checkbox" id="hint" checked> "+n" hint on multi-function pins</label>
+    <label><input type="checkbox" id="hint"> "+n" hint on multi-function pins</label>
     <label><input type="checkbox" id="owned"> demo: pins 8–11 owned by OLED (SPI1)</label></fieldset>
   <fieldset><legend>3 · Board frame background</legend>
     <label><input type="radio" name="bg" value="bg-current"> Current (editorWidget)</label>
-    <label><input type="radio" name="bg" value="bg-editor" checked> = editor background</label>
+    <label><input type="radio" name="bg" value="bg-editor"> = editor background</label>
     <label><input type="radio" name="bg" value="bg-transparent"> Transparent + border</label>
-    <label><input type="radio" name="bg" value="bg-transparent-nb"> Transparent, no border</label></fieldset>
+    <label><input type="radio" name="bg" value="bg-transparent-nb" checked> Transparent, no border</label></fieldset>
 </div>
 <div id="notes"><b>Mockup only</b> — standalone, data from <code>Seed_pinout.csv</code> (all 40 rows). Hover any pin. Board body keeps fixed hardware colours (FR-THM-4); only the frame/background changes in item 3. Pin 40 is labelled “PG3” in the CSV's Daisy-name column but its function is GND — mockup uses the function.</div>
-<div id="stage" class="bg-editor">
+<div id="stage" class="bg-transparent-nb">
   <div id="board-frame">
     <svg id="pinout" viewBox="0 0 560 600" width="100%" xmlns="http://www.w3.org/2000/svg"></svg>
   </div>

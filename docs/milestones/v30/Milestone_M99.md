@@ -1,7 +1,7 @@
 # M99 — Wiring Editor Board View Polish
 
 **Version:** 0.28.0
-**Status:** planned
+**Status:** released
 **Source:** feature intake 2026-12-06 — board orientation vs. Daisy docs, per-pin alternate functions, dark-theme board background; mockup `docs/mockups/v30-wiring-board-view.html`
 
 ## Goal
@@ -10,7 +10,7 @@ Make the Wiring Editor's Daisy Seed drawing match the official Daisy pinout imag
 
 ## Sprint Tasks
 
-### [ ] feat: Add the official pin-function data to the generated pin table (FR-WE-15)
+### [x] feat: Add the official pin-function data to the generated pin table (FR-WE-15)
 
 The pin table only knows the Rev4 schematic CSV; the popover needs the curated Primary / Alt 1 / Alt 2 functions from the official Daisy `Seed_pinout.csv`, and that data must be checked, not trusted blindly.
 
@@ -27,7 +27,7 @@ The pin table only knows the Rev4 schematic CSV; the popover needs the curated P
 
 ---
 
-### [ ] feat: Rotate the board 180° to match the Daisy docs (FR-WE-14)
+### [x] feat: Rotate the board 180° to match the Daisy docs (FR-WE-14)
 
 The drawing has USB at the top and pin 1 top-left; the official pinout image has USB at the bottom and pin 1 bottom-right.
 
@@ -42,24 +42,23 @@ The drawing has USB at the top and pin 1 top-left; the official pinout image has
 
 ---
 
-### [ ] feat: Show a pin-function popover on pin hover (FR-WE-15)
+### [x] feat: Show a pin-function popover on pin hover (FR-WE-15)
 
 Pins that carry several functions (e.g. pin 2 → D1 / SD Data 3 / USART3 Rx) give no hint in the panel today; the only hover text is a live tooltip for pins owned by a bus peripheral.
 
 **Affected files:** `src/wiring/pin-popover.ts`, `src/webview/wiring-webview.ts`, `src/wiring/wiring-panel.ts`, `src/test/unit/wiring/pin-popover.test.ts`, `src/test/unit/wiring/wiring-panel.test.ts`
 
 **DoD:**
-- `pin-popover.ts` (pure, no DOM) builds the view-model: header `Pin <n> · <names>` + STM32 pin; optional owner line ("signal · owner") when a peripheral owns the pin; Primary / Alt 1 / Alt 2 groups; the function in use is flagged; "no alternate functions" and fixed-pin (power/GND/audio) variants
+- `pin-popover.ts` (pure, no DOM) builds the view-model: header `Pin <n> · <names>` + STM32 pin; optional owner line ("signal · owner") when a peripheral owns the pin; a GPIO row plus one row per peripheral family (Alt 1 and Alt 2 merged, de-duplicated); the function in use is flagged; "no alternate functions" and fixed-pin (power/GND/audio) variants
 - The webview renders one `#pin-popover`: follows the pointer, clamped inside the viewport, `pointer-events: none`, hidden on `mouseleave` and while a drag is in progress, styled with `--ds-*` tokens only (no-hardcoded-colours guard stays green; `.ds-hc` border in high-contrast)
 - Clicking a wired pin is unchanged: it opens the existing `#device-popover` (Show panel / Remove or Disable, wiring details); the hover popover hides while the device popover is open and does not reappear until it closes; a click on a free pin stays inert (FR-UDM-10)
-- Pins with alternate functions show a "+n" hint beside their label (n = number of Alt 1 + Alt 2 functions)
 - The old per-pin `data-tip` tooltip path is removed for pins and its tests are migrated to the popover (owner line preserved); the USB-connector tooltip is unchanged
-- Unit tests cover each view-model variant (free GPIO with alts, no alts, owned pin, fixed pin) and the "+n" count
-- Manual check matches mockup option A in Dark+, Light+ and a high-contrast theme
+- Unit tests cover each view-model variant (free GPIO with alts, no alts, owned pin, fixed pin) and the family grouping
+- Manual check matches mockup option B in Dark+, Light+ and a high-contrast theme
 
 ---
 
-### [ ] fix: Make the board frame transparent and borderless (FR-WE-16)
+### [x] fix: Make the board frame transparent and borderless (FR-WE-16)
 
 In dark themes the frame uses the editor-widget colour (#252526 in Dark+) against the #1e1e1e editor background, so the drawing sits in a visibly mismatched box.
 

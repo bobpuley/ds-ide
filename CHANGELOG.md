@@ -3,6 +3,15 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Each entry maps to a sprint milestone.
 
+## 0.28.0 — 2026-12-06
+
+**Wiring Editor board view polish (M99)** — the board drawing matches the official Daisy pinout image, every pin explains itself on hover, and the board sits on the editor background in every theme.
+
+- **Board rotated 180° (FR-WE-14):** the micro-USB connector is now at the bottom, pin 1 (D0) bottom-right and pin 21 top-left, as in the Daisy documentation. Bus brackets, drop lanes, drag and drop and the USB-connector highlight work as before.
+- **Pin-function popover (FR-WE-15):** hovering any pin shows `Pin <n> · <names>`, its STM32 pin, the owning peripheral's "signal · owner" line when there is one, and its functions grouped by peripheral (GPIO, UART, SPI / I2S, I2C, SDMMC, TIM, …) with the function in use highlighted. Power, ground and audio pins show their fixed function. It replaces the old text tooltip on pins; the popover that opens when you click a wired pin is unchanged and the hover popover stays hidden while it is open or while you drag.
+- **Official pin data, cross-checked (FR-WE-15):** the functions come from the official Daisy `Seed_pinout.csv` (now in `resources/`) through the pin-table generator; unit tests verify its STM32 names and D/A numbers against the Rev4 schematic CSV and require every function the schematic does not corroborate to be on a reviewed allow-list.
+- **Transparent, borderless board frame (FR-WE-16):** the drawing no longer sits in a mismatched box in dark themes; high-contrast themes keep their contrast border.
+
 ## 0.27.7 — 2026-12-06
 
 **Hardware build out of the box (M98)** — every bundled example and every new project builds for the real Daisy Seed straight from the IDE, with nothing to install beyond the ARM toolchain.

@@ -6,6 +6,7 @@ import { validateId } from '../wiring/id-validation';
 import { REGISTRY, wiredControlIds, accentVar } from '../devices/registry';
 import { computeBusBrackets, splitPinsBySide } from '../wiring/bus-bracket';
 import { computePinOverlayStates } from '../wiring/pin-overlay-state';
+import { buildPinPopoverModel, type PinOwner } from '../wiring/pin-popover';
 import {
   describePlacedDevice, peripheralOwningPin, describePlacement, placementMessage, type PopoverTarget,
 } from '../wiring/device-popover';
@@ -29,12 +30,16 @@ const vscode      = acquireVsCodeApi() as unknown as VsCodeApiForWiring;
 const svg         = el<HTMLElement & SVGSVGElement>('pinout');
 const tooltip     = el<HTMLElement>('tooltip');
 const devicePopover = el<HTMLElement>('device-popover');
+const pinPopover  = el<HTMLElement>('pin-popover');
 
 function isPinDefArray(v: unknown): v is PinDef[] {
   return Array.isArray(v) && v.every(x =>
     typeof x === 'object' && x !== null &&
     typeof (x as Record<string, unknown>)['row'] === 'number' &&
-    typeof (x as Record<string, unknown>)['label'] === 'string',
+    typeof (x as Record<string, unknown>)['label'] === 'string' &&
+    typeof (x as Record<string, unknown>)['headerPin'] === 'number' &&
+    typeof (x as Record<string, unknown>)['functions'] === 'object' &&
+    (x as Record<string, unknown>)['functions'] !== null,
   );
 }
 
@@ -109,19 +114,14 @@ PIN_DEFS.forEach(def => {
     g.classList.add('pin-unassigned');
     g.addEventListener('click', onPinClick);
     g.addEventListener('pointerdown', onPinPointerDown);
-    // A bus peripheral's pin carries a live "pin · signal · owner" tooltip
-    // (FR-DEV-12) — g.dataset['tip'] is set/cleared by applyPeripheralPins()
-    // as peripherals are enabled/disabled, so this listener is attached once
-    // here and reads whatever tip is current at hover time.
-    g.addEventListener('mousemove', (e) => {
-      const tip = g.dataset['tip'];
-      if (!tip) return;
-      showTooltip(tip, e as MouseEvent);
-    });
-    g.addEventListener('mouseleave', hideTooltip);
   } else {
     g.classList.add('pin-power');
   }
+  // FR-WE-15: every pin shows the function popover on hover. The owner line
+  // (a bus peripheral's signal · label, FR-DEV-12) is read from pinOwners at
+  // hover time, so this listener is attached once and tracks enable/disable.
+  g.addEventListener('mousemove', (e) => showPinPopover(def, e as MouseEvent));
+  g.addEventListener('mouseleave', hidePinPopover);
 
   // Circle
   const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -229,6 +229,10 @@ function updateUsbPortIndicator(): void {
 
 // ── Peripherals section (FR-DEV-11/12) ────────────────────────────────────
 
+// Owning peripheral per pin, refreshed by applyPeripheralPins(); read by the
+// pin-hover popover (FR-WE-15) for its "signal · owner" line.
+const pinOwners = new Map<number, PinOwner>();
+
 // Marks each enabled peripheral's resolved pins with the generic `pin-bus`
 // class and a hover tooltip ("pin · signal · owner") — a hand-wired control
 // on the same pin still wins visually (should never legitimately happen
@@ -244,8 +248,8 @@ function applyPeripheralPins(): void {
     if (!g) continue;
     g.classList.remove(...wiredControlIds().map(id => `pin-${id}`), 'pin-unassigned', 'pin-bus');
     g.classList.add(state.className);
-    if (state.tip) g.dataset['tip'] = state.tip;
-    else delete g.dataset['tip'];
+    if (state.owner) pinOwners.set(state.pin, state.owner);
+    else pinOwners.delete(state.pin);
   }
 }
 
@@ -296,6 +300,57 @@ function hideTooltip(): void {
   tooltip.style.display = 'none';
 }
 
+// ── Pin-hover popover (FR-WE-15) ──────────────────────────────────────────
+// Rendered from the pure buildPinPopoverModel(); textContent only. Hidden
+// while a drag runs or the click-opened device popover is up, so the two
+// never stack.
+function pinPopoverLine(cls: string, text: string): HTMLElement {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = text;
+  return d;
+}
+
+function showPinPopover(def: PinDef, e: MouseEvent): void {
+  if (drag || devicePopoverOpen) { hidePinPopover(); return; }
+  const m = buildPinPopoverModel(def, def.pin !== null ? pinOwners.get(def.pin) ?? null : null);
+  const title = pinPopoverLine('pp-title', m.title);
+  if (m.stm32) {
+    const stm = document.createElement('span');
+    stm.className = 'pp-stm';
+    stm.textContent = m.stm32;
+    title.append(stm);
+  }
+  const parts: HTMLElement[] = [title];
+  if (m.ownerLine) parts.push(pinPopoverLine('pp-owner', m.ownerLine));
+  for (const g of m.groups) {
+    const row = document.createElement('div');
+    row.className = 'pp-grp';
+    const lbl = document.createElement('span');
+    lbl.className = 'pp-lbl';
+    lbl.textContent = g.label;
+    row.append(lbl);
+    for (const f of g.functions) {
+      const chip = document.createElement('span');
+      chip.className = 'pp-chip' + (f.inUse ? ' in-use' : '');
+      chip.textContent = f.name;
+      row.append(chip);
+    }
+    parts.push(row);
+  }
+  if (m.note) parts.push(pinPopoverLine('pp-note', m.note));
+  pinPopover.replaceChildren(...parts);
+  pinPopover.style.display = 'block';
+  // Follow the pointer, clamped inside the viewport.
+  const w = pinPopover.offsetWidth, h = pinPopover.offsetHeight;
+  pinPopover.style.left = Math.max(8, Math.min(e.clientX + 16, window.innerWidth - w - 8)) + 'px';
+  pinPopover.style.top = Math.max(8, Math.min(e.clientY + 16, window.innerHeight - h - 8)) + 'px';
+}
+
+function hidePinPopover(): void {
+  pinPopover.style.display = 'none';
+}
+
 // ── Device popover (FR-UDM-3) ─────────────────────────────────────────────
 // One popover for every placed device — a control's pin, a peripheral's
 // bracket or pin, or the micro-USB port. Content comes from the pure
@@ -341,6 +396,7 @@ function polarityChoice(id: string, invert: boolean, common: string): HTMLElemen
 
 function openDevicePopover(target: PopoverTarget, e: MouseEvent): void {
   hideTooltip();
+  hidePinPopover();
   const m = describePlacedDevice(target, wiredPins, peripherals);
   if (!m) { hideDevicePopover(); return; }
 
@@ -534,6 +590,7 @@ function onDragMove(e: PointerEvent): void {
     drag.started = true;
       hideDevicePopover();
     hideTooltip();
+    hidePinPopover();
     drag.chip?.classList.add('dragging');
     document.body.classList.add('drag-active');
     const d = REGISTRY[drag.deviceId];

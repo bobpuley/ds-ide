@@ -67,7 +67,6 @@ scripts/**
 tsconfig.e2e.json
 tsconfig.webview.json
 CLAUDE.md
-Seed_pinout.csv
 devices-list.md
 design_plan*.md
 multiplatform_plan.md

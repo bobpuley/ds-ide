@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildHtml, PIN_DEFS, WiredPin, expandToWiredPins, paletteRequirement, legendEntries } from '../../../wiring/wiring-panel';
 import { wiredControlIds } from '../../../devices/registry';
@@ -47,22 +49,24 @@ describe('PIN_DEFS', () => {
     });
   });
 
-  it('left-side row 0 is D0 and row 1 is D1 (AC-57 — USB end at top)', () => {
-    const left = PIN_DEFS.filter(d => d.side === 'L').sort((a, b) => a.row - b.row);
-    expect(left[0]!.label).toBe('D0');
-    expect(left[0]!.pin).toBe(0);
-    expect(left[1]!.label).toBe('D1');
-    expect(left[1]!.pin).toBe(1);
+  it('right-side row 19 is D0 and row 18 is D1 (AC-57, FR-WE-14 — USB end at bottom)', () => {
+    const right = PIN_DEFS.filter(d => d.side === 'R').sort((a, b) => a.row - b.row);
+    expect(right[19]!.label).toBe('D0');
+    expect(right[19]!.pin).toBe(0);
+    expect(right[18]!.label).toBe('D1');
+    expect(right[18]!.pin).toBe(1);
   });
 
-  it('right-side row 0 is GND, row 1 is VIN, row 2 is 3V3D, row 3 is D30 (AC-57)', () => {
-    const right = PIN_DEFS.filter(d => d.side === 'R').sort((a, b) => a.row - b.row);
-    expect(right[0]!.label).toBe('GND');
-    expect(right[0]!.pin).toBeNull();
-    expect(right[1]!.label).toBe('VIN');
-    expect(right[2]!.label).toBe('3V3D');
-    expect(right[3]!.label).toBe('D30');
-    expect(right[3]!.pin).toBe(30);
+  it('left-side row 0 is +3V3A, row 1 is D15, row 17 is D30, row 18 is 3V3D, row 19 is GND (FR-WE-14)', () => {
+    const left = PIN_DEFS.filter(d => d.side === 'L').sort((a, b) => a.row - b.row);
+    expect(left[0]!.label).toBe('+3V3A');
+    expect(left[0]!.pin).toBeNull();
+    expect(left[1]!.label).toBe('D15');
+    expect(left[16]!.label).toBe('D30');
+    expect(left[16]!.pin).toBe(30);
+    expect(left[17]!.label).toBe('3V3D');
+    expect(left[18]!.label).toBe('VIN');
+    expect(left[19]!.label).toBe('GND');
   });
 
   it('D26 is not ADC-capable and D28 is A11 (AC-57, per Seed_pinout.csv)', () => {
@@ -219,6 +223,15 @@ describe('buildHtml', () => {
   it('groups the USB port graphic under an id for connector highlighting (FR-DEV-17)', () => {
     expect(html).toContain('id="usb-port-group"');
   });
+
+  // FR-WE-14: micro-USB sits on the bottom edge (board body ends at y=580).
+  it('draws the micro-USB connector on the bottom edge of the board (FR-WE-14)', () => {
+    const group = /<g id="usb-port-group">([\s\S]*?)<\/g>/.exec(html)![1]!;
+    const ys = [...group.matchAll(/points="([^"]+)"/g)]
+      .flatMap(m => m[1]!.split(' ').map(pt => Number(pt.split(',')[1])));
+    expect(ys.length).toBeGreaterThan(0);
+    for (const y of ys) expect(y).toBeGreaterThanOrEqual(580 - 2);
+  });
 });
 
 // ── Peripherals section (FR-DEV-11) ──────────────────────────────────────────
@@ -256,6 +269,34 @@ describe('buildHtml bus bracket tooltip/popover', () => {
 
   it('contains a tooltip container', () => {
     expect(html).toContain('id="tooltip"');
+  });
+
+  // FR-WE-15: one pin-hover popover; non-interactive so it never steals the
+  // pointer from the pin (or a drag) underneath; themed with --ds-* tokens.
+  it('contains one pin-popover container, non-interactive and token-styled (FR-WE-15)', () => {
+    expect(html.match(/id="pin-popover"/g)).toHaveLength(1);
+    expect(html).toMatch(/<div id="pin-popover" class="ds-hc"><\/div>/);
+    const css = /#pin-popover \{[^}]*\}/.exec(html)![0];
+    expect(css).toContain('pointer-events: none');
+    expect(css).toContain('position: fixed');
+    expect(css).toContain('var(--ds-surface-raised)');
+    expect(css).toContain('var(--ds-border)');
+  });
+
+  // FR-WE-16: the frame sits on the editor background in every theme.
+  it('board frame is transparent and borderless in normal themes (FR-WE-16)', () => {
+    const rule = /#board-frame \{[^}]*\}/.exec(html)![0];
+    expect(rule).toContain('background: transparent');
+    expect(rule).not.toContain('--ds-surface-raised');
+    expect(rule).not.toMatch(/border\s*:\s*1px/);
+    expect(html).toContain('<div id="board-frame" class="ds-hc">'); // .ds-hc still adds the HC border
+  });
+
+  it('does not attach a data-tip tooltip to board pins any more (FR-WE-15)', () => {
+    // The live pin tooltip is replaced by the popover's owner line; only the
+    // USB-connector tooltip and the palette-rail tips remain.
+    const src = readFileSync(join(__dirname, '../../../webview/wiring-webview.ts'), 'utf8');
+    expect(src).not.toMatch(/g\.dataset\['tip'\]/);
   });
 
 });
@@ -389,9 +430,9 @@ describe('Wiring Editor theming (FR-THM-1, FR-THM-3, FR-THM-4)', () => {
     expect(own).not.toMatch(/\brgba?\(|\bhsla?\(/);
   });
 
-  it('draws the board inside a themed frame with a contrast border', () => {
+  it('draws the board inside a .ds-hc frame (contrast border in HC kinds; transparent otherwise, FR-WE-16)', () => {
     expect(html).toMatch(/<div id="board-frame" class="ds-hc">\s*<svg id="pinout"/);
-    expect(html).toMatch(/#board-frame\s*\{[^}]*var\(--ds-surface-raised\)[^}]*var\(--ds-border\)/);
+    expect(html).not.toMatch(/#board-frame\s*\{[^}]*var\(--ds-surface-raised\)/);
   });
 
   it('keeps the board art colours from the board-art module', () => {

@@ -177,7 +177,7 @@ ${themeCss({ surface: 'sidebar' })}
     #main { flex: 1; display: flex; min-height: 0; }
     #svg-wrap { flex: 1; overflow: auto; padding: 16px; display: flex; justify-content: center; align-items: flex-start; }
     /* FR-THM-4: the board drawing keeps its colours; its frame follows the theme. */
-    #board-frame { max-width: 592px; width: 100%; padding: 12px; background: var(--ds-surface-raised); border: 1px solid var(--ds-border); }
+    #board-frame { max-width: 592px; width: 100%; padding: 12px; background: transparent; border: none; }
     /* Device palette (FR-UDM-5) — icon tiles per docs/mockups/v22-unified-device-model_alt1.html;
        collapsible to a rail of small, still-draggable icons */
     #palette-col { width: 176px; flex-shrink: 0; overflow: auto; padding: 8px; border-right: 1px solid var(--ds-border); background: var(--ds-surface); }
@@ -241,6 +241,20 @@ ${pinDeviceCssRules()}
     #tooltip { position: fixed; display: none; background: var(--ds-surface-raised); border: 1px solid var(--ds-border);
                border-radius: 3px; padding: 4px 8px; font-size: 11px; color: var(--ds-text);
                pointer-events: none; z-index: 400; white-space: nowrap; font-family: monospace; }
+    /* Pin-hover popover (FR-WE-15): primary + alternate functions. Never
+       interactive, so it can't swallow the pointer from the pin or a drag. */
+    #pin-popover { position: fixed; display: none; z-index: 350; max-width: 340px; padding: 8px 10px;
+                   background: var(--ds-surface-raised); color: var(--ds-text); border: 1px solid var(--ds-border);
+                   border-radius: 3px; box-shadow: 0 4px 14px var(--ds-shadow); font-size: 11px; font-family: monospace;
+                   pointer-events: none; }
+    #pin-popover .pp-title { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 4px; }
+    #pin-popover .pp-stm { color: var(--ds-text-muted); font-size: 10px; }
+    #pin-popover .pp-owner { margin: 0 0 6px; padding: 3px 6px; border-left: 3px solid var(--ds-warning-fg); background: var(--ds-warning-bg); }
+    #pin-popover .pp-note { color: var(--ds-text-muted); }
+    #pin-popover .pp-grp { margin-top: 4px; }
+    #pin-popover .pp-lbl { display: inline-block; width: 64px; color: var(--ds-text-muted); font-size: 9px; text-transform: uppercase; }
+    #pin-popover .pp-chip { display: inline-block; margin: 1px 3px 1px 0; padding: 0 6px; border: 1px solid var(--ds-border); border-radius: 9px; }
+    #pin-popover .pp-chip.in-use { border-color: var(--ds-warning-fg); background: var(--ds-warning-bg); color: var(--ds-warning-fg); }
     /* One popover for every placed device (FR-UDM-3) */
     #device-popover { position: fixed; display: none; width: 260px; background: var(--ds-surface-raised); border: 1px solid var(--ds-border);
                       border-radius: 4px; z-index: 300; box-shadow: 0 4px 16px var(--ds-shadow); font-family: monospace; }
@@ -337,14 +351,14 @@ ${devicePaletteHtml()}
       <rect class="board-body" x="190" y="20" width="180" height="560" rx="6"/>
       <text class="board-label" x="280" y="300">DAISY</text>
       <text class="board-label" x="280" y="316">SEED</text>
-      <!-- Micro USB port at board top. Grouped with an id (FR-DEV-17) so a
+      <!-- Micro USB port at the board bottom (FR-WE-14: Daisy-docs orientation). Grouped with an id (FR-DEV-17) so a
            connector-attached peripheral in its zero-pin mode (midiUsb's
            INTERNAL) can highlight it the same way a bus peripheral highlights
            its resolved pins — a zero-pin footprint has nothing else on the
            board to draw a marker on. -->
       <g id="usb-port-group">
-        <polygon class="usb-port" points="262,6 298,6 302,20 258,20"/>
-        <polygon class="usb-inner" points="265,8 295,8 299,18 261,18"/>
+        <polygon class="usb-port" points="262,594 298,594 302,580 258,580"/>
+        <polygon class="usb-inner" points="265,592 295,592 299,582 261,582"/>
       </g>
       <!-- Drag-time bus drop lanes (FR-UDM-6), drawn under the pins -->
       <g id="lanes"></g>
@@ -360,6 +374,8 @@ ${devicePaletteHtml()}
   <div id="tooltip"></div>
   <!-- One popover for every placed device (FR-UDM-3) — filled by JS -->
   <div id="device-popover" class="ds-hc"></div>
+  <!-- Pin-hover popover (FR-WE-15) — filled by JS -->
+  <div id="pin-popover" class="ds-hc"></div>
 
   <script id="pin-defs" type="application/json" nonce="${nonce}">${safeJson(PIN_DEFS)}</script>
   <script id="init-data" type="application/json" nonce="${nonce}">${safeJson(wiredPins)}</script>

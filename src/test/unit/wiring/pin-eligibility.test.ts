@@ -45,8 +45,8 @@ describe('isPinEligible (FR-UDM-1)', () => {
     afterEach(() => { delete REGISTRY['fakeDev']; });
 
     const pin = (over: Partial<PinDef>): PinDef => ({
-      row: 0, side: 'L', pin: 1, label: 'D1', aLabel: null, adc: false,
-      i2c: null, uart: null, spi: null, sdmmc: null, canonicalBusSignal: null, ...over,
+      headerPin: 2, stm32: null, row: 0, side: 'L', pin: 1, label: 'D1', aLabel: null, adc: false,
+      i2c: null, uart: null, spi: null, sdmmc: null, canonicalBusSignal: null, functions: { primary: [], alt1: [], alt2: [] }, ...over,
     });
 
     it.each([

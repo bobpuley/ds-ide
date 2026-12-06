@@ -4,8 +4,8 @@ import type { PinDef } from '../../../devices/pin-table.gen';
 
 function makePinDefs(pins: Array<number | null>): PinDef[] {
   return pins.map((pin, i) => ({
-    row: i, side: 'L', pin, label: pin === null ? 'GND' : `D${pin}`,
-    aLabel: null, adc: false, i2c: null, uart: null, spi: null, sdmmc: null, canonicalBusSignal: null,
+    headerPin: i + 1, stm32: null, row: i, side: 'L', pin, label: pin === null ? 'GND' : `D${pin}`,
+    aLabel: null, adc: false, i2c: null, uart: null, spi: null, sdmmc: null, canonicalBusSignal: null, functions: { primary: [], alt1: [], alt2: [] },
   }));
 }
 
