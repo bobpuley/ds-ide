@@ -623,8 +623,25 @@ describe('buildForHardware() — managed libraries', () => {
     expect(await buildForHardware('/project', makeDiagnostics(), channel, d)).toBe(false);
     expect(d.daisyLibs.ensure).not.toHaveBeenCalled();
     expect(d.spawn).not.toHaveBeenCalled();
-    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('core/Makefile not found'));
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('core/Makefile not found'), 'Open Setting');
     expect(channel.appendLine).toHaveBeenCalledWith(expect.stringContaining('core/Makefile not found'));
+  });
+
+  it('the invalid-libDaisyPath error offers Open Setting, which opens the setting', async () => {
+    settings['libDaisyPath'] = '/nope';
+    (vscode.window.showErrorMessage as ReturnType<typeof vi.fn>).mockResolvedValueOnce('Open Setting');
+    const d = deps({ validateLibDaisyPath: vi.fn(async () => ({ ok: false as const, message: 'ds-ide.libDaisyPath (/nope) is not a libDaisy checkout' })) });
+    await buildForHardware('/project', makeDiagnostics(), makeChannel(), d);
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('/nope'), 'Open Setting');
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith('workbench.action.openSettings', 'ds-ide.libDaisyPath');
+  });
+
+  it('dismissing the invalid-libDaisyPath error opens nothing', async () => {
+    settings['libDaisyPath'] = '/nope';
+    (vscode.window.showErrorMessage as ReturnType<typeof vi.fn>).mockResolvedValueOnce(undefined);
+    const d = deps({ validateLibDaisyPath: vi.fn(async () => ({ ok: false as const, message: 'bad' })) });
+    await buildForHardware('/project', makeDiagnostics(), makeChannel(), d);
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalledWith('workbench.action.openSettings', expect.anything());
   });
 
   it('an empty ds-ide.libDaisyPath means the managed copy', async () => {

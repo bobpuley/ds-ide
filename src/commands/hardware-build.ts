@@ -144,7 +144,8 @@ export async function buildForHardware(
     const args = await prepareLibraries(projectRoot, deps.daisyLibs, deps, (cwd, tok) =>
       runMake(makeCommand, ['-j4'], cwd, env, spawnFn, (line) => channel.appendLine(line), tok ?? token));
     if (!args.ok) {
-      if (args.message) reportMissing(args.message);
+      if (args.settingInvalid) await reportInvalidLibDaisyPath(args.message, channel);
+      else if (args.message) reportMissing(args.message);
       return false;
     }
     makeArgs = args.makeArgs;
@@ -265,7 +266,22 @@ export function buildEnv(
 // FR-HW-7: ds-ide.libDaisyPath (when set) is checked first, then the managed
 // copy is made sure of (it always provides DaisySP), then the project's
 // .ds-ide/libs links are pointed at both.
-type PreparedLibraries = { ok: true; makeArgs: string[] } | { ok: false; message?: string };
+type PreparedLibraries =
+  | { ok: true; makeArgs: string[] }
+  | { ok: false; settingInvalid: true; message: string }
+  | { ok: false; settingInvalid?: false; message?: string };
+
+const OPEN_SETTING = 'Open Setting';
+
+// A wrong ds-ide.libDaisyPath is fixed (or cleared) in Settings: offer to go there.
+async function reportInvalidLibDaisyPath(message: string, channel: vscode.OutputChannel): Promise<void> {
+  channel.show();
+  channel.appendLine(message);
+  const choice = await vscode.window.showErrorMessage(`ds-ide: ${message}`, OPEN_SETTING);
+  if (choice === OPEN_SETTING) {
+    await vscode.commands.executeCommand('workbench.action.openSettings', 'ds-ide.libDaisyPath');
+  }
+}
 
 async function prepareLibraries(
   projectRoot: string,
@@ -277,7 +293,7 @@ async function prepareLibraries(
   let ownLibDaisy: string | undefined;
   if (setting) {
     const check = await (deps.validateLibDaisyPath ?? defaultValidateLibDaisyPath)(setting, projectRoot);
-    if (!check.ok) return { ok: false, message: check.message };
+    if (!check.ok) return { ok: false, settingInvalid: true, message: check.message };
     ownLibDaisy = check.dir;
   }
   const managed = await daisyLibs.ensure(runLibraryMake);
