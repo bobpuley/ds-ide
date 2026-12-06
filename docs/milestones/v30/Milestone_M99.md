@@ -10,7 +10,7 @@ Make the Wiring Editor's Daisy Seed drawing match the official Daisy pinout imag
 
 ## Sprint Tasks
 
-### [ ] feat: Add the official pin-function data to the generated pin table (FR-WE-15)
+### [x] feat: Add the official pin-function data to the generated pin table (FR-WE-15)
 
 The pin table only knows the Rev4 schematic CSV; the popover needs the curated Primary / Alt 1 / Alt 2 functions from the official Daisy `Seed_pinout.csv`, and that data must be checked, not trusted blindly.
 
