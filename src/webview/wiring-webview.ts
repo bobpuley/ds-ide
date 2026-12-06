@@ -6,7 +6,7 @@ import { validateId } from '../wiring/id-validation';
 import { REGISTRY, wiredControlIds, accentVar } from '../devices/registry';
 import { computeBusBrackets, splitPinsBySide } from '../wiring/bus-bracket';
 import { computePinOverlayStates } from '../wiring/pin-overlay-state';
-import { buildPinPopoverModel, pinAltCount, type PinOwner } from '../wiring/pin-popover';
+import { buildPinPopoverModel, type PinOwner } from '../wiring/pin-popover';
 import {
   describePlacedDevice, peripheralOwningPin, describePlacement, placementMessage, type PopoverTarget,
 } from '../wiring/device-popover';
@@ -141,20 +141,6 @@ PIN_DEFS.forEach(def => {
   if (!isAssignable) lbl.classList.add('pin-power-label');
   lbl.textContent = def.label;
   g.appendChild(lbl);
-
-  // "+n" hint: number of Alt 1 + Alt 2 functions (FR-WE-15). Placed past the
-  // end of the label (10px monospace ≈ 6px per character).
-  const altCount = pinAltCount(def);
-  if (altCount > 0) {
-    const more = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    const off = def.label.length * 6 + 4;
-    more.setAttribute('x', String(def.side === 'L' ? lx - off : lx + off));
-    more.setAttribute('y', String(cy + 4));
-    more.setAttribute('text-anchor', anchor);
-    more.classList.add('pin-more');
-    more.textContent = `+${altCount}`;
-    g.appendChild(more);
-  }
 
   // A-label (for ADC pins)
   if (def.aLabel) {

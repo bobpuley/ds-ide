@@ -15,7 +15,8 @@ export interface PinFunctionChip {
 }
 
 export interface PinFunctionGroup {
-  label: 'Primary' | 'Alt 1' | 'Alt 2';
+  /** The GPIO row's label ("GPIO"), or a peripheral family ("UART", "SPI / I2S", …). */
+  label: string;
   functions: PinFunctionChip[];
 }
 
@@ -30,9 +31,18 @@ export interface PinPopoverModel {
   note: string | null;
 }
 
-/** Number of Alt 1 + Alt 2 functions — the "+n" hint beside a pin's label. */
-export function pinAltCount(def: PinDef): number {
-  return def.pin === null ? 0 : def.functions.alt1.length + def.functions.alt2.length;
+const FAMILY_PREFIX =
+  /^(SDMMC|USART|UART|LPUART|SPI|I2S|I2C|SAI|TIM|HRTIM|LPTIM|ADC|DAC|FDCAN|USB|DFSDM|QUADSPI|FMC|MCO|ETH|OTG|SPDIFRX|DCMI|LCD|SWPMI|TRACE|D[12]PWREN)/;
+
+/** Peripheral family a function name belongs to (the popover's row label). */
+export function functionFamily(fn: string): string {
+  const m = FAMILY_PREFIX.exec(fn);
+  if (!m) return 'Other';
+  const f = m[1]!;
+  if (f === 'USART' || f === 'UART' || f === 'LPUART') return 'UART';
+  if (f === 'SPI' || f === 'I2S') return 'SPI / I2S';
+  if (f === 'D1PWREN' || f === 'D2PWREN') return 'Power';
+  return f;
 }
 
 export function buildPinPopoverModel(def: PinDef, owner: PinOwner | null): PinPopoverModel {
@@ -53,27 +63,25 @@ export function buildPinPopoverModel(def: PinDef, owner: PinOwner | null): PinPo
     stm32: def.stm32,
     ownerLine: owner ? `${owner.signal ?? '—'} · ${owner.owner}` : null,
   };
-  if (pinAltCount(def) === 0) {
+  // Alt 1 and Alt 2 merged, each function listed once, in CSV order.
+  const alts = [...new Set([...def.functions.alt1, ...def.functions.alt2])];
+  if (alts.length === 0) {
     return { ...base, groups: [], note: `${primary} only — no alternate functions` };
   }
 
-  const raw: Array<[PinFunctionGroup['label'], string[]]> = [
-    ['Primary', def.functions.primary],
-    ['Alt 1', def.functions.alt1],
-    ['Alt 2', def.functions.alt2],
-  ];
   const signal = owner?.signal ?? null;
   // The signal may be a plain GPIO role (e.g. OLED_DC) that is not a listed
-  // alternate function — then the pin is in use as its Primary (GPIO).
-  const signalListed = signal !== null && raw.some(([, fns]) => fns.includes(signal));
-  const groups = raw
-    .filter(([label, fns]) => label === 'Primary' || fns.length > 0)
-    .map(([label, fns]) => ({
-      label,
-      functions: fns.map(name => ({
-        name,
-        inUse: owner !== null && (signalListed ? name === signal : label === 'Primary'),
-      })),
-    }));
+  // alternate function — then the pin is in use as its GPIO.
+  const signalListed = signal !== null && alts.includes(signal);
+  const groups: PinFunctionGroup[] = [{
+    label: primary,
+    functions: [{ name: names, inUse: owner !== null && !signalListed }],
+  }];
+  for (const fn of alts) {
+    const family = functionFamily(fn);
+    let g = groups.find(x => x.label === family);
+    if (!g) { g = { label: family, functions: [] }; groups.push(g); }
+    g.functions.push({ name: fn, inUse: signalListed && fn === signal });
+  }
   return { ...base, groups, note: null };
 }

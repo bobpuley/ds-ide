@@ -49,13 +49,12 @@ Pins that carry several functions (e.g. pin 2 → D1 / SD Data 3 / USART3 Rx) gi
 **Affected files:** `src/wiring/pin-popover.ts`, `src/webview/wiring-webview.ts`, `src/wiring/wiring-panel.ts`, `src/test/unit/wiring/pin-popover.test.ts`, `src/test/unit/wiring/wiring-panel.test.ts`
 
 **DoD:**
-- `pin-popover.ts` (pure, no DOM) builds the view-model: header `Pin <n> · <names>` + STM32 pin; optional owner line ("signal · owner") when a peripheral owns the pin; Primary / Alt 1 / Alt 2 groups; the function in use is flagged; "no alternate functions" and fixed-pin (power/GND/audio) variants
+- `pin-popover.ts` (pure, no DOM) builds the view-model: header `Pin <n> · <names>` + STM32 pin; optional owner line ("signal · owner") when a peripheral owns the pin; a GPIO row plus one row per peripheral family (Alt 1 and Alt 2 merged, de-duplicated); the function in use is flagged; "no alternate functions" and fixed-pin (power/GND/audio) variants
 - The webview renders one `#pin-popover`: follows the pointer, clamped inside the viewport, `pointer-events: none`, hidden on `mouseleave` and while a drag is in progress, styled with `--ds-*` tokens only (no-hardcoded-colours guard stays green; `.ds-hc` border in high-contrast)
 - Clicking a wired pin is unchanged: it opens the existing `#device-popover` (Show panel / Remove or Disable, wiring details); the hover popover hides while the device popover is open and does not reappear until it closes; a click on a free pin stays inert (FR-UDM-10)
-- Pins with alternate functions show a "+n" hint beside their label (n = number of Alt 1 + Alt 2 functions)
 - The old per-pin `data-tip` tooltip path is removed for pins and its tests are migrated to the popover (owner line preserved); the USB-connector tooltip is unchanged
-- Unit tests cover each view-model variant (free GPIO with alts, no alts, owned pin, fixed pin) and the "+n" count
-- Manual check matches mockup option A in Dark+, Light+ and a high-contrast theme
+- Unit tests cover each view-model variant (free GPIO with alts, no alts, owned pin, fixed pin) and the family grouping
+- Manual check matches mockup option B in Dark+, Light+ and a high-contrast theme
 
 ---
 
