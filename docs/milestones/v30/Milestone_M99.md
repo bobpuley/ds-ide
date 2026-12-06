@@ -59,7 +59,7 @@ Pins that carry several functions (e.g. pin 2 → D1 / SD Data 3 / USART3 Rx) gi
 
 ---
 
-### [ ] fix: Make the board frame transparent and borderless (FR-WE-16)
+### [x] fix: Make the board frame transparent and borderless (FR-WE-16)
 
 In dark themes the frame uses the editor-widget colour (#252526 in Dark+) against the #1e1e1e editor background, so the drawing sits in a visibly mismatched box.
 

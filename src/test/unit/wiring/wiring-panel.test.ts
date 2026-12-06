@@ -283,6 +283,15 @@ describe('buildHtml bus bracket tooltip/popover', () => {
     expect(css).toContain('var(--ds-border)');
   });
 
+  // FR-WE-16: the frame sits on the editor background in every theme.
+  it('board frame is transparent and borderless in normal themes (FR-WE-16)', () => {
+    const rule = /#board-frame \{[^}]*\}/.exec(html)![0];
+    expect(rule).toContain('background: transparent');
+    expect(rule).not.toContain('--ds-surface-raised');
+    expect(rule).not.toMatch(/border\s*:\s*1px/);
+    expect(html).toContain('<div id="board-frame" class="ds-hc">'); // .ds-hc still adds the HC border
+  });
+
   it('does not attach a data-tip tooltip to board pins any more (FR-WE-15)', () => {
     // The live pin tooltip is replaced by the popover's owner line; only the
     // USB-connector tooltip and the palette-rail tips remain.
@@ -421,9 +430,9 @@ describe('Wiring Editor theming (FR-THM-1, FR-THM-3, FR-THM-4)', () => {
     expect(own).not.toMatch(/\brgba?\(|\bhsla?\(/);
   });
 
-  it('draws the board inside a themed frame with a contrast border', () => {
+  it('draws the board inside a .ds-hc frame (contrast border in HC kinds; transparent otherwise, FR-WE-16)', () => {
     expect(html).toMatch(/<div id="board-frame" class="ds-hc">\s*<svg id="pinout"/);
-    expect(html).toMatch(/#board-frame\s*\{[^}]*var\(--ds-surface-raised\)[^}]*var\(--ds-border\)/);
+    expect(html).not.toMatch(/#board-frame\s*\{[^}]*var\(--ds-surface-raised\)/);
   });
 
   it('keeps the board art colours from the board-art module', () => {

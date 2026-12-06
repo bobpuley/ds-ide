@@ -177,7 +177,7 @@ ${themeCss({ surface: 'sidebar' })}
     #main { flex: 1; display: flex; min-height: 0; }
     #svg-wrap { flex: 1; overflow: auto; padding: 16px; display: flex; justify-content: center; align-items: flex-start; }
     /* FR-THM-4: the board drawing keeps its colours; its frame follows the theme. */
-    #board-frame { max-width: 592px; width: 100%; padding: 12px; background: var(--ds-surface-raised); border: 1px solid var(--ds-border); }
+    #board-frame { max-width: 592px; width: 100%; padding: 12px; background: transparent; border: none; }
     /* Device palette (FR-UDM-5) — icon tiles per docs/mockups/v22-unified-device-model_alt1.html;
        collapsible to a rail of small, still-draggable icons */
     #palette-col { width: 176px; flex-shrink: 0; overflow: auto; padding: 8px; border-right: 1px solid var(--ds-border); background: var(--ds-surface); }
