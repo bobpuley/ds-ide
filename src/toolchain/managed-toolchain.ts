@@ -62,6 +62,12 @@ export interface InstallOptions {
   token?: CancelToken;
   /** Install from archives already on disk (named as upstream) instead of downloading: air-gapped machines. */
   localArchiveDir?: string;
+  /**
+   * Runs on the staged install (`<stage>/<component>/…`) after every component is
+   * extracted and checked, before the marker is written and the directory renamed
+   * into place: a throw leaves no install. FR-HW-7 builds libDaisy here.
+   */
+  beforeFinalize?: (stageDir: string, token?: CancelToken) => Promise<void>;
 }
 
 export interface InstalledToolchain {
@@ -73,7 +79,7 @@ export interface InstalledToolchain {
 
 export type ManagedToolchainErrorKind =
   | 'offline' | 'http' | 'hash-mismatch' | 'disk-full' | 'cancelled'
-  | 'extract-failed' | 'incomplete' | 'missing-archive' | 'unexpected';
+  | 'extract-failed' | 'incomplete' | 'missing-archive' | 'build-failed' | 'unexpected';
 
 export class ManagedToolchainError extends Error {
   constructor(
@@ -184,6 +190,8 @@ export async function installManagedToolchain(
       if (temporary) await fs.promises.rm(file, { force: true });
     }
 
+    checkCancelled();
+    await opts.beforeFinalize?.(stage, token);
     checkCancelled();
     emit({ phase: 'finalize', component: manifest.components.at(-1)!.name });
     const marker: Marker = {

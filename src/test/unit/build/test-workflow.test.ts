@@ -102,4 +102,32 @@ describe('Windows emulator compile check (FR-WIN-BLD-2..4)', () => {
   it('asserts TSan configuration is rejected on Windows (FR-WIN-BLD-4)', () => {
     expect(yml).toMatch(/-DTSAN=ON/);
   });
+
+  // FR-HW-6 / FR-HW-8: the hardware build uses the published daisy-libs bundle
+  // and the examples' own Makefiles.
+  describe('hardware-build (macos)', () => {
+    const job = yml.slice(yml.indexOf('hardware-build-macos:'), yml.indexOf('emulator-windows:'));
+    const script = fs.readFileSync(path.join(__dirname, '../../../../scripts/hardware-build-examples.sh'), 'utf8');
+
+    it('is a job of its own', () => {
+      expect(job).toContain('name: hardware-build (macos)');
+    });
+
+    it('downloads the bundle pinned in resources/daisy-libs.json and checks its SHA-256 before using it', () => {
+      expect(job).toContain('resources/daisy-libs.json');
+      expect(job).toMatch(/shasum -a 256 -c/);
+      expect(job.indexOf('shasum -a 256 -c')).toBeLessThan(job.indexOf('tar -xzf'));
+      expect(job).not.toMatch(/git clone[^\n]*libDaisy/);
+    });
+
+    it('caches the built bundle by its version and SHA-256', () => {
+      expect(job).toMatch(/key: daisy-libs-.*steps\.bundle\.outputs\.version.*steps\.bundle\.outputs\.sha256/);
+    });
+
+    it('builds each example with the Makefile it ships, not a generated one', () => {
+      expect(script).toMatch(/build_example "\$WORK\/examples\/\$name"/);
+      expect(script).toMatch(/ships no Makefile/);
+      expect(script).toMatch(/LIBDAISY_DIR="\$LIBDAISY_DIR" DAISYSP_DIR="\$DAISYSP_DIR"/);
+    });
+  });
 });

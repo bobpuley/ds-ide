@@ -14,6 +14,14 @@ import {
   hasOverflowIndicator,
 } from '../diagnostics/memory-region-diagnostics';
 import { promptHardwareVariant } from '../hardware/hardware-variant-prompt';
+import type { DaisyLibsPaths, RunMake } from '../hardware/managed-daisy-libs';
+import type { CancelToken } from '../toolchain/download';
+import { makeTargetName, projectMakefile } from '../hardware/project-makefile';
+import { resolveConfiguredEffectSource } from './find-effect-source';
+import {
+  ensureProjectLibsLink, MAKE_LIB_ARGS, validateLibDaisyPath as defaultValidateLibDaisyPath,
+  type LibDaisyPathCheck, type LinkTargets,
+} from '../hardware/project-libs-link';
 
 export interface HardwareBuildDeps {
   spawn?: typeof cp.spawn;
@@ -21,6 +29,11 @@ export interface HardwareBuildDeps {
   makefileExists?: (projectRoot: string) => Promise<boolean>;
   // FR-WIN-TCH-2: defaults to the host platform; overridable for tests.
   platform?: NodeJS.Platform;
+  // FR-HW-7: the managed libDaisy + DaisySP. Without it, `make` runs with no
+  // library variables (the project's Makefile has to find them itself).
+  daisyLibs?: { ensure(runMake: RunMake): Promise<DaisyLibsPaths | undefined> };
+  linkLibs?: (projectRoot: string, targets: LinkTargets) => Promise<void>;
+  validateLibDaisyPath?: (setting: string, projectRoot: string) => Promise<LibDaisyPathCheck>;
 }
 
 function isSpawnNotFound(err: unknown): boolean {
@@ -33,6 +46,41 @@ const defaultMakefileExists = async (projectRoot: string): Promise<boolean> => {
   }
   return false;
 };
+
+const ADD_MAKEFILE = 'Add Makefile';
+
+// FR-HW-9: writes the project Makefile (FR-HW-8) for the effect source the
+// emulator build would use. Never overwrites: an existing Makefile (one that
+// appeared after the check, or under a name the check missed) is kept and used.
+async function addMakefile(
+  projectRoot: string, channel: vscode.OutputChannel,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const source = await resolveConfiguredEffectSource(projectRoot);
+  if (!source) {
+    return {
+      ok: false,
+      message: 'Add Makefile needs the effect source: no single .cpp found at the project root, in src/ or in source/ ' +
+        '(or set ds-ide.effectSource).',
+    };
+  }
+  const rel = path.relative(projectRoot, source).split(path.sep).join('/');
+  let text: string;
+  try {
+    text = projectMakefile({ target: makeTargetName(path.basename(projectRoot)), source: rel });
+  } catch (err) {
+    return { ok: false, message: `Could not add a Makefile: ${err instanceof Error ? err.message : String(err)}.` };
+  }
+  try {
+    await fs.promises.writeFile(path.join(projectRoot, 'Makefile'), text, { flag: 'wx' });
+    channel.appendLine(`Added a Makefile for ${rel}.`);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') {
+      return { ok: false, message: `Could not write the Makefile: ${err instanceof Error ? err.message : String(err)}` };
+    }
+    channel.appendLine('A Makefile already exists; it was kept.');
+  }
+  return { ok: true };
+}
 
 // FR-HW-5b: heads-up threshold before a region hard-overflows the next build.
 const NEAR_LIMIT_PCT = 75;
@@ -61,11 +109,14 @@ export async function buildForHardware(
 
   // FR-PRE-3: without a Makefile `make` only says "No targets specified and no
   // makefile found" — say what that means for this project instead.
+  // FR-HW-9: …and offer to write one; dismissing the error changes nothing.
   if (!await (deps.makefileExists ?? defaultMakefileExists)(projectRoot)) {
     channel.show();
     channel.appendLine(NO_MAKEFILE_MESSAGE);
-    void vscode.window.showErrorMessage(`ds-ide: ${NO_MAKEFILE_MESSAGE}`);
-    return false;
+    const choice = await vscode.window.showErrorMessage(`ds-ide: ${NO_MAKEFILE_MESSAGE}`, ADD_MAKEFILE);
+    if (choice !== ADD_MAKEFILE) return false;
+    const added = await addMakefile(projectRoot, channel);
+    if (!added.ok) return reportMissing(added.message);
   }
 
   const configuredPath = vscode.workspace.getConfiguration('ds-ide').get<string>('armToolchainPath');
@@ -76,23 +127,37 @@ export async function buildForHardware(
   // FR-WIN-TCH-2: stock Windows has no `make`; find one (PATH, MSYS2, …) so its
   // directory can join PATH, or say how to get one. macOS/Linux keep spawning
   // plain `make`; a missing one is reported from the spawn error below.
+  // FR-HW-7: with the managed libraries, a missing `make` is reported on every
+  // platform before anything is downloaded.
   let makeCommand = 'make';
-  if (platform === 'win32') {
+  if (platform === 'win32' || deps.daisyLibs) {
     const found = await detectMake();
     if (!found) return reportMissing(`make not found. ${makeInstallHint(platform)}`);
-    makeCommand = found;
+    if (platform === 'win32') makeCommand = found;
   }
 
   channel.show();
+  const env = buildEnv(gccPath, platform === 'win32' ? makeCommand : undefined, process.env, platform);
+
+  let makeArgs: string[] = [];
+  if (deps.daisyLibs) {
+    const args = await prepareLibraries(projectRoot, deps.daisyLibs, deps, (cwd, tok) =>
+      runMake(makeCommand, ['-j4'], cwd, env, spawnFn, (line) => channel.appendLine(line), tok ?? token));
+    if (!args.ok) {
+      if (args.settingInvalid) await reportInvalidLibDaisyPath(args.message, channel);
+      else if (args.message) reportMissing(args.message);
+      return false;
+    }
+    makeArgs = args.makeArgs;
+  }
 
   const hardwareVariant = await resolveHardwareVariant(projectRoot);
 
   const parsed: ParsedDiagnostic[] = [];
   const outputLines: string[] = [];
-  const env = buildEnv(gccPath, platform === 'win32' ? makeCommand : undefined, process.env, platform);
 
   try {
-    await runMake(makeCommand, projectRoot, env, spawnFn, (line) => {
+    await runMake(makeCommand, makeArgs, projectRoot, env, spawnFn, (line) => {
       channel.appendLine(line);
       outputLines.push(line);
       const d = parseBuildLine(line);
@@ -198,16 +263,63 @@ export function buildEnv(
   return prependToPath(baseEnv, dirs, platform);
 }
 
+// FR-HW-7: ds-ide.libDaisyPath (when set) is checked first, then the managed
+// copy is made sure of (it always provides DaisySP), then the project's
+// .ds-ide/libs links are pointed at both.
+type PreparedLibraries =
+  | { ok: true; makeArgs: string[] }
+  | { ok: false; settingInvalid: true; message: string }
+  | { ok: false; settingInvalid?: false; message?: string };
+
+const OPEN_SETTING = 'Open Setting';
+
+// A wrong ds-ide.libDaisyPath is fixed (or cleared) in Settings: offer to go there.
+async function reportInvalidLibDaisyPath(message: string, channel: vscode.OutputChannel): Promise<void> {
+  channel.show();
+  channel.appendLine(message);
+  const choice = await vscode.window.showErrorMessage(`ds-ide: ${message}`, OPEN_SETTING);
+  if (choice === OPEN_SETTING) {
+    await vscode.commands.executeCommand('workbench.action.openSettings', 'ds-ide.libDaisyPath');
+  }
+}
+
+async function prepareLibraries(
+  projectRoot: string,
+  daisyLibs: NonNullable<HardwareBuildDeps['daisyLibs']>,
+  deps: HardwareBuildDeps,
+  runLibraryMake: RunMake,
+): Promise<PreparedLibraries> {
+  const setting = vscode.workspace.getConfiguration('ds-ide', vscode.Uri.file(projectRoot)).get<string>('libDaisyPath')?.trim();
+  let ownLibDaisy: string | undefined;
+  if (setting) {
+    const check = await (deps.validateLibDaisyPath ?? defaultValidateLibDaisyPath)(setting, projectRoot);
+    if (!check.ok) return { ok: false, settingInvalid: true, message: check.message };
+    ownLibDaisy = check.dir;
+  }
+  const managed = await daisyLibs.ensure(runLibraryMake);
+  if (!managed) return { ok: false };
+  try {
+    await (deps.linkLibs ?? ensureProjectLibsLink)(projectRoot, {
+      libDaisy: ownLibDaisy ?? managed.libDaisyDir,
+      daisySp: managed.daisySpDir,
+    });
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+  return { ok: true, makeArgs: [...MAKE_LIB_ARGS] };
+}
+
 function runMake(
   command: string,
+  args: readonly string[],
   cwd: string,
   env: NodeJS.ProcessEnv,
   spawnFn: typeof cp.spawn,
   onOutput: (line: string) => void,
-  token?: vscode.CancellationToken,
+  token?: CancelToken,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const proc = spawnFn(command, [], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawnFn(command, [...args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
 
     const stdoutSplitter = createLineSplitter(onOutput);
     const stderrSplitter = createLineSplitter(onOutput);

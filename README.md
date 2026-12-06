@@ -28,7 +28,7 @@ It replaces the slow loop of compile, flash, plug in an instrument and listen wi
 - **make**, on Windows only (macOS has it with the Xcode tools): for example MSYS2 (`pacman -S make`) or Chocolatey (`choco install make`).
 - **dfu-util**: on macOS `brew install dfu-util`; on Windows the binaries from [dfu-util.sourceforge.net](https://dfu-util.sourceforge.net/), on your `PATH`, plus a WinUSB driver for the board (see [Windows](#windows)).
 - A Daisy Seed board and a USB cable.
-- A libDaisy-style project with a `Makefile` (see [Limitations](#limitations)).
+- Nothing else: the first hardware build downloads libDaisy and DaisySP (about 9 MB) and builds them once (see [Hardware](#hardware)).
 
 You do not need a Daisy Seed to write, run, listen to or debug an effect.
 
@@ -184,7 +184,13 @@ When the effect is ready, build the same project for a real Daisy Seed:
 1. **Daisy IDE: Build for Hardware** compiles it with the Arm GNU toolchain. Memory-region overflows are reported as problems.
 2. Put the board in DFU mode and run **Daisy IDE: Flash to Daisy Seed** (or **Daisy IDE: Build & Flash to Daisy Seed** for both steps).
 
-The hardware build needs a libDaisy-style project with a `Makefile` (see [Limitations](#limitations)). The `ds-ide.hardwareVariant` setting says whether your board has the extra 65 MB of SDRAM, so SDRAM use that would fail on the base board is caught.
+Every example and every project made with **Daisy IDE: Create New Effect Project** has a libDaisy-style `Makefile`, so it builds for the board straight away. A project without one gets it in one click: Build for Hardware offers **Add Makefile**, which writes one for the effect source and builds.
+
+**libDaisy and DaisySP come with Daisy IDE.** The first time you build for hardware, Daisy IDE downloads libDaisy v8.1.0 (the version the emulator matches) and DaisySP, about 9 MB, and builds them once in its own storage, with a progress notification you can cancel. Every project and every later build reuses them; uninstalling the extension removes them. A project reaches them through a link at `.ds-ide/libs`, so the build works wherever the project is, spaces in the path included. To use your own built libDaisy checkout instead, set `ds-ide.libDaisyPath` to it (DaisySP still comes from Daisy IDE).
+
+The project's `Makefile` also builds outside the IDE: run `make` with libDaisy and DaisySP next to the project's parent folder, or pass `LIBDAISY_DIR=… DAISYSP_DIR=…`.
+
+The `ds-ide.hardwareVariant` setting says whether your board has the extra 65 MB of SDRAM, so SDRAM use that would fail on the base board is caught.
 
 ---
 
@@ -253,7 +259,6 @@ This is a preview, so some rough edges are known:
 - **macOS on Apple Silicon and Windows x64 only.** The extension is published as one package for each. Intel Macs and Linux are not supported yet.
 - **On Windows, three things are not verified yet:** Build & Flash with `dfu-util` and a WinUSB driver, the host MIDI bridge with a physical controller, and ASIO audio (not supported). See [Windows](#windows).
 - **Not cycle-accurate.** The emulator runs your code natively against a libDaisy compatibility layer; it is not an STM32 simulation. CPU and RAM budgets cannot be validated against real hardware, and audio is close to, but not bit-exact with, what the board produces. A libDaisy API the compatibility layer does not provide will fail to build in the emulator.
-- **Hardware build and flash need a libDaisy-style project.** **Build for Hardware** runs your project's `Makefile`. **Create New Effect Project** and the examples set up the emulator build only (a `CMakeLists.txt`), so on those projects Build for Hardware stops with "No targets specified and no makefile found". Add a `Makefile` as in the libDaisy examples, then build and flash.
 - **The OLED draws pixels only.** The emulator's display supports `Fill`, `DrawPixel` and `Update`. There is no `WriteString`, no fonts and no line or rectangle helpers, so code that uses them does not build in the emulator yet.
 - **The encoder's push-button cannot be pressed from the Controls Editor.** Turning an encoder works; its click is not available in the emulator yet.
 

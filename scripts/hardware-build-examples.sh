@@ -4,8 +4,10 @@
 #
 # Needs LIBDAISY_DIR (with build/libdaisy.a) and DAISYSP_DIR (with
 # build/libdaisysp.a), both absolute. Each project is copied into a scratch
-# directory with a generated libDaisy-style Makefile, so the checkout stays
-# clean. Every project is built even after a failure; the script exits
+# directory so the checkout stays clean. Examples are built with the Makefile
+# they ship (FR-HW-8), the library paths passed on the make command line as
+# Build for Hardware does; the probes, generated here, get a generated
+# Makefile. Every project is built even after a failure; the script exits
 # non-zero if any compile or link failed.
 #
 #   LIBDAISY_DIR=… DAISYSP_DIR=… scripts/hardware-build-examples.sh [work-dir]
@@ -23,7 +25,7 @@ command -v arm-none-eabi-gcc >/dev/null || { echo "error: arm-none-eabi-gcc not 
 WORK="${1:-$(mktemp -d)}"
 mkdir -p "$WORK/examples" "$WORK/probes"
 
-# A libDaisy-style Makefile for one project (TARGET = folder name).
+# A libDaisy-style Makefile for one probe (TARGET = folder name).
 write_makefile() { # <dir> <source.cpp>
   local dir="$1" src="$2"
   cat > "$dir/Makefile" <<EOF
@@ -43,7 +45,23 @@ EOF
 failed=()
 passed=()
 
-build_project() { # <dir>
+run_make() { # <dir> <name>
+  echo "::group::$2"
+  if make -C "$1" -j4 LIBDAISY_DIR="$LIBDAISY_DIR" DAISYSP_DIR="$DAISYSP_DIR"; then passed+=("$2"); else failed+=("$2"); fi
+  echo "::endgroup::"
+}
+
+build_example() { # <dir>: with the Makefile it ships
+  local dir="$1" name
+  name="$(basename "$dir")"
+  if [ ! -f "$dir/Makefile" ]; then
+    echo "error: example $name ships no Makefile" >&2
+    failed+=("$name"); return
+  fi
+  run_make "$dir" "$name"
+}
+
+build_probe() { # <dir>: with a generated Makefile
   local dir="$1" name src
   name="$(basename "$dir")"
   src="$(cd "$dir" && ls ./*.cpp 2>/dev/null | head -n 1)"
@@ -52,9 +70,7 @@ build_project() { # <dir>
     failed+=("$name"); return
   fi
   write_makefile "$dir" "${src#./}"
-  echo "::group::$name"
-  if make -C "$dir" -j4; then passed+=("$name"); else failed+=("$name"); fi
-  echo "::endgroup::"
+  run_make "$dir" "$name"
 }
 
 for ex in "$ROOT"/examples/*/; do
@@ -62,7 +78,7 @@ for ex in "$ROOT"/examples/*/; do
   rm -rf "${WORK:?}/examples/$name"
   cp -R "$ex" "$WORK/examples/$name"
   rm -rf "$WORK/examples/$name/.ds-ide" "$WORK/examples/$name/build"
-  build_project "$WORK/examples/$name"
+  build_example "$WORK/examples/$name"
 done
 
 rm -rf "${WORK:?}/probes"
@@ -70,7 +86,7 @@ mkdir -p "$WORK/probes"
 probes="$(cd "$ROOT" && npx --no-install tsx scripts/gen-hardware-probe.ts "$WORK/probes")" \
   || { echo "error: probe generation failed" >&2; exit 1; }
 while IFS= read -r dir; do
-  [ -n "$dir" ] && build_project "$dir"
+  [ -n "$dir" ] && build_probe "$dir"
 done <<< "$probes"
 
 echo

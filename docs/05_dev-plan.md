@@ -248,6 +248,6 @@ Full registry in [`docs/v28/05_dev-plan.md`](v28/05_dev-plan.md).
 |-----|---------------------|-------------|---------|-----------------------------------------------------|
 | M96 | OLED Wiring Fix     | **released** | 0.27.5  | [Milestone_M96.md](milestones/v29/Milestone_M96.md) |
 | M97 | Hardware Build Parity | **released** | 0.27.6 | [Milestone_M97.md](milestones/v29/Milestone_M97.md) |
-| M98 | Hardware Build Out of the Box | **planned** | 0.27.7 | [Milestone_M98.md](milestones/v29/Milestone_M98.md) |
+| M98 | Hardware Build Out of the Box | **released** | 0.27.7 | [Milestone_M98.md](milestones/v29/Milestone_M98.md) |
 
 Source: bug intake 2026-12-05 (OLED wiring vs. libDaisy's I2C and 4-wire SPI defaults); full device wiring review 2026-12-05 (M97); feature intake 2026-12-06, examples and new projects build for hardware (M98).

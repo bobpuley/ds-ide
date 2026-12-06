@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { promptHardwareVariant } from '../hardware/hardware-variant-prompt';
 import { scaffoldAiFiles } from './add-ai-guide';
+import { projectMakefile, PROJECT_GITIGNORE } from '../hardware/project-makefile';
 
 function validateName(name: string): string | undefined {
   if (!name || name.trim().length === 0) return 'Name cannot be empty';
@@ -122,6 +123,12 @@ export async function createEffectProject(extensionPath: string): Promise<void> 
       vscode.Uri.joinPath(projectUri, 'CMakeLists.txt'),
       enc(cmakeTemplate(name)),
     );
+    // FR-HW-8: the same project builds for the board with Build for Hardware.
+    await vscode.workspace.fs.writeFile(
+      vscode.Uri.joinPath(projectUri, 'Makefile'),
+      enc(projectMakefile({ target: name, source: `${name}.cpp` })),
+    );
+    await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(projectUri, '.gitignore'), enc(PROJECT_GITIGNORE));
     await vscode.workspace.fs.writeFile(
       vscode.Uri.joinPath(projectUri, 'controllers.yaml'),
       enc(controllersYaml),

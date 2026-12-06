@@ -1,7 +1,7 @@
 # M98 — Hardware Build Out of the Box
 
 **Version:** 0.27.7
-**Status:** planned
+**Status:** released
 **Source:** feature intake 2026-12-06 — M96 human testing: Build for Hardware stops with "No Makefile in this project" on the bundled examples
 
 ## Goal
@@ -10,7 +10,7 @@ Make every bundled example and every new project build for the real Daisy Seed s
 
 ## Sprint Tasks
 
-### [ ] chore: Publish the pinned libDaisy + DaisySP source bundle (FR-HW-7)
+### [x] chore: Publish the pinned libDaisy + DaisySP source bundle (FR-HW-7)
 
 libDaisy's GitHub tag archive lacks its five submodules, so the extension needs one prepared, checksummed archive.
 
@@ -24,7 +24,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] feat: Install and build the managed libDaisy in global storage (FR-HW-7)
+### [x] feat: Install and build the managed libDaisy in global storage (FR-HW-7)
 
 **Affected files:** `src/hardware/managed-daisy-libs.ts`, `src/toolchain/managed-toolchain.ts`, `src/toolchain/managed-toolchain-ui.ts`, `src/test/unit/hardware/managed-daisy-libs.test.ts`
 
@@ -37,7 +37,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] feat: Build projects against the managed libraries through a project link (FR-HW-7)
+### [x] feat: Build projects against the managed libraries through a project link (FR-HW-7)
 
 **Affected files:** `src/commands/hardware-build.ts`, `src/hardware/project-libs-link.ts`, `package.json`, `src/test/unit/commands/hardware-build.test.ts`, `src/test/unit/hardware/project-libs-link.test.ts`
 
@@ -50,7 +50,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] feat: Generate the project Makefile in the wizard and for every example (FR-HW-8)
+### [x] feat: Generate the project Makefile in the wizard and for every example (FR-HW-8)
 
 **Affected files:** `src/hardware/project-makefile.ts`, `src/commands/create-effect-project.ts`, `examples/*/Makefile`, `README.md`, `examples/README.md`, `src/test/unit/hardware/project-makefile.test.ts`, `src/test/unit/build/examples.test.ts`, `src/test/unit/commands/create-effect-project.test.ts`
 
@@ -63,7 +63,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] feat: Offer "Add Makefile" when a project has none (FR-HW-9)
+### [x] feat: Offer "Add Makefile" when a project has none (FR-HW-9)
 
 **Affected files:** `src/commands/hardware-build.ts`, `src/hardware/toolchain.ts`, `src/test/unit/commands/hardware-build.test.ts`
 
@@ -75,7 +75,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] chore: Build the examples in CI with their own Makefiles (FR-HW-8)
+### [x] chore: Build the examples in CI with their own Makefiles (FR-HW-8)
 
 M97's `hardware-build` job generates a Makefile per example; once examples ship their own, CI should build exactly what users get.
 
