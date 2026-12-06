@@ -1,6 +1,7 @@
 # Test: every check that gates main, on both platforms.
 #   unit-macos / unit-windows         — TypeScript unit suite (lint once, on macOS)
 #   emulator-macos / emulator-windows — native C++ emulator build and tests
+#   hardware-build-macos              — examples + device probes built for the real board
 # Packaging lives in package.yml; Marketplace releases in publish.yml.
 name: Test
 
@@ -69,6 +70,60 @@ jobs:
         # Run even if a runner above failed, so one CI run reports every failure.
         if: ${{ !cancelled() }}
         run: bash tests/runtime/build_and_test.sh
+
+  # FR-HW-6: every bundled example and every generated device variant compiles
+  # and links for the real Daisy Seed (arm-none-eabi-gcc + libDaisy v8.1.0).
+  # DaisySP is pinned to the vendor/DaisySP submodule commit.
+  hardware-build-macos:
+    name: hardware-build (macos)
+    runs-on: macos-latest
+    env:
+      LIBDAISY_REF: v8.1.0
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      # --ignore-scripts: the midi native addon is not needed to generate probes.
+      - run: npm ci --ignore-scripts
+      - name: Resolve pinned refs
+        id: refs
+        run: echo "daisysp=$(git -C vendor/DaisySP rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Cache the Arm toolchain download
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/Homebrew/downloads
+          key: brew-gcc-arm-embedded-${{ runner.os }}-${{ runner.arch }}
+      - name: Install arm-none-eabi-gcc
+        run: |
+          brew install --cask gcc-arm-embedded
+          arm-none-eabi-gcc --version | head -n 1
+      - name: Cache built libDaisy and DaisySP
+        id: libs
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/libDaisy
+            ${{ runner.temp }}/DaisySP
+          key: daisy-libs-${{ runner.os }}-${{ runner.arch }}-libdaisy-${{ env.LIBDAISY_REF }}-daisysp-${{ steps.refs.outputs.daisysp }}
+      - name: Check out and build libDaisy and DaisySP
+        if: steps.libs.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$LIBDAISY_REF" --recurse-submodules --shallow-submodules \
+            https://github.com/electro-smith/libDaisy.git "$RUNNER_TEMP/libDaisy"
+          git clone https://github.com/electro-smith/DaisySP.git "$RUNNER_TEMP/DaisySP"
+          git -C "$RUNNER_TEMP/DaisySP" checkout --quiet "${{ steps.refs.outputs.daisysp }}"
+          make -C "$RUNNER_TEMP/libDaisy" -j4
+          make -C "$RUNNER_TEMP/DaisySP" -j4
+      - name: Build examples and probes for hardware
+        env:
+          LIBDAISY_DIR: ${{ runner.temp }}/libDaisy
+          DAISYSP_DIR: ${{ runner.temp }}/DaisySP
+        run: npm run test:hardware-build
 
   # FR-WIN-BLD-2..4: emulator sources compile under clang/MinGW.
   # FR-WIN-IPC-1: effect_emu.exe links and serves IPC over TCP loopback.

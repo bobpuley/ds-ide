@@ -1,7 +1,7 @@
 # M97 — Hardware Build Parity
 
 **Version:** 0.27.6
-**Status:** planned
+**Status:** in progress
 **Source:** device wiring review 2026-12-05 — generated code compiled with `arm-none-eabi-gcc` against libDaisy v8.1.0 (4 of 5 bundled examples failed)
 
 ## Goal
@@ -10,7 +10,7 @@ Make everything the extension generates, and every bundled example, build unchan
 
 ## Sprint Tasks
 
-### [ ] feat: Add the hardware-build CI check (FR-HW-6)
+### [x] feat: Add the hardware-build CI check (FR-HW-6)
 
 Done first, so every later task is proven against real libDaisy rather than by hand. The check is expected to fail until the other tasks land, so it joins the required checks only in the last task.
 
