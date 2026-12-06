@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildHtml, PIN_DEFS, WiredPin, expandToWiredPins, paletteRequirement, legendEntries } from '../../../wiring/wiring-panel';
 import { wiredControlIds } from '../../../devices/registry';
@@ -267,6 +269,25 @@ describe('buildHtml bus bracket tooltip/popover', () => {
 
   it('contains a tooltip container', () => {
     expect(html).toContain('id="tooltip"');
+  });
+
+  // FR-WE-15: one pin-hover popover; non-interactive so it never steals the
+  // pointer from the pin (or a drag) underneath; themed with --ds-* tokens.
+  it('contains one pin-popover container, non-interactive and token-styled (FR-WE-15)', () => {
+    expect(html.match(/id="pin-popover"/g)).toHaveLength(1);
+    expect(html).toMatch(/<div id="pin-popover" class="ds-hc"><\/div>/);
+    const css = /#pin-popover \{[^}]*\}/.exec(html)![0];
+    expect(css).toContain('pointer-events: none');
+    expect(css).toContain('position: fixed');
+    expect(css).toContain('var(--ds-surface-raised)');
+    expect(css).toContain('var(--ds-border)');
+  });
+
+  it('does not attach a data-tip tooltip to board pins any more (FR-WE-15)', () => {
+    // The live pin tooltip is replaced by the popover's owner line; only the
+    // USB-connector tooltip and the palette-rail tips remain.
+    const src = readFileSync(join(__dirname, '../../../webview/wiring-webview.ts'), 'utf8');
+    expect(src).not.toMatch(/g\.dataset\['tip'\]/);
   });
 
 });

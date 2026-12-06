@@ -24,6 +24,8 @@ interface PinFunctions {
 }
 
 interface PinDefLiteral {
+  headerPin: number;
+  stm32: string | null;
   row: number;
   side: 'L' | 'R';
   pin: number | null;
@@ -100,17 +102,25 @@ function splitFunctions(cell: string): string[] {
 // (1-40). GPIO rows carry 'GPIO' as primary; non-GPIO rows (power, GND, audio)
 // carry their fixed function in the primary column. The Daisy-name column is
 // ignored on purpose (pin 40's cell reads 'PG3' but the pin is GND).
-function parseOfficialFunctions(text: string): Map<number, PinFunctions> {
-  const map = new Map<number, PinFunctions>();
+interface OfficialPin {
+  stm32: string | null;
+  functions: PinFunctions;
+}
+
+function parseOfficialFunctions(text: string): Map<number, OfficialPin> {
+  const map = new Map<number, OfficialPin>();
   for (const line of text.split(/\r?\n/).slice(1)) {
     if (!line.trim()) continue;
     const cols = splitCsvLine(line);
     const n = Number(cols[0]);
     if (!Number.isInteger(n) || n < 1 || n > 40) continue;
     map.set(n, {
-      primary: splitFunctions(cols[3] ?? ''),
-      alt1: splitFunctions(cols[4] ?? ''),
-      alt2: splitFunctions(cols[5] ?? ''),
+      stm32: (cols[2] ?? '').trim() || null,
+      functions: {
+        primary: splitFunctions(cols[3] ?? ''),
+        alt1: splitFunctions(cols[4] ?? ''),
+        alt2: splitFunctions(cols[5] ?? ''),
+      },
     });
   }
   return map;
@@ -149,13 +159,15 @@ function canonicalBusSignal(schName: string): string | null {
   return /^(SPI|I2C|UART|USART|SDMMC|USB_HS)\d*_/.test(schName) ? schName : null;
 }
 
-function toPinDef(row: CsvRow, side: 'L' | 'R', outRow: number, functions: PinFunctions): PinDefLiteral {
+function toPinDef(row: CsvRow, side: 'L' | 'R', outRow: number, official: OfficialPin): PinDefLiteral {
   const dMatch = /^D(\d+)$/.exec(row.arduinoD);
   const pin = dMatch ? Number(dMatch[1]) : null;
   const aMatch = /^A\d+$/.exec(row.arduinoA);
   const aLabel = aMatch ? row.arduinoA : null;
   const label = pin !== null ? `D${pin}` : (SPECIAL_LABELS[row.schName] ?? row.schName);
   return {
+    headerPin: row.rowNum,
+    stm32: official.stm32,
     row: outRow,
     side,
     pin,
@@ -167,7 +179,7 @@ function toPinDef(row: CsvRow, side: 'L' | 'R', outRow: number, functions: PinFu
     spi: splitSignals(row.spi),
     sdmmc: sdmmcSignal(row.schName),
     canonicalBusSignal: canonicalBusSignal(row.schName),
-    functions,
+    functions: official.functions,
   };
 }
 
@@ -179,7 +191,8 @@ function renderEntry(d: PinDefLiteral): string {
   const spi = d.spi === null ? 'null' : JSON.stringify(d.spi);
   const sdmmc = d.sdmmc === null ? 'null' : JSON.stringify(d.sdmmc);
   const canonicalBusSignal = d.canonicalBusSignal === null ? 'null' : JSON.stringify(d.canonicalBusSignal);
-  return `  { row: ${d.row}, side: '${d.side}', pin: ${pin}, label: ${JSON.stringify(d.label)}, aLabel: ${aLabel}, adc: ${d.adc}, i2c: ${i2c}, uart: ${uart}, spi: ${spi}, sdmmc: ${sdmmc}, canonicalBusSignal: ${canonicalBusSignal}, functions: ${JSON.stringify(d.functions)} },`;
+  const stm32 = d.stm32 === null ? 'null' : JSON.stringify(d.stm32);
+  return `  { headerPin: ${d.headerPin}, stm32: ${stm32}, row: ${d.row}, side: '${d.side}', pin: ${pin}, label: ${JSON.stringify(d.label)}, aLabel: ${aLabel}, adc: ${d.adc}, i2c: ${i2c}, uart: ${uart}, spi: ${spi}, sdmmc: ${sdmmc}, canonicalBusSignal: ${canonicalBusSignal}, functions: ${JSON.stringify(d.functions)} },`;
 }
 
 function renderModule(pinDefs: PinDefLiteral[]): string {
@@ -189,6 +202,8 @@ function renderModule(pinDefs: PinDefLiteral[]): string {
     '// resources/Daisy_Seed_Rev4_Pinout.csv and resources/Seed_pinout.csv. Regenerate after the CSV changes;',
     '// hand edits will be overwritten on the next build.',
     '',
+    '// headerPin: physical header pin number 1-40 (the Daisy pinout numbering).',
+    '// stm32: the STM32 pin name from the official CSV (null for power/audio pins).',
     '// side: \'L\' = left header, \'R\' = right header.',
     '// pin: D-number for digital GPIO pins; null for power/special (not assignable).',
     '// adc: true when the CSV\'s Arduino A# column is populated for this pin.',
@@ -208,6 +223,8 @@ function renderModule(pinDefs: PinDefLiteral[]): string {
   ].join('\n');
   const iface = [
     'export interface PinDef {',
+    '  headerPin: number;',
+    '  stm32: string | null;',
     '  row: number;',
     "  side: 'L' | 'R';",
     '  pin: number | null;',
@@ -233,7 +250,7 @@ function main(): void {
   const rows = parseCsv(csvText);
   const byNum = new Map(rows.map(r => [r.rowNum, r]));
   const functions = parseOfficialFunctions(readFileSync(OFFICIAL_CSV_PATH, 'utf8'));
-  const fnFor = (n: number): PinFunctions => {
+  const fnFor = (n: number): OfficialPin => {
     const f = functions.get(n);
     if (!f) throw new Error(`gen-pin-table: missing official CSV row ${n}`);
     return f;

@@ -204,3 +204,17 @@ describe('PIN_DEFS functions (official Seed_pinout.csv, FR-WE-15)', () => {
     expect(PIN_DEFS.some(d => d.functions.primary.includes('PG3'))).toBe(false);
   });
 });
+
+describe('PIN_DEFS header pin number and STM32 name (FR-WE-15)', () => {
+  it('numbers every pin 1-40 exactly once', () => {
+    expect(PIN_DEFS.map(d => d.headerPin).sort((a, b) => a - b)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
+  });
+
+  it('carries the STM32 pin name for GPIO pins and null for power/audio pins', () => {
+    const d1 = PIN_DEFS.find(d => d.pin === 1)!;
+    expect([d1.headerPin, d1.stm32]).toEqual([2, 'PC11']);
+    const a0 = PIN_DEFS.find(d => d.pin === 15)!;
+    expect([a0.headerPin, a0.stm32]).toEqual([22, 'PC0']);
+    expect(PIN_DEFS.filter(d => d.pin === null).every(d => d.stm32 === null)).toBe(true);
+  });
+});

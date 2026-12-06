@@ -42,7 +42,7 @@ The drawing has USB at the top and pin 1 top-left; the official pinout image has
 
 ---
 
-### [ ] feat: Show a pin-function popover on pin hover (FR-WE-15)
+### [x] feat: Show a pin-function popover on pin hover (FR-WE-15)
 
 Pins that carry several functions (e.g. pin 2 → D1 / SD Data 3 / USART3 Rx) give no hint in the panel today; the only hover text is a live tooltip for pins owned by a bus peripheral.
 

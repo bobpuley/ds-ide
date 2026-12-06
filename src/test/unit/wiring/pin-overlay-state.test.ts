@@ -21,12 +21,11 @@ const SDCARD_ENABLED: PeripheralDisplayState = {
 const SDCARD_DISABLED: PeripheralDisplayState = { ...SDCARD_ENABLED, enabled: false };
 
 describe('computePinOverlayStates (FR-DEV-11/12 regression)', () => {
-  it('marks an enabled peripheral\'s pins pin-bus with a tooltip', () => {
+  it('marks an enabled peripheral\'s pins pin-bus and records the owner (signal + label) for the popover', () => {
     const states = computePinOverlayStates(PIN_DEFS, [], [SDCARD_ENABLED]);
     const d5 = states.find(s => s.pin === 5)!;
     expect(d5.className).toBe('pin-bus');
-    expect(d5.tip).toContain('SDMMC1_CMD');
-    expect(d5.tip).toContain('SD Card');
+    expect(d5.owner).toEqual({ signal: 'SDMMC1_CMD', owner: 'SD Card' });
   });
 
   // Regression: disabling a peripheral used to leave its pins visually
@@ -36,7 +35,7 @@ describe('computePinOverlayStates (FR-DEV-11/12 regression)', () => {
     const states = computePinOverlayStates(PIN_DEFS, [], [SDCARD_DISABLED]);
     const d5 = states.find(s => s.pin === 5)!;
     expect(d5.className).toBe('pin-unassigned');
-    expect(d5.tip).toBeNull();
+    expect(d5.owner).toBeNull();
   });
 
   it('an ADC-capable pin with no occupant restores to the grey free state (FR-UDM-10)', () => {
@@ -50,7 +49,7 @@ describe('computePinOverlayStates (FR-DEV-11/12 regression)', () => {
     const states = computePinOverlayStates(PIN_DEFS, wiredPins, [SDCARD_ENABLED]);
     const d5 = states.find(s => s.pin === 5)!;
     expect(d5.className).toBe('pin-led');
-    expect(d5.tip).toBeNull();
+    expect(d5.owner).toBeNull();
   });
 
   it('every assignable pin is present exactly once', () => {

@@ -241,6 +241,21 @@ ${pinDeviceCssRules()}
     #tooltip { position: fixed; display: none; background: var(--ds-surface-raised); border: 1px solid var(--ds-border);
                border-radius: 3px; padding: 4px 8px; font-size: 11px; color: var(--ds-text);
                pointer-events: none; z-index: 400; white-space: nowrap; font-family: monospace; }
+    /* Pin-hover popover (FR-WE-15): primary + alternate functions. Never
+       interactive, so it can't swallow the pointer from the pin or a drag. */
+    #pin-popover { position: fixed; display: none; z-index: 350; max-width: 340px; padding: 8px 10px;
+                   background: var(--ds-surface-raised); color: var(--ds-text); border: 1px solid var(--ds-border);
+                   border-radius: 3px; box-shadow: 0 4px 14px var(--ds-shadow); font-size: 11px; font-family: monospace;
+                   pointer-events: none; }
+    #pin-popover .pp-title { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 4px; }
+    #pin-popover .pp-stm { color: var(--ds-text-muted); font-size: 10px; }
+    #pin-popover .pp-owner { margin: 0 0 6px; padding: 3px 6px; border-left: 3px solid var(--ds-warning-fg); background: var(--ds-warning-bg); }
+    #pin-popover .pp-note { color: var(--ds-text-muted); }
+    #pin-popover .pp-grp { margin-top: 4px; }
+    #pin-popover .pp-lbl { display: inline-block; width: 52px; color: var(--ds-text-muted); font-size: 9px; text-transform: uppercase; }
+    #pin-popover .pp-chip { display: inline-block; margin: 1px 3px 1px 0; padding: 0 6px; border: 1px solid var(--ds-border); border-radius: 9px; }
+    #pin-popover .pp-chip.in-use { border-color: var(--ds-warning-fg); background: var(--ds-warning-bg); color: var(--ds-warning-fg); }
+    .pin-more { font-size: 9px; fill: var(--ds-text-muted); font-family: monospace; pointer-events: none; }
     /* One popover for every placed device (FR-UDM-3) */
     #device-popover { position: fixed; display: none; width: 260px; background: var(--ds-surface-raised); border: 1px solid var(--ds-border);
                       border-radius: 4px; z-index: 300; box-shadow: 0 4px 16px var(--ds-shadow); font-family: monospace; }
@@ -360,6 +375,8 @@ ${devicePaletteHtml()}
   <div id="tooltip"></div>
   <!-- One popover for every placed device (FR-UDM-3) — filled by JS -->
   <div id="device-popover" class="ds-hc"></div>
+  <!-- Pin-hover popover (FR-WE-15) — filled by JS -->
+  <div id="pin-popover" class="ds-hc"></div>
 
   <script id="pin-defs" type="application/json" nonce="${nonce}">${safeJson(PIN_DEFS)}</script>
   <script id="init-data" type="application/json" nonce="${nonce}">${safeJson(wiredPins)}</script>
