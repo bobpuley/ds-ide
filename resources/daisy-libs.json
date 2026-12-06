@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "toolchainVersion": "1",
+  "components": [
+    {
+      "name": "daisy-libs",
+      "version": "libDaisy-v8.1.0+DaisySP-a0494a3adb67",
+      "url": "https://github.com/bobpuley/ds-ide/releases/download/daisy-libs-1/daisy-libs-1.tar.gz",
+      "mirrorUrl": "https://github.com/bobpuley/ds-ide/releases/download/daisy-libs-1/daisy-libs-1.tar.gz",
+      "sha256": "42d2022c464fb4adaf346a49bc2f17f121b541e70eb29b28f8c5d9f44eb0f554",
+      "size": 9014596,
+      "extractedSize": 86889175,
+      "archiveRoot": "daisy-libs-1",
+      "binDirs": [],
+      "requiredFiles": [
+        "libDaisy/Makefile",
+        "libDaisy/core/Makefile",
+        "libDaisy/src/daisy_seed.h",
+        "DaisySP/Makefile",
+        "DaisySP/Source/daisysp.h"
+      ]
+    }
+  ]
+}

@@ -1,4 +1,12 @@
-# Windows toolchain: pinned manifest and mirror
+# Pinned downloads: Windows toolchain and libDaisy bundle
+
+ds-ide downloads two kinds of pinned archives on first use, both described by a
+manifest in `resources/` and installed by the same verifier
+(`src/toolchain/managed-toolchain.ts`): the Windows toolchain (below) and the
+[libDaisy + DaisySP bundle](#libdaisy--daisysp-bundle-for-hardware-builds) for
+hardware builds.
+
+## Windows toolchain
 
 On Windows the extension can download the toolchain it needs (clang/MinGW, CMake,
 Ninja) on first use (FR-WIN-TCH-4). What it downloads is described by
@@ -86,3 +94,89 @@ inside the archives are kept intact because the archives are mirrored unmodified
 > ⚠️ ASSUMPTION: the licence terms for redistributing the mirrored archives have not
 > been reviewed beyond the above; review them before the first public release that
 > ships this feature.
+
+## libDaisy + DaisySP bundle for hardware builds
+
+When **Build for Hardware** runs and `ds-ide.libDaisyPath` is empty, the extension
+downloads one prepared archive, builds `libdaisy.a` and `libdaisysp.a` in its
+global storage, and links projects to it (FR-HW-7). It is described by
+[`resources/daisy-libs.json`](../resources/daisy-libs.json), in the same shape as
+the Windows toolchain manifest (one component, `daisy-libs`).
+
+### What is pinned
+
+| Part | Pinned | Source |
+|---|---|---|
+| libDaisy | tag `v8.1.0` (the emulator shim's reference version), with its submodules | `electro-smith/libDaisy` |
+| DaisySP | the commit of the `vendor/DaisySP` submodule | `electro-smith/DaisySP` |
+
+The manifest's `version` names both (`libDaisy-v8.1.0+DaisySP-<commit>`), and
+`toolchainVersion` is the bundle number `<n>`: it names the release tag
+`daisy-libs-<n>`, the archive `daisy-libs-<n>.tar.gz` and its root directory, and
+the install directory `<globalStorage>/daisy-libs/<n>/`. There is no upstream copy
+of this archive, so `url` and `mirrorUrl` are the same release asset.
+`extractedSize` includes both built libraries (it drives the free-space check).
+
+### Why a prepared archive
+
+libDaisy's GitHub tag archive does not contain its five submodules (CMSIS,
+CMSIS-DSP, the STM32H7 device headers and HAL, the ST USB device library), and a
+full recursive checkout is about 800 MB. The bundle keeps only what the libraries'
+Makefiles use:
+
+- libDaisy's own tracked files under `core/`, `src/`, `Drivers/`, `Middlewares/`,
+  plus `Makefile`, `LICENSE`, `README.md`, `CHANGELOG.md`;
+- from each submodule (googletest excluded): its licence file, every file under an
+  include directory named in `Makefile` or `core/Makefile` (so user projects can
+  include any HAL / CMSIS header), and every file a full libDaisy build reads
+  (taken from the compiler's `.dep` files);
+- DaisySP's `Makefile`, `LICENSE` and `Source/`.
+
+Bundle 1: 9.0 MB compressed, 68 MB extracted, 87 MB with both libraries built.
+
+### Rebuilding and republishing
+
+Needs git, make, tar, `arm-none-eabi-gcc` and the `vendor/DaisySP` submodule.
+
+```bash
+node scripts/make-daisy-libs-bundle.mjs --version <n> --write-manifest [--work <dir>]
+```
+
+The script clones libDaisy at the pinned tag, takes DaisySP from `vendor/DaisySP`,
+prunes, writes `daisy-libs-<n>.tar.gz` into the work directory, extracts it into a
+fresh directory and builds both libraries **from the archive**; it fails unless
+`build/libdaisy.a` and `build/libdaisysp.a` appear. It then builds every example
+and device probe against the extracted tree (`scripts/hardware-build-examples.sh`;
+skip with `--skip-examples`), and records the SHA-256 and sizes in
+`resources/daisy-libs.json`.
+
+Bump `<n>` whenever the content changes (a new libDaisy tag, a new `vendor/DaisySP`
+commit, a different prune rule): an installed bundle is identified by its number
+and SHA-256, so a new number makes every user's next hardware build fetch the new
+one, and the old directory is removed after the new install succeeds.
+
+Publish by hand (the extension never uploads anything):
+
+```bash
+gh release create daisy-libs-<n> --prerelease --title "daisy-libs-<n>" \
+  --notes "libDaisy v8.1.0 + DaisySP <commit>, pruned (docs/toolchain-mirror.md)" \
+  <work>/daisy-libs-<n>.tar.gz
+```
+
+Then check the asset: download it and run
+`node scripts/update-toolchain-manifest.mjs hash daisy-libs-<n>.tar.gz`; the hash
+must match the manifest. Never replace the asset of a published number: users
+whose download is in flight would get a checksum mismatch.
+
+### Licences
+
+libDaisy and DaisySP are MIT; CMSIS, CMSIS-DSP and the STM32 device headers are
+Apache-2.0; the STM32H7 HAL is BSD-3-Clause; the ST USB device library is under ST's
+SLA0044 (Ultimate Liberty) licence, which allows redistribution in source form for
+use on ST devices. The
+bundle keeps each submodule's licence file next to its sources.
+
+> ⚠️ ASSUMPTION: the licence list above was taken from the submodules' licence
+> files at adoption time (2026-12-06) and has not been reviewed beyond that,
+> SLA0044's redistribution terms in particular. libDaisy itself redistributes the
+> same files through its submodules.

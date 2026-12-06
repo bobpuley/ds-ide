@@ -10,7 +10,7 @@ Make every bundled example and every new project build for the real Daisy Seed s
 
 ## Sprint Tasks
 
-### [ ] chore: Publish the pinned libDaisy + DaisySP source bundle (FR-HW-7)
+### [x] chore: Publish the pinned libDaisy + DaisySP source bundle (FR-HW-7)
 
 libDaisy's GitHub tag archive lacks its five submodules, so the extension needs one prepared, checksummed archive.
 
