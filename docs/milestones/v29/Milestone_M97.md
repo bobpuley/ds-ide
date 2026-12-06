@@ -1,7 +1,7 @@
 # M97 — Hardware Build Parity
 
 **Version:** 0.27.6
-**Status:** in progress
+**Status:** released
 **Source:** device wiring review 2026-12-05 — generated code compiled with `arm-none-eabi-gcc` against libDaisy v8.1.0 (4 of 5 bundled examples failed)
 
 ## Goal
@@ -94,7 +94,7 @@ Real `daisy_seed.h` does not include `dev/oled_ssd130x.h`; the shim's does, so t
 
 ---
 
-### [ ] chore: Make hardware-build a required check (FR-HW-6)
+### [x] chore: Make hardware-build a required check (FR-HW-6)
 
 **Affected files:** `CLAUDE.md`, `CONTRIBUTING.md`, GitHub ruleset for `main` (settings, owner action)
 
