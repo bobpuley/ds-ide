@@ -24,7 +24,7 @@ DaisySeed hardware;
 // ds-ide: id=gainPot, kind=pot, pin=15
 // ds-ide: id=tonePot, kind=pot, pin=16
 Switch muteBtn; // ds-ide: id=muteBtn, kind=button, pin=28
-Switch3 modeSwitch; // ds-ide: id=modeSwitch, kind=toggle, pin=27
+Switch3 modeSwitch; // ds-ide: id=modeSwitch, kind=toggle, pin=27, pins=27,29
 Led statusLed; // ds-ide: id=statusLed, kind=led, pin=23
 RgbLed colorLed; // ds-ide: id=colorLed, kind=rgbled, pin=18, pins=18,19,20
 Encoder dial; // ds-ide: id=dial, kind=encoder, pin=24, pins=24,25,26
@@ -95,7 +95,6 @@ static void AudioCallback(AudioHandle::InterleavingInputBuffer  in,
                           size_t                                size)
 {
     muteBtn.Debounce();
-    modeSwitch.Debounce();
     dial.Debounce();
 
     s_drive = Clamp01(s_drive + kDriveStep * static_cast<float>(dial.Increment()));
@@ -189,9 +188,9 @@ int main(void)
 
 // ds-ide:controls:init:begin
   muteBtn.Init(daisy::seed::D28, hardware.AudioCallbackRate());
-  modeSwitch.Init(daisy::seed::D27);
+  modeSwitch.Init(daisy::seed::D27, daisy::seed::D29);
   statusLed.Init(daisy::seed::D23, false);
-  colorLed.Init(daisy::seed::D18, daisy::seed::D19, daisy::seed::D20);
+  colorLed.Init(daisy::seed::D18, daisy::seed::D19, daisy::seed::D20, false);
   dial.Init(daisy::seed::D24, daisy::seed::D25, daisy::seed::D26);
   ds_ide_adc_cfg[0].InitSingle(daisy::seed::A0);
   ds_ide_adc_cfg[1].InitSingle(daisy::seed::A1);
@@ -199,8 +198,10 @@ int main(void)
 // ds-ide:controls:init:end
 
 // ds-ide:peripherals:init:begin
-  ds_ide_sd.Init();
-  ds_ide_fatfs.Init();
+  SdmmcHandler::Config ds_ide_sd_cfg;
+  ds_ide_sd_cfg.Defaults();
+  ds_ide_sd.Init(ds_ide_sd_cfg);
+  ds_ide_fatfs.Init(FatFSInterface::Config::MEDIA_SD);
 // ds-ide:peripherals:init:end
 
     // Mount the card and start a fresh log for this run.

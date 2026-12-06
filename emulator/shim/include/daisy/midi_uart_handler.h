@@ -16,11 +16,12 @@ namespace daisy {
 
 class MidiUartHandler {
 public:
-    struct Config {
-        void Defaults() {}
-    };
+    // FR-DEV-49: libDaisy's MidiHandler<MidiUartTransport>::Init(Config) has
+    // no default argument and its Config no Defaults(); a default-constructed
+    // Config is USART1, TX = D13, RX = D14.
+    struct Config {};
 
-    void Init(const Config& config = Config()) { (void)config; }
+    void Init(Config config) { (void)config; }
 
     // No-op: parsing already happened at IPC-receipt time (see midi_event.h).
     void Listen() {}

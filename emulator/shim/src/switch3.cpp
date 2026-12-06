@@ -3,17 +3,15 @@
 
 namespace daisy {
 
-void Switch3::Init(dsy_gpio_pin pin) {
-    pin_      = canonical_gpio_index(pin);  // AC-48: port*32+pin to avoid aliasing
-    position_ = 0;
+void Switch3::Init(dsy_gpio_pin pina, dsy_gpio_pin /*pinb*/) {
+    pin_ = canonical_gpio_index(pina);  // AC-48: port*32+pin to avoid aliasing
 }
 
-void Switch3::Debounce() {
-    int raw = 0;
-    if (pin_ >= 0 && pin_ < daisy_emu::EmulatorState::kNumGpioPins) {
-        raw = daisy_emu::g_state.toggle_states[pin_].load();
-    }
-    position_ = raw;
+int Switch3::Read() {
+    if (pin_ < 0 || pin_ >= daisy_emu::EmulatorState::kNumGpioPins) return POS_CENTER;
+    const int raw = daisy_emu::g_state.toggle_states[pin_].load(std::memory_order_relaxed);
+    // The IPC server range-checks positions; anything else reads as centre.
+    return (raw == POS_UP || raw == POS_DOWN) ? raw : POS_CENTER;
 }
 
 }  // namespace daisy

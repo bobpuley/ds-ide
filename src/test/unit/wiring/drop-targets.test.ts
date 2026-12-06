@@ -31,7 +31,7 @@ describe('computeDropTargets (FR-UDM-6)', () => {
       expect(startPins(t)).toEqual(adcPins);
     });
 
-    it.each(['button', 'led', 'toggle'])('%s targets every assignable pin on an empty board', id => {
+    it.each(['button', 'led'])('%s targets every assignable pin on an empty board', id => {
       expect(startPins(computeDropTargets(id, PIN_DEFS, EMPTY))).toEqual(assignable);
     });
 
@@ -55,6 +55,13 @@ describe('computeDropTargets (FR-UDM-6)', () => {
   });
 
   describe('multi-pin controls', () => {
+    it('toggle claims two pins (A, B) from each start pin (FR-DEV-47)', () => {
+      const t = computeDropTargets('toggle', PIN_DEFS, EMPTY);
+      expect(byStart(t, 15)!.pins).toEqual([15, 16]);
+      // Every assignable pin but the last can start a toggle.
+      expect(startPins(t)).toEqual(assignable.slice(0, -1));
+    });
+
     it.each(['rgbled', 'encoder'])('%s claims three pins from each start pin', id => {
       const t = computeDropTargets(id, PIN_DEFS, EMPTY);
       expect(byStart(t, 15)!.pins).toEqual([15, 16, 17]);
@@ -170,6 +177,6 @@ describe('occupancyFromSource', () => {
     ].join('\n');
     const occ = occupancyFromSource(src);
     expect(occ.peripherals).toEqual(computePeripheralDisplayStates(src));
-    expect(occ.wiredPins).toEqual([5, 6, 7].map(p => ({ pinNumber: p, deviceType: 'rgbled', id: 'rgb1' })));
+    expect(occ.wiredPins).toEqual([5, 6, 7].map(p => ({ pinNumber: p, deviceType: 'rgbled', id: 'rgb1', invert: false })));
   });
 });

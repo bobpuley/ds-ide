@@ -19,11 +19,11 @@
 // placeholders — the template parameter only needs to exist for the
 // declared type to compile the same way real hardware code does; it has no
 // effect on shim behavior, which is identical across buses.
+//
+// FR-DEV-49: as in libDaisy, this header (reached through daisy_seed.h)
+// declares OledDisplay only; the driver tags live in dev/oled_ssd130x.h,
+// which effect code includes explicitly.
 namespace daisy {
-
-// Names as declared in libDaisy v8.1.0's dev/oled_ssd130x.h (FR-DEV-46).
-struct SSD130x4WireSpi128x64Driver {};
-struct SSD130xI2c128x64Driver {};
 
 // Emits an `oledFrame` IPC message carrying the current framebuffer, base64
 // encoded (shim/src/oled_display.cpp). Free function rather than a template

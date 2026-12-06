@@ -20,6 +20,8 @@ export interface WiredPin {
   pinNumber: number;
   deviceType: DeviceType;
   id: string;
+  /** FR-DEV-48: an RGB LED's `invert` (common anode), read back from its Init line. */
+  invert?: boolean;
 }
 
 export type WirePinHandler   = (pin: WiredPin, replace?: string[]) => Promise<void>;
@@ -33,6 +35,8 @@ export type ViewPeripheralHandler = (peripheralId: string) => void;
 export type MoveControlHandler = (id: string, pinNumber: number, replace?: string[]) => Promise<void>;
 // FR-UDM-4: reveals a placed device's generated declaration in the effect source.
 export type RevealInCodeHandler = (id: string) => Promise<void>;
+// FR-DEV-48: rewrites RGB LED `id`'s Init line with `invert` (true = common anode).
+export type SetRgbLedPolarityHandler = (id: string, invert: boolean) => Promise<void>;
 
 // FR-UDM-6: lives in wired-pin-state.ts (pure, browser-safe) so
 // drop-targets.ts can share it; re-exported here for existing importers.
@@ -261,6 +265,14 @@ ${pinDeviceCssRules()}
                                    border-radius: 3px; margin: 6px 0; font-size: 9.5px; line-height: 1.5; }
     #device-popover .dp-error { font-size: 10px; color: var(--ds-error); min-height: 14px; line-height: 1.4; }
     #device-popover button.dp-danger { background: var(--ds-input-bg); border-color: var(--ds-error); color: var(--ds-error); }
+    /* RGB LED polarity (FR-DEV-48): two-choice segmented control + common-leg hint. */
+    #device-popover .dp-seg { display: flex; margin: 2px 0 4px; }
+    #device-popover .dp-seg button { flex: 1 1 0; border-radius: 0; font-size: 10px; padding: 4px 6px; }
+    #device-popover .dp-seg button:first-child { border-radius: 2px 0 0 2px; }
+    #device-popover .dp-seg button:last-child { border-radius: 0 2px 2px 0; border-left: none; }
+    #device-popover .dp-seg button[aria-pressed="true"] { background: var(--ds-button-bg); border-color: var(--ds-button-bg); color: var(--ds-button-fg); }
+    #device-popover .dp-seg button:focus-visible { outline: 1px solid var(--ds-focus); outline-offset: 1px; }
+    #device-popover .dp-hint { color: var(--ds-text-muted); font-size: 9.5px; line-height: 1.5; }
     /* Labels */
     .pin-label { font-size: 10px; fill: var(--ds-text); font-family: monospace; }
     .a-label   { font-size: 8px;  fill: var(--ds-accent-pot); font-family: monospace; }

@@ -127,8 +127,8 @@ Open it with **Daisy IDE: Focus Wiring Editor** from the Command Palette (`Cmd+S
 The Wiring Editor shows the Daisy Seed's pin layout. Drag a device from the palette onto the board; the pins it can use light up as you drag, and dropping it opens a confirmation popover. The devices are:
 
 - **Pot**: an analog input (`AdcChannelConfig`). A warning appears if the pin is not ADC-capable (D0 to D14, D27 to D30), but you can still use it.
-- **Button** (`Switch`), **Toggle** (a three-position `Switch3`) and **Encoder** (`Encoder`, three pins).
-- **LED** (`Led`) and **RGB LED** (`RgbLed`, three pins).
+- **Button** (`Switch`), **Toggle** (an on-off-on `Switch3`, two pins, middle terminal to GND) and **Encoder** (`Encoder`, three pins).
+- **LED** (`Led`) and **RGB LED** (`RgbLed`, three pins). Click a placed RGB LED to choose **Common cathode** (common leg to GND, the default) or **Common anode** (common leg to 3V3).
 
 The **Peripherals** section switches on the bus devices: **SD card**, **OLED** (SPI or I2C), **MIDI over TRS** and **MIDI over USB** (the board's USB port or an external USB connection).
 

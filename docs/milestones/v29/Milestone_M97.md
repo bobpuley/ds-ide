@@ -1,7 +1,7 @@
 # M97 — Hardware Build Parity
 
 **Version:** 0.27.6
-**Status:** planned
+**Status:** released
 **Source:** device wiring review 2026-12-05 — generated code compiled with `arm-none-eabi-gcc` against libDaisy v8.1.0 (4 of 5 bundled examples failed)
 
 ## Goal
@@ -10,7 +10,7 @@ Make everything the extension generates, and every bundled example, build unchan
 
 ## Sprint Tasks
 
-### [ ] feat: Add the hardware-build CI check (FR-HW-6)
+### [x] feat: Add the hardware-build CI check (FR-HW-6)
 
 Done first, so every later task is proven against real libDaisy rather than by hand. The check is expected to fail until the other tasks land, so it joins the required checks only in the last task.
 
@@ -24,7 +24,7 @@ Done first, so every later task is proven against real libDaisy rather than by h
 
 ---
 
-### [ ] fix: Wire the toggle as a two-pin on-off-on switch (FR-DEV-47)
+### [x] fix: Wire the toggle as a two-pin on-off-on switch (FR-DEV-47)
 
 `Switch3` is placed on one pin and initialised with `Init(D<n>)`, but libDaisy's `Switch3::Init(pina, pinb)` needs both outer terminals of the switch, and it has no `Debounce()`.
 
@@ -39,7 +39,7 @@ Done first, so every later task is proven against real libDaisy rather than by h
 
 ---
 
-### [ ] feat: Make the RGB LED polarity a Wiring Editor choice (FR-DEV-48)
+### [x] feat: Make the RGB LED polarity a Wiring Editor choice (FR-DEV-48)
 
 libDaisy's `RgbLed::Init(r, g, b, invert)` has no default for `invert`; the codegen omits it and the shim silently uses `true`.
 
@@ -54,7 +54,7 @@ libDaisy's `RgbLed::Init(r, g, b, invert)` has no default for `invert`; the code
 
 ---
 
-### [ ] fix: Generate SD card and MIDI TRS setup that compiles on hardware (FR-DEV-49)
+### [x] fix: Generate SD card and MIDI TRS setup that compiles on hardware (FR-DEV-49)
 
 `ds_ide_sd.Init();`, `ds_ide_fatfs.Init();` and `ds_ide_midi_trs.Init();` have no matching libDaisy overload.
 
@@ -69,7 +69,7 @@ libDaisy's `RgbLed::Init(r, g, b, invert)` has no default for `invert`; the code
 
 ---
 
-### [ ] fix: Include the OLED header when the OLED is enabled (FR-DEV-49)
+### [x] fix: Include the OLED header when the OLED is enabled (FR-DEV-49)
 
 Real `daisy_seed.h` does not include `dev/oled_ssd130x.h`; the shim's does, so the missing include only fails on hardware.
 
@@ -82,7 +82,7 @@ Real `daisy_seed.h` does not include `dev/oled_ssd130x.h`; the shim's does, so t
 
 ---
 
-### [ ] fix: Bring the bundled examples and the AI guide onto the libDaisy API (FR-DEV-49)
+### [x] fix: Bring the bundled examples and the AI guide onto the libDaisy API (FR-DEV-49)
 
 **Affected files:** `examples/controls-tour/controls_tour.cpp`, `examples/controls-sd-logger/controls_sd_logger.cpp`, `examples/midi-synth/midi_synth.cpp`, `examples/midi-synth-oled-i2c/midi_synth_oled_i2c.cpp`, `examples/midi-synth-oled-spi/midi_synth_oled_spi.cpp`, `examples/*/README.md`, `examples/*/controllers.yaml`, `ai/DAISY_IDE_AI_GUIDE.md`, `emulator/shim/include/daisy/midi_event.h`
 
@@ -94,7 +94,7 @@ Real `daisy_seed.h` does not include `dev/oled_ssd130x.h`; the shim's does, so t
 
 ---
 
-### [ ] chore: Make hardware-build a required check (FR-HW-6)
+### [x] chore: Make hardware-build a required check (FR-HW-6)
 
 **Affected files:** `CLAUDE.md`, `CONTRIBUTING.md`, GitHub ruleset for `main` (settings, owner action)
 

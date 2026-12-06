@@ -21,6 +21,12 @@ export interface DevicePopoverModel {
   subtitle: string | null;
   rowKey: 'pin' | 'pins' | 'bus';
   rowValue: string;
+  /** FR-DEV-47: where the common terminal goes (REGISTRY commonTerminal), or null. */
+  common: string | null;
+  /** FR-DEV-48: the current `invert` of a device with a polarity choice (rgbled), else null. */
+  polarity: boolean | null;
+  /** FR-DEV-47: a placed control with fewer pins than its device needs (legacy source), or null. */
+  warning: string | null;
   /** True only for a device with a live panel (REGISTRY hasLiveView). */
   showPanel: boolean;
   /** Exactly what today's Remove (controls) / Disable (peripherals) posts. */
@@ -38,6 +44,19 @@ function formatBus(bus: string | null, pins: number[]): string {
     : [bus, pins.map(p => 'D' + p).join(', ')].filter(Boolean).join(' · ');
 }
 
+// FR-DEV-47: a 'pins' device annotated with fewer pins than it needs — e.g.
+// a toggle written before it became a two-pin switch. Moving it re-places it
+// through the allocator, which writes the full footprint.
+function missingPinsWarning(pinCount: number | undefined, wired: number): string | null {
+  if (pinCount === undefined || wired >= pinCount) return null;
+  return `needs ${pinCount} pins, wired to ${wired} — move it to re-place it with all of them`;
+}
+
+// FR-DEV-48: where an RGB LED's common leg goes for each polarity.
+function commonLeg(invert: boolean): string {
+  return invert ? 'common leg → 3V3' : 'common leg → GND';
+}
+
 function describeControl(id: string, wiredPins: WiredPin[]): DevicePopoverModel | null {
   const pins = wiredPins.filter(wp => wp.id === id);
   const first = pins[0];
@@ -49,8 +68,12 @@ function describeControl(id: string, wiredPins: WiredPin[]): DevicePopoverModel 
     label: d.label,
     accentColor: accentVar(d.id),
     subtitle: id,
-    rowKey: pins.length > 1 ? 'pins' : 'pin',
+    rowKey: d.attachmentKind === 'pins' ? 'pins' : 'pin',
     rowValue,
+    ...(d.hasPolarity
+      ? { common: commonLeg(first.invert ?? false), polarity: first.invert ?? false }
+      : { common: d.commonTerminal ?? null, polarity: null }),
+    warning: d.attachmentKind === 'pins' ? missingPinsWarning(d.pinCount, pins.length) : null,
     showPanel: !!d.hasLiveView,
     remove: { command: 'unwirePin', pinNumber: first.pinNumber, id },
   };
@@ -67,6 +90,9 @@ function describePeripheral(id: string, peripherals: PeripheralDisplayState[]): 
     subtitle: null,
     rowKey: 'bus',
     rowValue,
+    common: null,
+    polarity: null,
+    warning: null,
     showPanel: !!d.hasLiveView,
     remove: { command: 'setPeripheralEnabled', peripheralId: id, enabled: false },
   };
@@ -94,6 +120,8 @@ export interface PlacementModel {
   accentColor: string;
   rowKey: 'pin' | 'pins' | 'bus';
   rowValue: string;
+  /** FR-DEV-47: where the common terminal goes, or null. */
+  common: string | null;
   /** Controls get an id field; peripherals are singletons with none. */
   needsId: boolean;
   /** The id field's pre-fill (defaultId), or null for a peripheral. */
@@ -124,6 +152,8 @@ export function describePlacement(
     accentColor: d ? accentVar(d.id) : 'var(--ds-text-muted)',
     rowKey: isControl ? (target.pins.length > 1 ? 'pins' : 'pin') : 'bus',
     rowValue: isControl ? formatPins(target.pins, d?.pinSlots) : formatBus(target.bus ?? null, target.pins),
+    // FR-DEV-48: a new RGB LED is written as common cathode.
+    common: !isControl ? null : d?.hasPolarity ? 'leg → GND (cathode)' : d?.commonTerminal ?? null,
     needsId: askId,
     defaultId: askId ? defaultId(deviceId as DeviceType, idPool) : null,
     conflicts: target.conflicts.map(c => c.label),

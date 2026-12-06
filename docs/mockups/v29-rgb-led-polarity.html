@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<!--
+  M97 / FR-DEV-48 — RGB LED polarity in the Wiring Editor's placed-device popover.
+  Standalone mockup (no build step). Dark+ colours, same CSS as wiring-panel.ts's
+  #device-popover. Click the choices to see how each variant behaves.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>v29 — RGB LED polarity (FR-DEV-48)</title>
+<style>
+  :root {
+    --ds-surface: #1e1e1e; --ds-surface-raised: #252526; --ds-border: #3c3c3c; --ds-text: #cccccc;
+    --ds-text-muted: #8b8b8b; --ds-input-bg: #3c3c3c; --ds-input-fg: #cccccc; --ds-hover-bg: #2a2d2e;
+    --ds-button-bg: #0e639c; --ds-button-fg: #ffffff; --ds-error: #f48771; --ds-shadow: rgba(0,0,0,.5);
+    --ds-focus: #007fd4; --ds-accent-rgbled: #ce9178; --ds-accent-toggle: #c586c0;
+  }
+  body { background: var(--ds-surface); color: var(--ds-text); font-family: system-ui, sans-serif; margin: 24px; }
+  h1 { font-size: 16px; font-weight: 600; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+  p.lead { font-size: 12px; color: var(--ds-text-muted); max-width: 900px; line-height: 1.5; }
+  .grid { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 18px; }
+  .variant { width: 300px; }
+  .variant .why { font-size: 11px; color: var(--ds-text-muted); line-height: 1.5; min-height: 64px; }
+  .src { margin-top: 10px; font: 10.5px monospace; background: #111; border: 1px solid var(--ds-border); padding: 6px 8px; white-space: pre; color: #9cdcfe; }
+  .src .chg { background: rgba(14,99,156,.35); }
+
+  /* — copied from wiring-panel.ts — */
+  .pop { width: 260px; background: var(--ds-surface-raised); border: 1px solid var(--ds-border);
+         border-radius: 4px; box-shadow: 0 4px 16px var(--ds-shadow); font-family: monospace; }
+  .dp-hdr { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--ds-border); }
+  .dp-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--ds-accent-rgbled); }
+  .dp-title { font-size: 12px; color: var(--ds-text); }
+  .dp-sub { font-size: 9px; color: var(--ds-text-muted); margin-left: auto; }
+  .dp-body { padding: 8px 12px; font-size: 10px; line-height: 2; }
+  .dp-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .dp-key { color: var(--ds-text-muted); }
+  .dp-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 10px; border-top: 1px solid var(--ds-border); }
+  button { background: var(--ds-input-bg); border: 1px solid var(--ds-border); color: var(--ds-input-fg); padding: 5px 9px; border-radius: 2px;
+           cursor: pointer; font-family: monospace; font-size: 11px; }
+  button:hover { background: var(--ds-hover-bg); }
+  button.dp-danger { border-color: var(--ds-error); color: var(--ds-error); }
+  /* — new — */
+  .dp-seg { display: flex; margin: 2px 0 4px; }
+  .dp-seg button { flex: 1 1 0; border-radius: 0; font-size: 10px; padding: 4px 6px; }
+  .dp-seg button:first-child { border-radius: 2px 0 0 2px; }
+  .dp-seg button:last-child { border-radius: 0 2px 2px 0; border-left: none; }
+  .dp-seg button[aria-pressed="true"] { background: var(--ds-button-bg); border-color: var(--ds-button-bg); color: var(--ds-button-fg); }
+  .dp-hint { color: var(--ds-text-muted); font-size: 9.5px; line-height: 1.5; }
+  select { background: var(--ds-input-bg); border: 1px solid var(--ds-border); color: var(--ds-input-fg); font-family: monospace; font-size: 10px; padding: 2px 4px; }
+  .legend { display: inline-flex; gap: 6px; align-items: center; }
+  .leg-svg { vertical-align: middle; }
+</style>
+</head>
+<body>
+<h1>RGB LED polarity — placed-device popover (FR-DEV-48)</h1>
+<p class="lead">
+  A placed RGB LED gets a polarity: <b>common cathode</b> (common leg to GND, <code>invert = false</code>, the default)
+  or <b>common anode</b> (common leg to 3V3, <code>invert = true</code>). The popover reads it back from the 4th
+  <code>Init</code> argument and a change rewrites that line (one undo step). The toggle (FR-DEV-47, already
+  implemented) shows its <code>common</code> row the same way, for comparison at the bottom.
+</p>
+
+<div class="grid">
+  <!-- Variant A -->
+  <div class="variant">
+    <h2>A — segmented choice + hint line (recommended)</h2>
+    <div class="why">Both options visible, one click to switch. The hint under the choice says where the common leg goes, so the wiring answer is right next to the choice.</div>
+    <div class="pop" id="popA">
+      <div class="dp-hdr"><div class="dp-dot"></div><div class="dp-title">RGB LED</div><div class="dp-sub">colorLed</div></div>
+      <div class="dp-body">
+        <div class="dp-row"><span class="dp-key">pins</span><span>R=D18 G=D19 B=D20</span></div>
+        <div class="dp-key">polarity</div>
+        <div class="dp-seg">
+          <button type="button" data-inv="false" aria-pressed="true">Common cathode</button>
+          <button type="button" data-inv="true" aria-pressed="false">Common anode</button>
+        </div>
+        <div class="dp-hint" data-hint>common leg → GND</div>
+      </div>
+      <div class="dp-actions"><button>Reveal in code</button><button class="dp-danger">Remove</button></div>
+    </div>
+    <div class="src" data-src>  colorLed.Init(daisy::seed::D18, daisy::seed::D19, daisy::seed::D20, <span class="chg">false</span>);</div>
+  </div>
+
+  <!-- Variant B -->
+  <div class="variant">
+    <h2>B — compact select in the row</h2>
+    <div class="why">Same height as the other rows; the common leg is folded into the option text. Two clicks to switch, and the other choice is hidden until opened.</div>
+    <div class="pop" id="popB">
+      <div class="dp-hdr"><div class="dp-dot"></div><div class="dp-title">RGB LED</div><div class="dp-sub">colorLed</div></div>
+      <div class="dp-body">
+        <div class="dp-row"><span class="dp-key">pins</span><span>R=D18 G=D19 B=D20</span></div>
+        <div class="dp-row"><span class="dp-key">polarity</span>
+          <select>
+            <option value="false" selected>cathode · leg → GND</option>
+            <option value="true">anode · leg → 3V3</option>
+          </select>
+        </div>
+      </div>
+      <div class="dp-actions"><button>Reveal in code</button><button class="dp-danger">Remove</button></div>
+    </div>
+    <div class="src" data-src>  colorLed.Init(daisy::seed::D18, daisy::seed::D19, daisy::seed::D20, <span class="chg">false</span>);</div>
+  </div>
+
+  <!-- Legacy -->
+  <div class="variant">
+    <h2>Legacy 3-argument Init (either variant)</h2>
+    <div class="why">Source written before M97: <code>Init(r, g, b)</code> with no 4th argument. Shown as common cathode (libDaisy would reject the line, the emulator now too); the next polarity click writes the 4th argument.</div>
+    <div class="pop">
+      <div class="dp-hdr"><div class="dp-dot"></div><div class="dp-title">RGB LED</div><div class="dp-sub">colorLed</div></div>
+      <div class="dp-body">
+        <div class="dp-row"><span class="dp-key">pins</span><span>R=D18 G=D19 B=D20</span></div>
+        <div class="dp-key">polarity</div>
+        <div class="dp-seg">
+          <button type="button" aria-pressed="true">Common cathode</button>
+          <button type="button" aria-pressed="false">Common anode</button>
+        </div>
+        <div class="dp-hint">common leg → GND</div>
+      </div>
+      <div class="dp-actions"><button>Reveal in code</button><button class="dp-danger">Remove</button></div>
+    </div>
+    <div class="src">  colorLed.Init(daisy::seed::D18, daisy::seed::D19, daisy::seed::D20);</div>
+  </div>
+
+  <!-- Placement + toggle -->
+  <div class="variant">
+    <h2>Drop (placement) popover + toggle</h2>
+    <div class="why">On drop, a new RGB LED is added as common cathode and says so; the choice lives in the placed-device popover. The toggle's popover uses the same <code>common</code> row.</div>
+    <div class="pop" style="margin-bottom:14px">
+      <div class="dp-hdr"><div class="dp-dot"></div><div class="dp-title">RGB LED</div></div>
+      <div class="dp-body">
+        <div class="dp-row"><span class="dp-key">pins</span><span>R=D18 G=D19 B=D20</span></div>
+        <div class="dp-row"><span class="dp-key">common</span><span>leg → GND (cathode)</span></div>
+        <div class="dp-row"><span class="dp-key">id</span><input style="background:var(--ds-input-bg);border:1px solid var(--ds-border);color:var(--ds-input-fg);font:11px monospace;width:150px" value="rgbled1"></div>
+      </div>
+      <div class="dp-actions"><button style="flex:1;background:var(--ds-button-bg);color:#fff;border-color:var(--ds-button-bg)">Add</button><button style="flex:1">Cancel</button></div>
+    </div>
+    <div class="pop">
+      <div class="dp-hdr"><div class="dp-dot" style="background:var(--ds-accent-toggle)"></div><div class="dp-title">Toggle</div><div class="dp-sub">modeSwitch</div></div>
+      <div class="dp-body">
+        <div class="dp-row"><span class="dp-key">pins</span><span>A=D27 B=D28</span></div>
+        <div class="dp-row"><span class="dp-key">common</span><span>middle terminal → GND</span></div>
+      </div>
+      <div class="dp-actions"><button>Reveal in code</button><button class="dp-danger">Remove</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Variant A: segmented buttons rewrite the hint and the source line.
+  const popA = document.getElementById('popA');
+  const srcA = popA.parentElement.querySelector('[data-src] .chg');
+  popA.querySelectorAll('.dp-seg button').forEach(b => b.addEventListener('click', () => {
+    popA.querySelectorAll('.dp-seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const inv = b.dataset.inv === 'true';
+    popA.querySelector('[data-hint]').textContent = inv ? 'common leg → 3V3' : 'common leg → GND';
+    srcA.textContent = String(inv);
+  }));
+  // Variant B: select rewrites the source line.
+  const popB = document.getElementById('popB');
+  const srcB = popB.parentElement.querySelector('[data-src] .chg');
+  popB.querySelector('select').addEventListener('change', e => { srcB.textContent = e.target.value; });
+</script>
+</body>
+</html>

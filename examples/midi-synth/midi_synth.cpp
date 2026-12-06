@@ -49,7 +49,7 @@ static uint8_t WaveformFromCc(uint8_t value)
     return kWaves[(value * 5) / 128];
 }
 
-static void HandleMidi(const MidiEvent& msg)
+static void HandleMidi(MidiEvent msg)
 {
     switch (msg.type)
     {

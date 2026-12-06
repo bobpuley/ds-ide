@@ -12,7 +12,7 @@ namespace daisy {
 // diffing the just-read position against the value it read last time
 // (mirrors Switch's prev_/rising_edge_ pattern) — quadrature (A/B) isn't
 // separately modeled since the resolved position arrives pre-computed over
-// IPC (the same simplification Switch3 makes for its single-pin position).
+// IPC (the same simplification Switch3 makes: its position is keyed by pin A).
 class Encoder {
 public:
     void Init(dsy_gpio_pin a, dsy_gpio_pin b, dsy_gpio_pin click);

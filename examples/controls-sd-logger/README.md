@@ -40,7 +40,7 @@ The emulated card is the folder `sdcard/` inside your project. After a run you w
 ## Limits to know about
 
 - The SD card shim stores files in a normal folder; there is no 4 GB limit, no FAT formatting and no card-removed state.
-- Pins D1 to D6 are the SD card's bus, so this example keeps the controls off them.
+- Pins D1 to D6 are the SD card's bus, so this example keeps the controls off them. The controls are wired as in [`controls-tour`](../controls-tour#controls): the mode toggle on D27 and D29 with its middle terminal to GND, the colour LED common cathode.
 
 ## Files
 

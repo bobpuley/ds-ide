@@ -6,9 +6,9 @@
 //   Gain pot     D15 (A0)  output level
 //   Tone pot     D16 (A1)  low-pass brightness (a one-pole filter written here)
 //   Mute button  D28       hold to silence the output          (Switch)
-//   Mode switch  D27       3 positions: clean / soft clip / bit crush (Switch3)
+//   Mode switch  D27, D29  on-off-on: clean / soft clip / bit crush (Switch3, middle to GND)
 //   Status LED   D23       lit while audio is passing          (Led)
-//   Colour LED   D18-D20   mode colour, brightness = drive     (RgbLed)
+//   Colour LED   D18-D20   mode colour, brightness = drive     (RgbLed, common cathode)
 //   Dial         D24-D26   turn = drive amount               (Encoder)
 
 #include "daisy_seed.h"
@@ -23,7 +23,7 @@ DaisySeed hardware;
 // ds-ide: id=gainPot, kind=pot, pin=15
 // ds-ide: id=tonePot, kind=pot, pin=16
 Switch muteBtn; // ds-ide: id=muteBtn, kind=button, pin=28
-Switch3 modeSwitch; // ds-ide: id=modeSwitch, kind=toggle, pin=27
+Switch3 modeSwitch; // ds-ide: id=modeSwitch, kind=toggle, pin=27, pins=27,29
 Led statusLed; // ds-ide: id=statusLed, kind=led, pin=23
 RgbLed colorLed; // ds-ide: id=colorLed, kind=rgbled, pin=18, pins=18,19,20
 Encoder dial; // ds-ide: id=dial, kind=encoder, pin=24, pins=24,25,26
@@ -46,13 +46,12 @@ static void AudioCallback(AudioHandle::InterleavingInputBuffer  in,
                           size_t                                size)
 {
     muteBtn.Debounce();
-    modeSwitch.Debounce();
     dial.Debounce();
 
     // Encoder: each detent moves the drive amount up or down.
     s_drive = Clamp01(s_drive + kDriveStep * static_cast<float>(dial.Increment()));
 
-    const int   mode  = modeSwitch.Read();                  // 0, 1 or 2
+    const int   mode  = modeSwitch.Read();  // POS_CENTER 0, POS_UP 1, POS_DOWN 2
     const bool  muted = muteBtn.Pressed();
     const float gain  = hardware.adc.GetFloat(kGainChannel);
     const float tone  = hardware.adc.GetFloat(kToneChannel);
@@ -101,9 +100,9 @@ int main(void)
 
 // ds-ide:controls:init:begin
   muteBtn.Init(daisy::seed::D28, hardware.AudioCallbackRate());
-  modeSwitch.Init(daisy::seed::D27);
+  modeSwitch.Init(daisy::seed::D27, daisy::seed::D29);
   statusLed.Init(daisy::seed::D23, false);
-  colorLed.Init(daisy::seed::D18, daisy::seed::D19, daisy::seed::D20);
+  colorLed.Init(daisy::seed::D18, daisy::seed::D19, daisy::seed::D20, false);
   dial.Init(daisy::seed::D24, daisy::seed::D25, daisy::seed::D26);
   ds_ide_adc_cfg[0].InitSingle(daisy::seed::A0);
   ds_ide_adc_cfg[1].InitSingle(daisy::seed::A1);

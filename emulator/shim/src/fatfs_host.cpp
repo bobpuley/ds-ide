@@ -107,9 +107,10 @@ FRESULT f_close(FIL* fp) {
     return rc == 0 ? FR_OK : FR_DISK_ERR;
 }
 
-FRESULT FatFSInterface::Init(Media media) {
-    (void)media;
-    return f_mount(&fs_, "/", 1);
+FatFSInterface::Result FatFSInterface::Init(const uint8_t media) {
+    if (media == 0) return ERR_NO_MEDIA_SELECTED;
+    if (media != Config::MEDIA_SD) return ERR_GENERIC;
+    return f_mount(&fs_, "/", 1) == FR_OK ? OK : ERR_GENERIC;
 }
 
 }  // namespace daisy

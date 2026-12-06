@@ -18,7 +18,7 @@ import { parseControllerConfig, serializeControllerConfig, ControllerConfig } fr
 import { parseControlsConvention } from './controllers/controls-convention-parser';
 import { ControlsConfig, ControlsPlacement } from './webview/scope-panel';
 import { WiredPin, DeviceType, PIN_DEFS, expandToWiredPins } from './wiring/wiring-panel';
-import { insertIntoSource, removeFromSource, insertInitIntoSource, removeInitFromSource } from './wiring/controls-writer';
+import { insertIntoSource, removeFromSource, insertInitIntoSource, removeInitFromSource, setRgbLedInvertInSource } from './wiring/controls-writer';
 import { computeDropTargets, occupancyFromSource } from './wiring/drop-targets';
 import { REGISTRY } from './devices/registry';
 import type { Attachment } from './devices/attachment';
@@ -748,7 +748,9 @@ function createWiringProvider(context: vscode.ExtensionContext, deps: WiringProv
       const afterDecl = insertIntoSource(baseText, wp.id, wp.deviceType, wp.pinNumber, pins);
       const { controls: controlsAfterDecl } = parseControlsConvention(afterDecl);
       const allPots = controlsAfterDecl.filter(c => c.kind === 'pot');
-      return insertInitIntoSource(afterDecl, wp.id, wp.deviceType, wp.pinNumber, allPots, pins);
+      const afterInit = insertInitIntoSource(afterDecl, wp.id, wp.deviceType, wp.pinNumber, allPots, pins);
+      // FR-DEV-48: a moved common-anode RGB LED stays common anode.
+      return wp.invert ? setRgbLedInvertInSource(afterInit, wp.id, true) : afterInit;
     });
     if (newText === undefined) return;
     const { controls } = parseControlsConvention(newText);
@@ -836,7 +838,30 @@ function createWiringProvider(context: vscode.ExtensionContext, deps: WiringProv
         void vscode.window.showErrorMessage(`ds-ide: can't move ${id} — it is no longer in the effect source.`);
         return null;
       }
-      return { pinNumber, deviceType: control.kind as DeviceType, id };
+      return {
+        pinNumber, deviceType: control.kind as DeviceType, id,
+        ...(control.invert !== undefined ? { invert: control.invert } : {}),
+      };
+    }),
+    // FR-DEV-48: the placed RGB LED popover's polarity choice rewrites its Init line.
+    (id: string, invert: boolean) => editQueue.run(async () => {
+      const newText = await editEffectSource((oldText) => {
+        const control = parseControlsConvention(oldText).controls.find(c => c.id === id);
+        if (!control || control.kind !== 'rgbled') {
+          void vscode.window.showErrorMessage(`ds-ide: can't set the polarity of ${id} — it is no longer an RGB LED in the effect source.`);
+          return null;
+        }
+        const newSource = setRgbLedInvertInSource(oldText, id, invert);
+        if (newSource === oldText) {
+          if (control.invert !== invert) {
+            void vscode.window.showErrorMessage(`ds-ide: can't set the polarity of ${id} — its Init line is not in the ds-ide init block.`);
+          }
+          return null;
+        }
+        return newSource;
+      });
+      if (newText === undefined) return;
+      wiringProvider?.postWiredPins(expandToWiredPins(parseControlsConvention(newText).controls));
     }),
   );
 

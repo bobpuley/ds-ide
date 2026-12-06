@@ -24,11 +24,10 @@ describe('REGISTRY (FR-DEV-2)', () => {
     }
   });
 
-  it('declares pot, button, led and toggle as pin-attached (FR-DEV-3)', () => {
+  it('declares pot, button and led as single-pin attached (FR-DEV-3)', () => {
     expect(REGISTRY['pot']!.attachmentKind).toBe('pin');
     expect(REGISTRY['button']!.attachmentKind).toBe('pin');
     expect(REGISTRY['led']!.attachmentKind).toBe('pin');
-    expect(REGISTRY['toggle']!.attachmentKind).toBe('pin');
   });
 
   it('declares pot as requiring an ADC pin and no other device as pin-constrained (FR-UDM-1)', () => {
@@ -51,6 +50,13 @@ describe('REGISTRY (FR-DEV-2)', () => {
     expect(REGISTRY['toggle']!.primitive).toBe('multi-position');
     expect(REGISTRY['toggle']!.declaredClassName).toBe('Switch3');
     expect(REGISTRY['toggle']!.initArgs).toBeNull();
+  });
+
+  it('declares toggle as a two-pin on-off-on switch, middle terminal to GND (FR-DEV-47)', () => {
+    expect(REGISTRY['toggle']!.attachmentKind).toBe('pins');
+    expect(REGISTRY['toggle']!.pinCount).toBe(2);
+    expect(REGISTRY['toggle']!.pinSlots).toEqual(['A', 'B']);
+    expect(REGISTRY['toggle']!.commonTerminal).toBe('middle terminal → GND');
   });
 
   it('declares rgbled as a 3-pin ("pins") device (FR-DEV-8)', () => {

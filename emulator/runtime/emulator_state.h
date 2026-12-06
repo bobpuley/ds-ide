@@ -305,8 +305,8 @@ struct EmulatorState {
 
     // FR-DEV-7: virtual toggle-switch (Switch3) position, indexed by
     // canonical_gpio_index(pin). Written by the IPC `controlValue`/
-    // `controlSnapshot` handler (tgl<N> ids), read by the Switch3 shim's
-    // Debounce(). Value is an integer position: 0, 1, or 2.
+    // `controlSnapshot` handler (tgl<N> ids, N = the switch's pin A), read by
+    // the Switch3 shim's Read(). Value is an integer position: 0, 1, or 2.
     std::atomic<int> toggle_states[kNumGpioPins];
 
     // FR-DEV-8 / FR-EMU-13: latest RGB LED colour, indexed by

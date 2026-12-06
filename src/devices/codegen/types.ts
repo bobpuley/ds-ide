@@ -59,4 +59,11 @@ export interface PeripheralCodegenStrategy {
    * single-bus peripheral, whose bus never varies.
    */
   busOfDeclLine?(line: string): string | null;
+  /**
+   * FR-DEV-49: headers this peripheral's declaration needs that libDaisy's
+   * daisy_seed.h does not include, each as written after `#include` (e.g.
+   * `"dev/oled_ssd130x.h"`). Inserted when the peripheral is enabled if
+   * missing, and left in place when it is disabled.
+   */
+  includes?: string[];
 }

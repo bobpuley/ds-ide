@@ -43,7 +43,8 @@ function isWiredPinArray(v: unknown): v is WiredPin[] {
     typeof x === 'object' && x !== null &&
     typeof (x as Record<string, unknown>)['pinNumber'] === 'number' &&
     typeof (x as Record<string, unknown>)['deviceType'] === 'string' &&
-    typeof (x as Record<string, unknown>)['id'] === 'string',
+    typeof (x as Record<string, unknown>)['id'] === 'string' &&
+    ['undefined', 'boolean'].includes(typeof (x as Record<string, unknown>)['invert']),
   );
 }
 
@@ -307,6 +308,37 @@ function hideDevicePopover(): void {
   devicePopoverOpen = false;
 }
 
+// FR-DEV-48: Common cathode / Common anode. Clicking the other choice posts
+// setRgbLedPolarity; the host rewrites the Init line and re-sends wiredPins,
+// which is what updates the pressed state.
+function polarityChoice(id: string, invert: boolean, common: string): HTMLElement {
+  const wrap = document.createElement('div');
+  const key = document.createElement('div');
+  key.className = 'dp-key';
+  key.textContent = 'polarity';
+  const seg = document.createElement('div');
+  seg.className = 'dp-seg';
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', 'RGB LED polarity');
+  for (const [label, value] of [['Common cathode', false], ['Common anode', true]] as const) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = value ? 'dp-pol-anode' : 'dp-pol-cathode';
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(invert === value));
+    b.addEventListener('click', () => {
+      vscode.postMessage({ command: 'setRgbLedPolarity', id, invert: value });
+      hideDevicePopover();
+    });
+    seg.append(b);
+  }
+  const hint = document.createElement('div');
+  hint.className = 'dp-hint';
+  hint.textContent = common;
+  wrap.append(key, seg, hint);
+  return wrap;
+}
+
 function openDevicePopover(target: PopoverTarget, e: MouseEvent): void {
   hideTooltip();
   const m = describePlacedDevice(target, wiredPins, peripherals);
@@ -341,6 +373,22 @@ function openDevicePopover(target: PopoverTarget, e: MouseEvent): void {
   val.textContent = m.rowValue;
   row.append(key, val);
   body.append(row);
+  // FR-DEV-48: an RGB LED's polarity — two choices, the common leg under them
+  // (mockup docs/mockups/v29-rgb-led-polarity.html, variant A).
+  if (m.polarity !== null) {
+    body.append(polarityChoice(m.subtitle ?? target.id, m.polarity, m.common ?? ''));
+  } else if (m.common !== null) {
+    // FR-DEV-47: where the common terminal goes.
+    body.append(popoverRow('common', m.common));
+  }
+  // FR-DEV-47: a legacy short footprint.
+  if (m.warning !== null) {
+    const warn = document.createElement('div');
+    warn.className = 'dp-conflict';
+    warn.id = 'dp-warning';
+    warn.textContent = `⚠ ${m.warning}`;
+    body.append(warn);
+  }
 
   const actions = document.createElement('div');
   actions.className = 'dp-actions';
@@ -728,6 +776,7 @@ function openPlacementPopover(
   const body = document.createElement('div');
   body.className = 'dp-body';
   body.append(popoverRow(m.rowKey, m.rowValue));
+  if (m.common !== null) body.append(popoverRow('common', m.common));
 
   const addBtn = document.createElement('button');
   addBtn.type = 'button';

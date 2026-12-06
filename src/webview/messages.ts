@@ -125,4 +125,6 @@ export type WiringWebviewMessage =
   | { command: 'viewPeripheral'; peripheralId: string }
   // FR-UDM-4: the device popover's "Reveal in code" — `id` is a control's
   // instance id or a peripheral's registry id.
-  | { command: 'revealInCode'; id: string };
+  | { command: 'revealInCode'; id: string }
+  // FR-DEV-48: the placed RGB LED popover's polarity choice (true = common anode).
+  | { command: 'setRgbLedPolarity'; id: string; invert: boolean };

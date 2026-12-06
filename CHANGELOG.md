@@ -3,6 +3,18 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Each entry maps to a sprint milestone.
 
+## 0.27.6 — 2026-12-06
+
+**Hardware build parity (M97)** — everything the extension generates, and every bundled example, now builds unchanged for the real Daisy Seed, and the emulator rejects the same code libDaisy rejects.
+
+- **Toggle (FR-DEV-47):** the toggle is now an on-off-on switch on two pins, A and B, as libDaisy's `Switch3::Init(pina, pinb)` needs; its middle terminal goes to GND. Placing one claims two pins and writes `Init(D<a>, D<b>)`. The Wiring Editor labels the pins `A=… B=…` and says where the middle terminal goes. A toggle written by an earlier version, with one pin, is flagged as needing a second pin; moving it re-places it with both. The emulator's `Switch3` has libDaisy's API: `Read()` returns `POS_CENTER`, `POS_UP` or `POS_DOWN`, and there is no `Debounce()`.
+- **RGB LED polarity (FR-DEV-48):** click a placed RGB LED to choose **Common cathode** (common leg to GND, the default) or **Common anode** (common leg to 3V3). The choice is the fourth argument of its `Init` call, which libDaisy requires; it is read back from the source, and an older three-argument line gets it on the next change. Moving an RGB LED keeps its polarity. Both polarities look the same in the emulator.
+- **SD card and MIDI TRS (FR-DEV-49):** the generated setup now uses libDaisy's calls: `SdmmcHandler::Config` with `Defaults()`, `ds_ide_sd.Init(cfg)` and `ds_ide_fatfs.Init(FatFSInterface::Config::MEDIA_SD)`, and `ds_ide_midi_trs.Init(MidiUartHandler::Config())`. Turning the peripheral off and on replaces the old argument-less lines.
+- **OLED header (FR-DEV-49):** enabling the OLED adds `#include "dev/oled_ssd130x.h"` after your last `#include` if it is missing, and leaves it when the OLED is turned off. As on hardware, the emulator's `daisy_seed.h` no longer declares the OLED driver types.
+- **Stricter emulator (FR-DEV-49):** `RgbLed::Init`, `SdmmcHandler::Init`, `FatFSInterface::Init` and `MidiUartHandler::Init` no longer have default arguments, and `MidiEvent::As*()` are no longer `const`, matching libDaisy v8.1.0. A project that relied on the old shortcuts now gets the same compile error in the emulator that it would get for the board.
+- **Examples and AI guide:** `controls-tour`, `controls-sd-logger` and `midi-synth` now use the libDaisy API (the mode toggle is on D27 and D29). All six examples build for the board. The AI agent guide shows the two-pin toggle, the RGB LED polarity, and the SD card and MIDI TRS setup.
+- **Hardware-build check (FR-HW-6):** a new CI job, `hardware-build (macos)`, builds every example and two generated probe effects, covering every Wiring Editor device in every bus and mode, with `arm-none-eabi-gcc` against libDaisy v8.1.0. Run it locally with `npm run test:hardware-build`.
+
 ## 0.27.5 — 2026-12-06
 
 **OLED wiring fix (M96)** — the OLED is wired and initialised like real libDaisy on both buses.

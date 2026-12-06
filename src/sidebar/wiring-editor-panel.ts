@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import {
   WiredPin, WirePinHandler, UnwirePinHandler, SetPeripheralEnabledHandler, ViewPeripheralHandler,
-  RevealInCodeHandler, MoveControlHandler, PeripheralDisplayState, buildHtml,
+  RevealInCodeHandler, MoveControlHandler, SetRgbLedPolarityHandler, PeripheralDisplayState, buildHtml,
 } from '../wiring/wiring-panel';
 import { isDeviceType } from '../devices/registry';
 import { peripheralIds } from '../wiring/peripheral-state';
@@ -15,6 +15,7 @@ import { hasKnownCommand, assertNever } from '../webview/message-guard';
 // Set only drives the runtime hasKnownCommand narrow.
 const WIRING_WEBVIEW_COMMANDS = new Set<WiringWebviewMessage['command']>([
   'wirePin', 'unwirePin', 'moveControl', 'setPeripheralEnabled', 'viewPeripheral', 'revealInCode',
+  'setRgbLedPolarity',
 ]);
 
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -40,6 +41,7 @@ export class WiringViewProvider implements vscode.WebviewViewProvider {
     private readonly onViewPeripheral: ViewPeripheralHandler,
     private readonly onRevealInCode: RevealInCodeHandler,
     private readonly onMoveControl: MoveControlHandler,
+    private readonly onSetRgbLedPolarity: SetRgbLedPolarityHandler,
   ) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
@@ -146,6 +148,16 @@ export class WiringViewProvider implements vscode.WebviewViewProvider {
             await this.onRevealInCode(id);
           } catch (err) {
             void vscode.window.showErrorMessage(`ds-ide: could not reveal ${id} in code: ${String(err)}`);
+          }
+          break;
+        }
+        case 'setRgbLedPolarity': {
+          const { id, invert } = msg;
+          if (typeof id !== 'string' || !ID_RE.test(id) || typeof invert !== 'boolean') return;
+          try {
+            await this.onSetRgbLedPolarity(id, invert);
+          } catch (err) {
+            void vscode.window.showErrorMessage(`ds-ide: could not set the polarity of ${id}: ${String(err)}`);
           }
           break;
         }

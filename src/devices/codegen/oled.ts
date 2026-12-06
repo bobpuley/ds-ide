@@ -62,11 +62,6 @@ function busOfDeclLine(line: string): string | null {
 // so this half is built directly on the shared simple-peripheral helper;
 // declLine/isDeclLine/busOfDeclLine are overridden below for OLED's
 // bus-specific declared type.
-const base = makeSimplePeripheralCodegen({
-  declLine: `  OledDisplay<${DRIVER_BY_BUS[DEFAULT_BUS]}> ${OLED_NAME};`,
-  initLinePrefixes: [INIT_PREFIX],
-});
-
 // FR-DEV-46: libDaisy's OledDisplay::Init(Config) has no default argument.
 // A default-constructed Config runs the transport's Defaults(), which wires
 // exactly the pins the Wiring Editor shows for either bus, so the line is
@@ -74,9 +69,16 @@ const base = makeSimplePeripheralCodegen({
 // legacy `ds_ide_oled.Init();` and a toggle/bus switch replaces it.
 const INIT_LINE = `${INIT_PREFIX}decltype(${OLED_NAME})::Config());`;
 
+const base = makeSimplePeripheralCodegen({
+  declLine: `  OledDisplay<${DRIVER_BY_BUS[DEFAULT_BUS]}> ${OLED_NAME};`,
+  initLines: [INIT_LINE],
+});
+
 export const oledCodegen: PeripheralCodegenStrategy = {
   ...base,
-  initLines: () => [INIT_LINE],
+  // FR-DEV-49: libDaisy's daisy_seed.h declares OledDisplay but not the
+  // SSD130x driver types.
+  includes: ['"dev/oled_ssd130x.h"'],
   declLine,
   isDeclLine,
   busOfDeclLine,

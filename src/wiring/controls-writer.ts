@@ -2,6 +2,7 @@ import { parseControlsConvention } from '../controllers/controls-convention-pars
 import { REGISTRY, DeviceType, registryIds } from '../devices/registry';
 import type { CodegenInstance } from '../devices/codegen/types';
 import { pinToAdcChannel } from '../devices/codegen/pot';
+import { rewriteRgbLedInitLine } from '../devices/codegen/rgbled';
 
 export type DeviceKind = DeviceType;
 
@@ -117,16 +118,18 @@ export function removeFromSource(source: string, id: string): string {
 
 // ── Init block ────────────────────────────────────────────────────────────────
 
-// A device whose Init() takes no second argument (initArgs: null, e.g.
-// toggle's Switch3 — FR-DEV-7) emits a bare single-pin call rather than a
-// trailing `, null`. A 'pins'-attachment device (e.g. rgbled — FR-DEV-8)
-// ignores initArgs entirely and instead emits one daisy::seed::D<pin> per
-// entry in `pins` — its Init() takes N pins directly, no extra arg.
+// A device whose Init() takes no argument after its pin(s) (initArgs: null)
+// emits a bare call rather than a trailing `, null`. A 'pins'-attachment
+// device (rgbled — FR-DEV-8, toggle — FR-DEV-47) emits one
+// daisy::seed::D<pin> per entry in `pins`, then its initArgs if any
+// (rgbled's `invert` — FR-DEV-48).
 function initLine(id: string, kind: DeviceKind, pin: number, pins?: number[]): string {
-  if (REGISTRY[kind]!.attachmentKind === 'pins' && pins && pins.length > 0) {
-    return `  ${id}.Init(${pins.map(p => `daisy::seed::D${p}`).join(', ')});`;
-  }
   const args = REGISTRY[kind]!.initArgs;
+  if (REGISTRY[kind]!.attachmentKind === 'pins' && pins && pins.length > 0) {
+    const all = pins.map(p => `daisy::seed::D${p}`);
+    if (args !== null) all.push(args);
+    return `  ${id}.Init(${all.join(', ')});`;
+  }
   return args === null
     ? `  ${id}.Init(daisy::seed::D${pin});`
     : `  ${id}.Init(daisy::seed::D${pin}, ${args});`;
@@ -236,4 +239,43 @@ export function removeInitFromSource(
   const result = [...lines];
   result.splice(initBegIdx + 1, initEndIdx - initBegIdx - 1, ...body);
   return result.join('\n');
+}
+
+// FR-DEV-48: Pure: sets RGB LED `id`'s polarity by rewriting the fourth
+// argument of its Init line in the controls init block (adding it to a legacy
+// three-argument line). Unchanged when the block or the line is missing.
+export function setRgbLedInvertInSource(source: string, id: string, invert: boolean): string {
+  const lines = source.split('\n');
+  const initBegIdx = lines.findIndex(l => l.replace(/\r$/, '') === INIT_BEGIN);
+  const initEndIdx = lines.findIndex(l => l.replace(/\r$/, '') === INIT_END);
+  if (initBegIdx === -1 || initEndIdx <= initBegIdx) return source;
+  for (let i = initBegIdx + 1; i < initEndIdx; i++) {
+    const raw = lines[i]!;
+    const cr = raw.endsWith('\r') ? '\r' : '';
+    const rewritten = rewriteRgbLedInitLine(raw.replace(/\r$/, ''), id, invert);
+    if (rewritten === null) continue;
+    lines[i] = rewritten + cr;
+    return lines.join('\n');
+  }
+  return source;
+}
+
+// FR-DEV-49: Pure: makes sure each of `includes` (written as after `#include`,
+// e.g. `"dev/oled_ssd130x.h"`) is included, inserting a missing one after the
+// last existing `#include` line (or first, when there is none). A header
+// already included with either delimiter or extra spacing is not repeated.
+export function ensureIncludesInSource(source: string, includes: readonly string[]): string {
+  const lines = source.split('\n');
+  const eol = lines[0]?.endsWith('\r') ? '\r' : '';
+  const INCLUDE_RE = /^\s*#\s*include\s*[<"]([^>"]+)[>"]/;
+  const included = new Set<string>();
+  let lastIdx = -1;
+  lines.forEach((l, i) => {
+    const m = INCLUDE_RE.exec(l);
+    if (m) { included.add(m[1]!); lastIdx = i; }
+  });
+  const missing = includes.filter(inc => !included.has(inc.slice(1, -1)));
+  if (missing.length === 0) return source;
+  lines.splice(lastIdx + 1, 0, ...missing.map(inc => `#include ${inc}${eol}`));
+  return lines.join('\n');
 }

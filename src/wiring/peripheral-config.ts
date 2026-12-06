@@ -7,6 +7,7 @@
 // never sees these lines.
 import { REGISTRY } from '../devices/registry';
 import { isPeripheralEnabled, currentBusOf } from './peripheral-state';
+import { ensureIncludesInSource } from './controls-writer';
 
 const BEGIN = '// ds-ide:peripherals:begin';
 const END = '// ds-ide:peripherals:end';
@@ -87,8 +88,12 @@ export function removePeripheralInitFromSource(source: string, id: string): stri
 // peripheral — declaration plus init. `bus` is the lane a drop landed on;
 // omitted, the peripheral's current (or default) bus is used, which is
 // exactly what the Peripherals checkbox path always wrote.
+// FR-DEV-49: enabling also adds the peripheral's headers (OLED); disabling
+// leaves them, since other code may use them.
 export function peripheralEditText(source: string, id: string, enabled: boolean, bus?: string): string {
   if (!enabled) return removePeripheralInitFromSource(removePeripheralFromSource(source, id), id);
   const target = bus ?? currentBusOf(source, id) ?? undefined;
-  return insertPeripheralInitIntoSource(insertPeripheralIntoSource(source, id, target), id, target);
+  const includes = REGISTRY[id]?.peripheralCodegen?.includes ?? [];
+  const withIncludes = includes.length ? ensureIncludesInSource(source, includes) : source;
+  return insertPeripheralInitIntoSource(insertPeripheralIntoSource(withIncludes, id, target), id, target);
 }

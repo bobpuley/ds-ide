@@ -41,8 +41,12 @@ export function computePinDisplayStates(pinDefs: PinDef[], wiredPins: WiredPin[]
 // of sync (one kept using the old single-pin form after the multi-pin
 // devices landed, clobbering the Wiring Editor's display back down to one
 // highlighted pin on the very next save).
+// FR-DEV-48: an RGB LED's polarity rides along on each of its pins.
 export function expandToWiredPins(controls: ConventionControl[]): WiredPin[] {
   return controls.flatMap(c =>
-    (c.pins ?? [c.pin]).map(p => ({ pinNumber: p, deviceType: c.kind as DeviceType, id: c.id })),
+    (c.pins ?? [c.pin]).map((p): WiredPin => ({
+      pinNumber: p, deviceType: c.kind as DeviceType, id: c.id,
+      ...(c.invert !== undefined ? { invert: c.invert } : {}),
+    })),
   );
 }

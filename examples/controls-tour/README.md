@@ -5,7 +5,7 @@ One of every basic control the emulator offers (pot, button, toggle switch, LED,
 ## What you will learn
 
 - How each control is declared in code and shown in the **Controls Editor** and **Wiring Editor**.
-- How the code reads each one: `hardware.adc.GetFloat()` for pots, `Switch::Pressed()` for buttons, `Switch3::Read()` for a 3-position toggle, `Encoder::Increment()` for a rotary encoder.
+- How the code reads each one: `hardware.adc.GetFloat()` for pots, `Switch::Pressed()` for buttons, `Switch3::Read()` for a 3-position (on-off-on) toggle, `Encoder::Increment()` for a rotary encoder.
 - How the code drives each output: `Led::Set()` and `RgbLed::Set()`, each followed by `Update()`.
 - What the `ds-ide:controls` block is: the part of the source the editors read and write, so the pin you drop in the Wiring Editor and the pin in your code are the same.
 
@@ -16,10 +16,10 @@ One of every basic control the emulator offers (pot, button, toggle switch, LED,
 | Gain pot | A0 (D15) | Output level. |
 | Tone pot | A1 (D16) | Brightness. Turn it down and the sound gets darker (a one-pole low-pass written in the example). |
 | Mute button | D28 | Momentary. While held, the output is silent. |
-| Mode toggle | D27 | Three positions, 0 to 2: **0** clean, **1** soft clip, **2** bit crush. Click it to step through the positions. |
+| Mode toggle | D27 (A), D29 (B) | An on-off-on switch: its outer terminals go to D27 and D29, its middle terminal to GND. Three positions, 0 to 2: **0** clean (centre), **1** soft clip (up), **2** bit crush (down). Click it to step through the positions. |
 | Dial (encoder) | D24 to D26 | Drag it up or down to set the drive amount. It scales how hard the soft clip or bit crush works. |
 | Status LED | D23 | On while audio is passing, off while Mute is held. |
-| Colour LED | D18 to D20 | Green in mode 0, yellow in mode 1, red in mode 2. Its brightness follows the drive amount. |
+| Colour LED | D18 to D20 (R, G, B) | Common cathode: the common leg goes to GND. Green in mode 0, yellow in mode 1, red in mode 2. Its brightness follows the drive amount. For a common-anode LED (common leg to 3V3), click it in the Wiring Editor and choose **Common anode**. |
 
 ## How to run it
 
