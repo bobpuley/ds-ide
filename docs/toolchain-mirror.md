@@ -168,6 +168,18 @@ Then check the asset: download it and run
 must match the manifest. Never replace the asset of a published number: users
 whose download is in flight would get a checksum mismatch.
 
+### Upstream watch
+
+Dependabot cannot track these pins (libDaisy is a tag inside the manifest, and a
+bump needs a new bundle), so `.github/workflows/daisy-libs-watch.yml` runs
+`scripts/check-daisy-libs-updates.js` every Monday and on demand. It compares the
+manifest's `version` with electro-smith's latest libDaisy release and latest
+DaisySP release, and keeps one open issue labelled `daisy-libs-update`: it opens
+it when upstream is newer, rewrites it when upstream moves again, and closes it
+once the pins catch up. Commits on DaisySP's default branch that are not in a
+release are listed in the issue but do not open one. Run it locally with
+`node scripts/check-daisy-libs-updates.js --dry-run` (needs `gh`).
+
 ### Licences
 
 libDaisy and DaisySP are MIT; CMSIS, CMSIS-DSP and the STM32 device headers are
