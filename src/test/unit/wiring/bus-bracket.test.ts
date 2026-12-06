@@ -51,10 +51,10 @@ describe('computeBusBrackets (FR-DEV-12)', () => {
 
   it('assigns the correct board side from the pin table', () => {
     const brackets = computeBusBrackets([SDCARD_ENABLED], PIN_DEFS);
-    expect(brackets[0]!.side).toBe('L'); // D1–D6 are all left-side pins
+    expect(brackets[0]!.side).toBe('R'); // D1–D6 are all right-side pins (FR-WE-14: board rotated 180°)
   });
 
-  // FR-DEV-46: the SPI OLED spans both board sides (D7-D10 left, D30 right).
+  // FR-DEV-46: the SPI OLED spans both board sides (D7-D10 right, D30 left — FR-WE-14 orientation).
   it('splits a footprint that spans both board sides into one bracket per side', () => {
     const spiOled: PeripheralDisplayState = {
       id: 'oled', label: 'OLED', enabled: true, bus: 'SPI1',
@@ -65,12 +65,12 @@ describe('computeBusBrackets (FR-DEV-12)', () => {
     };
     const brackets = computeBusBrackets([spiOled], PIN_DEFS);
     expect(brackets.map(b => [b.id, b.side, b.pins.map(p => p.pin)])).toEqual([
-      ['oled', 'L', [7, 8, 9, 10]],
-      ['oled', 'R', [30]],
+      ['oled', 'L', [30]],
+      ['oled', 'R', [10, 9, 8, 7]],
     ]);
     const rowOf = (pin: number) => PIN_DEFS.find(d => d.pin === pin)!.row;
-    expect([brackets[0]!.minRow, brackets[0]!.maxRow]).toEqual([rowOf(7), rowOf(10)]);
-    expect([brackets[1]!.minRow, brackets[1]!.maxRow]).toEqual([rowOf(30), rowOf(30)]);
+    expect([brackets[0]!.minRow, brackets[0]!.maxRow]).toEqual([rowOf(30), rowOf(30)]);
+    expect([brackets[1]!.minRow, brackets[1]!.maxRow]).toEqual([rowOf(10), rowOf(7)]);
   });
 });
 
@@ -78,13 +78,13 @@ describe('splitPinsBySide (FR-DEV-46)', () => {
   it('groups pins per board side, left first, with each side\'s row span', () => {
     const rowOf = (pin: number) => PIN_DEFS.find(d => d.pin === pin)!.row;
     expect(splitPinsBySide([30, 7, 8, 9, 10], PIN_DEFS)).toEqual([
-      { side: 'L', pins: [7, 8, 9, 10], minRow: rowOf(7), maxRow: rowOf(10) },
-      { side: 'R', pins: [30], minRow: rowOf(30), maxRow: rowOf(30) },
+      { side: 'L', pins: [30], minRow: rowOf(30), maxRow: rowOf(30) },
+      { side: 'R', pins: [10, 9, 8, 7], minRow: rowOf(10), maxRow: rowOf(7) },
     ]);
   });
 
   it('returns a single segment for a one-sided footprint and none for no pins', () => {
-    expect(splitPinsBySide([11, 12], PIN_DEFS).map(s => s.side)).toEqual(['L']);
+    expect(splitPinsBySide([11, 12], PIN_DEFS).map(s => s.side)).toEqual(['R']);
     expect(splitPinsBySide([], PIN_DEFS)).toEqual([]);
   });
 });

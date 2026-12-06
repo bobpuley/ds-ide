@@ -27,7 +27,7 @@ The pin table only knows the Rev4 schematic CSV; the popover needs the curated P
 
 ---
 
-### [ ] feat: Rotate the board 180° to match the Daisy docs (FR-WE-14)
+### [x] feat: Rotate the board 180° to match the Daisy docs (FR-WE-14)
 
 The drawing has USB at the top and pin 1 top-left; the official pinout image has USB at the bottom and pin 1 bottom-right.
 

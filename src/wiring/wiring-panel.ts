@@ -337,14 +337,14 @@ ${devicePaletteHtml()}
       <rect class="board-body" x="190" y="20" width="180" height="560" rx="6"/>
       <text class="board-label" x="280" y="300">DAISY</text>
       <text class="board-label" x="280" y="316">SEED</text>
-      <!-- Micro USB port at board top. Grouped with an id (FR-DEV-17) so a
+      <!-- Micro USB port at the board bottom (FR-WE-14: Daisy-docs orientation). Grouped with an id (FR-DEV-17) so a
            connector-attached peripheral in its zero-pin mode (midiUsb's
            INTERNAL) can highlight it the same way a bus peripheral highlights
            its resolved pins — a zero-pin footprint has nothing else on the
            board to draw a marker on. -->
       <g id="usb-port-group">
-        <polygon class="usb-port" points="262,6 298,6 302,20 258,20"/>
-        <polygon class="usb-inner" points="265,8 295,8 299,18 261,18"/>
+        <polygon class="usb-port" points="262,594 298,594 302,580 258,580"/>
+        <polygon class="usb-inner" points="265,592 295,592 299,582 261,582"/>
       </g>
       <!-- Drag-time bus drop lanes (FR-UDM-6), drawn under the pins -->
       <g id="lanes"></g>

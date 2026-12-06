@@ -240,17 +240,20 @@ function main(): void {
   };
 
   const pinDefs: PinDefLiteral[] = [];
-  // Left header: CSV rows 1-20 in order (D0-D14, then audio/AGND).
+  // FR-WE-14: orientation of the official Daisy pinout image (USB at the bottom).
+  // Right header: pins 20 down to 1, top to bottom (AGND ... D0 at the bottom).
+  // The array order (pins 1-20 first, then 40-21) is kept from v29 so the
+  // generated file only differs by side/row.
   for (let n = 1; n <= 20; n++) {
     const row = byNum.get(n);
     if (!row) throw new Error(`gen-pin-table: missing CSV row ${n}`);
-    pinDefs.push(toPinDef(row, 'L', n - 1, fnFor(n)));
+    pinDefs.push(toPinDef(row, 'R', 20 - n, fnFor(n)));
   }
-  // Right header: CSV rows 40 down to 21 (GND, VIN, 3V3D, D30 ... D15, +3V3A).
+  // Left header: pins 21 to 40, top to bottom (+3V3A at the top ... GND at the bottom).
   for (let n = 40; n >= 21; n--) {
     const row = byNum.get(n);
     if (!row) throw new Error(`gen-pin-table: missing CSV row ${n}`);
-    pinDefs.push(toPinDef(row, 'R', 40 - n, fnFor(n)));
+    pinDefs.push(toPinDef(row, 'L', n - 21, fnFor(n)));
   }
 
   writeFileSync(OUT_PATH, renderModule(pinDefs), 'utf8');

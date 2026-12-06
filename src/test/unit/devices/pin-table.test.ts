@@ -50,12 +50,18 @@ describe('PIN_DEFS (generated)', () => {
     expect(d28.aLabel).toBe('A11');
   });
 
-  it('left row 0 is D0, right row 3 is D30 (AC-57 ordering preserved)', () => {
-    const left = PIN_DEFS.filter(d => d.side === 'L').sort((a, b) => a.row - b.row);
-    const right = PIN_DEFS.filter(d => d.side === 'R').sort((a, b) => a.row - b.row);
-    expect(left[0]).toMatchObject({ label: 'D0', pin: 0 });
-    expect(right[0]).toMatchObject({ label: 'GND', pin: null });
-    expect(right[3]).toMatchObject({ label: 'D30', pin: 30 });
+  // FR-WE-14 — orientation of the official Daisy pinout image (rotated 180°):
+  // USB at the bottom, pin 1 bottom-right, pin 21 top-left, pin 40 bottom-left.
+  it('is rotated 180° to match the Daisy docs (pin 1 bottom-right, pin 21 top-left)', () => {
+    // Index by physical header pin number (1-40) via the Rev4 CSV order:
+    // PIN_DEFS holds rows 1-20 first (D0..D14, audio, AGND) then 40..21.
+    const at = (side: 'L' | 'R', row: number) => PIN_DEFS.find(d => d.side === side && d.row === row)!;
+    expect(at('R', 19)).toMatchObject({ label: 'D0', pin: 0 });          // pin 1
+    expect(at('R', 0).functions.primary).toEqual(['AGND']);               // pin 20
+    expect(at('L', 0).functions.primary).toEqual(['+3V3A']);              // pin 21
+    expect(at('L', 19).functions.primary).toEqual(['GND']);               // pin 40
+    expect(at('L', 1)).toMatchObject({ label: 'D15', pin: 15 });          // pin 22
+    expect(at('R', 18)).toMatchObject({ label: 'D1', pin: 1 });           // pin 2
   });
 
   it('carries per-pin I2C/UART/SPI/SDMMC bus signal names', () => {

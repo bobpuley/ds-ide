@@ -47,22 +47,24 @@ describe('PIN_DEFS', () => {
     });
   });
 
-  it('left-side row 0 is D0 and row 1 is D1 (AC-57 — USB end at top)', () => {
-    const left = PIN_DEFS.filter(d => d.side === 'L').sort((a, b) => a.row - b.row);
-    expect(left[0]!.label).toBe('D0');
-    expect(left[0]!.pin).toBe(0);
-    expect(left[1]!.label).toBe('D1');
-    expect(left[1]!.pin).toBe(1);
+  it('right-side row 19 is D0 and row 18 is D1 (AC-57, FR-WE-14 — USB end at bottom)', () => {
+    const right = PIN_DEFS.filter(d => d.side === 'R').sort((a, b) => a.row - b.row);
+    expect(right[19]!.label).toBe('D0');
+    expect(right[19]!.pin).toBe(0);
+    expect(right[18]!.label).toBe('D1');
+    expect(right[18]!.pin).toBe(1);
   });
 
-  it('right-side row 0 is GND, row 1 is VIN, row 2 is 3V3D, row 3 is D30 (AC-57)', () => {
-    const right = PIN_DEFS.filter(d => d.side === 'R').sort((a, b) => a.row - b.row);
-    expect(right[0]!.label).toBe('GND');
-    expect(right[0]!.pin).toBeNull();
-    expect(right[1]!.label).toBe('VIN');
-    expect(right[2]!.label).toBe('3V3D');
-    expect(right[3]!.label).toBe('D30');
-    expect(right[3]!.pin).toBe(30);
+  it('left-side row 0 is +3V3A, row 1 is D15, row 17 is D30, row 18 is 3V3D, row 19 is GND (FR-WE-14)', () => {
+    const left = PIN_DEFS.filter(d => d.side === 'L').sort((a, b) => a.row - b.row);
+    expect(left[0]!.label).toBe('+3V3A');
+    expect(left[0]!.pin).toBeNull();
+    expect(left[1]!.label).toBe('D15');
+    expect(left[16]!.label).toBe('D30');
+    expect(left[16]!.pin).toBe(30);
+    expect(left[17]!.label).toBe('3V3D');
+    expect(left[18]!.label).toBe('VIN');
+    expect(left[19]!.label).toBe('GND');
   });
 
   it('D26 is not ADC-capable and D28 is A11 (AC-57, per Seed_pinout.csv)', () => {
@@ -218,6 +220,15 @@ describe('buildHtml', () => {
   // mode (midiUsb's INTERNAL) is enabled — there's no pin to mark instead.
   it('groups the USB port graphic under an id for connector highlighting (FR-DEV-17)', () => {
     expect(html).toContain('id="usb-port-group"');
+  });
+
+  // FR-WE-14: micro-USB sits on the bottom edge (board body ends at y=580).
+  it('draws the micro-USB connector on the bottom edge of the board (FR-WE-14)', () => {
+    const group = /<g id="usb-port-group">([\s\S]*?)<\/g>/.exec(html)![1]!;
+    const ys = [...group.matchAll(/points="([^"]+)"/g)]
+      .flatMap(m => m[1]!.split(' ').map(pt => Number(pt.split(',')[1])));
+    expect(ys.length).toBeGreaterThan(0);
+    for (const y of ys) expect(y).toBeGreaterThanOrEqual(580 - 2);
   });
 });
 
