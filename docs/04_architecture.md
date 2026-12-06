@@ -41,3 +41,34 @@
 **Shim parity rule.** For each shim class used by the registry, the public signatures are a subset of libDaisy v8.1.0's. This is enforced by the `hardware-build` probe (FR-HW-6), not by a separate signature diff.
 
 **`hardware-build` CI job.** It lives in `.github/workflows/test.yml` on `macos-latest`. It installs `arm-none-eabi-gcc` (Homebrew cask, cached), checks out `electro-smith/libDaisy@v8.1.0` and `electro-smith/DaisySP` at a pinned commit (cached by ref), and builds both. It then runs `scripts/hardware-build-examples.sh`, which generates a `Makefile` per example (the examples ship none) and per probe under `tests/hardware-probe/`, and runs `make`. The probe source is produced by the codegen itself (a small `ts-node` script calling the registry's codegen for each variant), so it tests what the extension writes, not a hand copy.
+
+## Managed libDaisy and project Makefiles (FR-HW-7/8/9, M98)
+
+**Bundle.** libDaisy's GitHub tag archive lacks its five submodules, so the extension downloads one prepared archive instead: `daisy-libs-<n>.tar.gz`, published as a pre-release `daisy-libs-<n>` on the ds-ide Releases page (next to the Windows toolchain's `toolchain-1`). It contains `libDaisy/` at v8.1.0 with only the submodule files libDaisy's `Makefile` and `core/Makefile` use, and `DaisySP/` at the `vendor/DaisySP` commit (`Makefile` + `Source/`). `scripts/make-daisy-libs-bundle.mjs` produces it from pinned checkouts, builds both libraries from the pruned tree to prove nothing needed was dropped, and prints the SHA-256 and sizes. `resources/daisy-libs.json` pins it in the same shape as `resources/windows-toolchain.json` (`ToolchainManifest`: URL, SHA-256, sizes, archive root, required files), and `docs/toolchain-mirror.md` documents both releases.
+
+**Install.** `src/hardware/managed-daisy-libs.ts` reuses `src/toolchain/managed-toolchain.ts`'s install sequence: download into `<globalStorage>/daisy-libs/.tmp-<id>/`, check the SHA-256 before extracting, extract, check the required files. It then runs `make` in `libDaisy/` and `DaisySP/`, with the toolchain Build for Hardware detected on `PATH`. Only after both `build/libdaisy.a` and `build/libdaisysp.a` exist is the directory renamed to `<globalStorage>/daisy-libs/<n>/` and the marker written. A directory without the marker is not an install. Both library Makefiles use only relative paths, so building inside global storage works even though its macOS path (`~/Library/Application Support/…`) contains a space. Progress, cancel and messages reuse `managed-toolchain-ui.ts`.
+
+**Project link.** GNU make cannot take a path with spaces in `include` or `-L`, so the global-storage path never reaches `make`. Before each hardware build, `buildForHardware` makes sure `<project>/.ds-ide/libs` is a link to the install (a symlink on macOS/Linux, a directory junction on Windows, which needs no admin rights), recreating it if it is missing or points elsewhere. It then runs `make LIBDAISY_DIR=.ds-ide/libs/libDaisy DAISYSP_DIR=.ds-ide/libs/DaisySP` from the project root. `.ds-ide/` already holds the emulator build and is excluded from effect-source detection. Build & Flash (`make program` / `program-dfu`) passes the same variables. When `ds-ide.libDaisyPath` is set, the link's `libDaisy` entry points there instead, and nothing is fetched.
+
+**Makefile template.** `src/hardware/project-makefile.ts` `projectMakefile({ target, source })` returns the one Makefile text used by the wizard, by **Add Makefile**, and committed in each example (a unit test checks every example's `Makefile` equals the generator's output for its folder and source):
+
+```make
+TARGET = <target>
+CPP_SOURCES = <source>.cpp
+# Daisy IDE passes its own copies on the command line; outside the IDE these
+# defaults expect libDaisy and DaisySP next to the project's parent folder.
+LIBDAISY_DIR ?= ../../libDaisy
+DAISYSP_DIR ?= ../../DaisySP
+USE_FATFS = 1
+C_INCLUDES += -I$(DAISYSP_DIR)/Source
+LIBS += -ldaisysp
+LIBDIR += -L$(DAISYSP_DIR)/build
+SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
+include $(SYSTEM_FILES_DIR)/Makefile
+```
+
+`USE_FATFS = 1` is always set: it costs no flash when the SD card is unused (measured, 2026-12-06), so enabling the SD card never needs a Makefile edit. `TARGET` is the folder name, with characters outside `[A-Za-z0-9_-]` replaced by `_`. The wizard also writes a `.gitignore` with `.ds-ide/` and `build/`. **Add Makefile** writes only the `Makefile`.
+
+**Add Makefile.** `buildForHardware`'s missing-Makefile error (FR-PRE-3) gets an **Add Makefile** action. It finds the effect source the same way the emulator build does (`find-effect-source.ts`), writes the Makefile with `wx` (never overwrites), and runs the build again.
+
+**CI.** M97's `hardware-build` job (FR-HW-6) switches from generating Makefiles to running each example's own, with the same `LIBDAISY_DIR` / `DAISYSP_DIR` variables, pointing at the extracted `daisy-libs` bundle. CI thus also tests the published asset.
