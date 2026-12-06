@@ -73,26 +73,30 @@ jobs:
 
   # FR-HW-6: every bundled example and every generated device variant compiles
   # and links for the real Daisy Seed (arm-none-eabi-gcc + libDaisy v8.1.0).
-  # DaisySP is pinned to the vendor/DaisySP submodule commit.
+  # FR-HW-8: the libraries come from the same daisy-libs bundle the extension
+  # downloads (resources/daisy-libs.json), and each example is built with the
+  # Makefile it ships, exactly as Build for Hardware runs it.
   hardware-build-macos:
     name: hardware-build (macos)
     runs-on: macos-latest
     env:
-      LIBDAISY_REF: v8.1.0
       HOMEBREW_NO_AUTO_UPDATE: 1
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       # --ignore-scripts: the midi native addon is not needed to generate probes.
       - run: npm ci --ignore-scripts
-      - name: Resolve pinned refs
-        id: refs
-        run: echo "daisysp=$(git -C vendor/DaisySP rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Resolve the pinned daisy-libs bundle
+        id: bundle
+        run: |
+          node -e '
+            const m = require("./resources/daisy-libs.json");
+            const c = m.components[0];
+            console.log(`url=${c.url}\nsha256=${c.sha256}\nroot=${c.archiveRoot}\nversion=${m.toolchainVersion}`);
+          ' >> "$GITHUB_OUTPUT"
       - name: Cache the Arm toolchain download
         uses: actions/cache@v6
         with:
@@ -102,27 +106,29 @@ jobs:
         run: |
           brew install --cask gcc-arm-embedded
           arm-none-eabi-gcc --version | head -n 1
-      - name: Cache built libDaisy and DaisySP
+      - name: Cache the built daisy-libs bundle
         id: libs
         uses: actions/cache@v6
         with:
-          path: |
-            ${{ runner.temp }}/libDaisy
-            ${{ runner.temp }}/DaisySP
-          key: daisy-libs-${{ runner.os }}-${{ runner.arch }}-libdaisy-${{ env.LIBDAISY_REF }}-daisysp-${{ steps.refs.outputs.daisysp }}
-      - name: Check out and build libDaisy and DaisySP
+          path: ${{ runner.temp }}/daisy-libs
+          key: daisy-libs-${{ runner.os }}-${{ runner.arch }}-${{ steps.bundle.outputs.version }}-${{ steps.bundle.outputs.sha256 }}
+      - name: Download, verify and build the daisy-libs bundle
         if: steps.libs.outputs.cache-hit != 'true'
+        env:
+          URL: ${{ steps.bundle.outputs.url }}
+          SHA256: ${{ steps.bundle.outputs.sha256 }}
+          ROOT: ${{ steps.bundle.outputs.root }}
         run: |
-          git clone --depth 1 --branch "$LIBDAISY_REF" --recurse-submodules --shallow-submodules \
-            https://github.com/electro-smith/libDaisy.git "$RUNNER_TEMP/libDaisy"
-          git clone https://github.com/electro-smith/DaisySP.git "$RUNNER_TEMP/DaisySP"
-          git -C "$RUNNER_TEMP/DaisySP" checkout --quiet "${{ steps.refs.outputs.daisysp }}"
-          make -C "$RUNNER_TEMP/libDaisy" -j4
-          make -C "$RUNNER_TEMP/DaisySP" -j4
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/daisy-libs.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/daisy-libs.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/daisy-libs"
+          tar -xzf "$RUNNER_TEMP/daisy-libs.tar.gz" -C "$RUNNER_TEMP/daisy-libs"
+          make -C "$RUNNER_TEMP/daisy-libs/$ROOT/libDaisy" -j4
+          make -C "$RUNNER_TEMP/daisy-libs/$ROOT/DaisySP" -j4
       - name: Build examples and probes for hardware
         env:
-          LIBDAISY_DIR: ${{ runner.temp }}/libDaisy
-          DAISYSP_DIR: ${{ runner.temp }}/DaisySP
+          LIBDAISY_DIR: ${{ runner.temp }}/daisy-libs/${{ steps.bundle.outputs.root }}/libDaisy
+          DAISYSP_DIR: ${{ runner.temp }}/daisy-libs/${{ steps.bundle.outputs.root }}/DaisySP
         run: npm run test:hardware-build
 
   # FR-WIN-BLD-2..4: emulator sources compile under clang/MinGW.

@@ -75,7 +75,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] chore: Build the examples in CI with their own Makefiles (FR-HW-8)
+### [x] chore: Build the examples in CI with their own Makefiles (FR-HW-8)
 
 M97's `hardware-build` job generates a Makefile per example; once examples ship their own, CI should build exactly what users get.
 
