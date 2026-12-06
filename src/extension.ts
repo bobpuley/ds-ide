@@ -44,6 +44,7 @@ import { WiringViewProvider } from './sidebar/wiring-editor-panel';
 import { createEffectProject } from './commands/create-effect-project';
 import { addAiGuideToProject } from './commands/add-ai-guide';
 import { ManagedToolchainService, vscodeToolchainUi } from './toolchain/managed-toolchain-ui';
+import { DaisyLibsService, vscodeDaisyLibsUi } from './hardware/managed-daisy-libs';
 import * as os from 'os';
 import { getString } from './ipc/narrow';
 // FR-EXT-10: the resolution/error-handling wrapper is shared with the build
@@ -888,6 +889,7 @@ interface CommandDeps {
   daisyView: DaisyViewProvider;
   stopEmulator: () => void;
   refreshBoard: () => Promise<BoardInfo | null>;
+  daisyLibs: DaisyLibsService;
 }
 
 // FR-EXT-16: shared wrapper so a hung build/deploy/flash child process can
@@ -911,7 +913,7 @@ function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   const {
     manager, diagnostics, buildChannel, hardwareChannel, flashChannel,
     workspaceState, extensionPath, deployCoordinator, scopePanel, midiPanel, showOledPanel, sessionState, controlsProvider, initViewsFromProject,
-    emulatorChannel, transport, stopEmulator, refreshBoard,
+    emulatorChannel, transport, stopEmulator, refreshBoard, daisyLibs,
   } = deps;
 
   return [
@@ -943,7 +945,7 @@ function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         return;
       }
       return withCancellableProgress('ds-ide: building for hardware…', (token) =>
-        buildForHardware(folder.uri.fsPath, diagnostics, hardwareChannel, {}, token),
+        buildForHardware(folder.uri.fsPath, diagnostics, hardwareChannel, { daisyLibs }, token),
       );
     }),
     vscode.commands.registerCommand('ds-ide.flash', () => {
@@ -995,7 +997,7 @@ function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       );
       if (confirm !== 'Build & Flash') return;
       const built = await withCancellableProgress('ds-ide: building for hardware…', (token) =>
-        buildForHardware(folder.uri.fsPath, diagnostics, hardwareChannel, {}, token),
+        buildForHardware(folder.uri.fsPath, diagnostics, hardwareChannel, { daisyLibs }, token),
       );
       if (!built) return;
       await withCancellableProgress('ds-ide: flashing…', (token) =>
@@ -1167,6 +1169,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   const manager = new EmulatorManager({ offerToolchain: () => toolchain.offer() });
+
+  // FR-HW-7: the libDaisy + DaisySP copy Build for Hardware uses when
+  // ds-ide.libDaisyPath is empty; fetched and built on the first hardware build.
+  const daisyLibs = new DaisyLibsService(
+    { storageDir: path.join(context.globalStorageUri.fsPath, 'daisy-libs'), extensionPath: context.extensionPath },
+    vscodeDaisyLibsUi(),
+  );
 
   // Remove this workspace's stale UNIX socket files (FR-EXT-2; macOS only —
   // FR-WIN-IPC-1).
@@ -1450,7 +1459,7 @@ export function activate(context: vscode.ExtensionContext): void {
     manager, diagnostics, buildChannel, hardwareChannel, flashChannel,
     workspaceState: context.workspaceState, extensionPath: context.extensionPath,
     deployCoordinator, scopePanel, midiPanel, showOledPanel, sessionState: session, controlsProvider, initViewsFromProject,
-    emulatorChannel, transport, daisyView, stopEmulator, refreshBoard,
+    emulatorChannel, transport, daisyView, stopEmulator, refreshBoard, daisyLibs,
   });
 
   const saveListener = createSaveListener({

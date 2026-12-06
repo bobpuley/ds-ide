@@ -37,7 +37,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] feat: Build projects against the managed libraries through a project link (FR-HW-7)
+### [x] feat: Build projects against the managed libraries through a project link (FR-HW-7)
 
 **Affected files:** `src/commands/hardware-build.ts`, `src/hardware/project-libs-link.ts`, `package.json`, `src/test/unit/commands/hardware-build.test.ts`, `src/test/unit/hardware/project-libs-link.test.ts`
 

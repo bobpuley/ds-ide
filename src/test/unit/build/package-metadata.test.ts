@@ -125,6 +125,15 @@ describe('machine/workspace-specific setting scopes (FR-QA-EXT-8)', () => {
     expect(props['ds-ide.armToolchainPath'].scope).toBe('machine-overridable');
   });
 
+  it('declares libDaisyPath (FR-HW-7): empty by default, machine-overridable, documents the managed copy', () => {
+    const p = props['ds-ide.libDaisyPath'];
+    expect(p.type).toBe('string');
+    expect(p.default).toBe('');
+    expect(p.scope).toBe('machine-overridable');
+    expect(p.markdownDescription).toMatch(/libDaisy/);
+    expect(p.markdownDescription).toMatch(/empty/i);
+  });
+
   it('documents effectSource\'s scope/resolution order and armToolchainPath\'s machine scope', () => {
     expect(props['ds-ide.effectSource'].markdownDescription).toMatch(/scope/i);
     expect(props['ds-ide.armToolchainPath'].markdownDescription).toMatch(/machine/i);

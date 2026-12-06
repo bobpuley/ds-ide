@@ -14,6 +14,12 @@ import {
   hasOverflowIndicator,
 } from '../diagnostics/memory-region-diagnostics';
 import { promptHardwareVariant } from '../hardware/hardware-variant-prompt';
+import type { DaisyLibsPaths, RunMake } from '../hardware/managed-daisy-libs';
+import type { CancelToken } from '../toolchain/download';
+import {
+  ensureProjectLibsLink, MAKE_LIB_ARGS, validateLibDaisyPath as defaultValidateLibDaisyPath,
+  type LibDaisyPathCheck, type LinkTargets,
+} from '../hardware/project-libs-link';
 
 export interface HardwareBuildDeps {
   spawn?: typeof cp.spawn;
@@ -21,6 +27,11 @@ export interface HardwareBuildDeps {
   makefileExists?: (projectRoot: string) => Promise<boolean>;
   // FR-WIN-TCH-2: defaults to the host platform; overridable for tests.
   platform?: NodeJS.Platform;
+  // FR-HW-7: the managed libDaisy + DaisySP. Without it, `make` runs with no
+  // library variables (the project's Makefile has to find them itself).
+  daisyLibs?: { ensure(runMake: RunMake): Promise<DaisyLibsPaths | undefined> };
+  linkLibs?: (projectRoot: string, targets: LinkTargets) => Promise<void>;
+  validateLibDaisyPath?: (setting: string, projectRoot: string) => Promise<LibDaisyPathCheck>;
 }
 
 function isSpawnNotFound(err: unknown): boolean {
@@ -76,23 +87,36 @@ export async function buildForHardware(
   // FR-WIN-TCH-2: stock Windows has no `make`; find one (PATH, MSYS2, …) so its
   // directory can join PATH, or say how to get one. macOS/Linux keep spawning
   // plain `make`; a missing one is reported from the spawn error below.
+  // FR-HW-7: with the managed libraries, a missing `make` is reported on every
+  // platform before anything is downloaded.
   let makeCommand = 'make';
-  if (platform === 'win32') {
+  if (platform === 'win32' || deps.daisyLibs) {
     const found = await detectMake();
     if (!found) return reportMissing(`make not found. ${makeInstallHint(platform)}`);
-    makeCommand = found;
+    if (platform === 'win32') makeCommand = found;
   }
 
   channel.show();
+  const env = buildEnv(gccPath, platform === 'win32' ? makeCommand : undefined, process.env, platform);
+
+  let makeArgs: string[] = [];
+  if (deps.daisyLibs) {
+    const args = await prepareLibraries(projectRoot, deps.daisyLibs, deps, (cwd, tok) =>
+      runMake(makeCommand, ['-j4'], cwd, env, spawnFn, (line) => channel.appendLine(line), tok ?? token));
+    if (!args.ok) {
+      if (args.message) reportMissing(args.message);
+      return false;
+    }
+    makeArgs = args.makeArgs;
+  }
 
   const hardwareVariant = await resolveHardwareVariant(projectRoot);
 
   const parsed: ParsedDiagnostic[] = [];
   const outputLines: string[] = [];
-  const env = buildEnv(gccPath, platform === 'win32' ? makeCommand : undefined, process.env, platform);
 
   try {
-    await runMake(makeCommand, projectRoot, env, spawnFn, (line) => {
+    await runMake(makeCommand, makeArgs, projectRoot, env, spawnFn, (line) => {
       channel.appendLine(line);
       outputLines.push(line);
       const d = parseBuildLine(line);
@@ -198,16 +222,48 @@ export function buildEnv(
   return prependToPath(baseEnv, dirs, platform);
 }
 
+// FR-HW-7: ds-ide.libDaisyPath (when set) is checked first, then the managed
+// copy is made sure of (it always provides DaisySP), then the project's
+// .ds-ide/libs links are pointed at both.
+type PreparedLibraries = { ok: true; makeArgs: string[] } | { ok: false; message?: string };
+
+async function prepareLibraries(
+  projectRoot: string,
+  daisyLibs: NonNullable<HardwareBuildDeps['daisyLibs']>,
+  deps: HardwareBuildDeps,
+  runLibraryMake: RunMake,
+): Promise<PreparedLibraries> {
+  const setting = vscode.workspace.getConfiguration('ds-ide', vscode.Uri.file(projectRoot)).get<string>('libDaisyPath')?.trim();
+  let ownLibDaisy: string | undefined;
+  if (setting) {
+    const check = await (deps.validateLibDaisyPath ?? defaultValidateLibDaisyPath)(setting, projectRoot);
+    if (!check.ok) return { ok: false, message: check.message };
+    ownLibDaisy = check.dir;
+  }
+  const managed = await daisyLibs.ensure(runLibraryMake);
+  if (!managed) return { ok: false };
+  try {
+    await (deps.linkLibs ?? ensureProjectLibsLink)(projectRoot, {
+      libDaisy: ownLibDaisy ?? managed.libDaisyDir,
+      daisySp: managed.daisySpDir,
+    });
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+  return { ok: true, makeArgs: [...MAKE_LIB_ARGS] };
+}
+
 function runMake(
   command: string,
+  args: readonly string[],
   cwd: string,
   env: NodeJS.ProcessEnv,
   spawnFn: typeof cp.spawn,
   onOutput: (line: string) => void,
-  token?: vscode.CancellationToken,
+  token?: CancelToken,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const proc = spawnFn(command, [], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawnFn(command, [...args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
 
     const stdoutSplitter = createLineSplitter(onOutput);
     const stderrSplitter = createLineSplitter(onOutput);

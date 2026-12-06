@@ -2584,7 +2584,7 @@ describe('Build & Flash with on-demand board detection (FR-TRN-7)', () => {
     expect(message).toContain('Daisy Seed');
     expect(message).toContain('0483:df11');
     expect(options).toMatchObject({ modal: true });
-    expect(buildForHardware).toHaveBeenCalledWith('/proj', expect.anything(), expect.anything(), {}, expect.anything());
+    expect(buildForHardware).toHaveBeenCalledWith('/proj', expect.anything(), expect.anything(), { daisyLibs: expect.anything() }, expect.anything());
     expect(flashToHardware).toHaveBeenCalledWith('/proj', expect.anything(), { confirmBootloader: false }, expect.anything());
   });
 

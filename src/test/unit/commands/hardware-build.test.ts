@@ -521,3 +521,120 @@ describe('buildForHardware() when make cannot be started (any platform)', () => 
     expect((spawn as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toBe('make');
   });
 });
+
+// FR-HW-7: Build for Hardware against the managed libDaisy + DaisySP (or the
+// user's own libDaisy) through .ds-ide/libs.
+describe('buildForHardware() — managed libraries', () => {
+  let restorePlatform: () => void;
+  const managed = { libDaisyDir: '/gs/daisy-libs/1/daisy-libs/libDaisy', daisySpDir: '/gs/daisy-libs/1/daisy-libs/DaisySP' };
+  let settings: Record<string, string | undefined>;
+
+  beforeEach(() => {
+    restorePlatform = pinHostPlatform('darwin');
+    vi.clearAllMocks();
+    settings = {};
+    (vscode.workspace.getConfiguration as ReturnType<typeof vi.fn>).mockReturnValue({ get: vi.fn((k: string) => settings[k]) });
+    (detectArmToolchain as ReturnType<typeof vi.fn>).mockResolvedValue('/opt/homebrew/bin/arm-none-eabi-gcc');
+    (detectMake as ReturnType<typeof vi.fn>).mockResolvedValue('/usr/bin/make');
+  });
+  afterEach(() => restorePlatform());
+
+  const deps = (over: Record<string, unknown> = {}) => ({
+    makefileExists: async () => true,
+    spawn: makeSpawn(0),
+    daisyLibs: { ensure: vi.fn(async () => managed) },
+    linkLibs: vi.fn(async () => undefined),
+    validateLibDaisyPath: vi.fn(async (p: string) => ({ ok: true as const, dir: `/abs/${p}` })),
+    ...over,
+  });
+
+  it('links the project to the managed copy and passes the link paths to make', async () => {
+    const d = deps();
+    expect(await buildForHardware('/project', makeDiagnostics(), makeChannel(), d)).toBe(true);
+    expect(d.linkLibs).toHaveBeenCalledWith('/project', { libDaisy: managed.libDaisyDir, daisySp: managed.daisySpDir });
+    const [cmd, args, opts] = (d.spawn as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    expect(cmd).toBe('make');
+    expect(args).toEqual(['LIBDAISY_DIR=.ds-ide/libs/libDaisy', 'DAISYSP_DIR=.ds-ide/libs/DaisySP']);
+    expect(opts.cwd).toBe('/project');
+  });
+
+  it('a project path with spaces never reaches make: only relative link paths do', async () => {
+    const d = deps();
+    await buildForHardware('/Users/a b/My Effect', makeDiagnostics(), makeChannel(), d);
+    const [, args, opts] = (d.spawn as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    for (const a of args as string[]) expect(a).not.toMatch(/\s/);
+    expect(opts.cwd).toBe('/Users/a b/My Effect');
+  });
+
+  it('builds the libraries with the same make and toolchain, streaming to the output channel', async () => {
+    const channel = makeChannel();
+    let libBuild: Promise<void> | undefined;
+    const d = deps({
+      daisyLibs: { ensure: vi.fn(async (runMake: (cwd: string) => Promise<void>) => { libBuild = runMake('/tmp/x/libDaisy'); await libBuild; return managed; }) },
+      spawn: makeSpawn(0, 'compiling libDaisy'),
+    });
+    await buildForHardware('/project', makeDiagnostics(), channel, d);
+    const first = (d.spawn as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    expect(first[0]).toBe('make');
+    expect(first[2].cwd).toBe('/tmp/x/libDaisy');
+    expect(String(first[2].env.PATH)).toContain('/opt/homebrew/bin');
+    expect(channel.appendLine).toHaveBeenCalledWith('compiling libDaisy');
+  });
+
+  it('stops without running make when the libraries are not available (failure already reported)', async () => {
+    const d = deps({ daisyLibs: { ensure: vi.fn(async () => undefined) } });
+    expect(await buildForHardware('/project', makeDiagnostics(), makeChannel(), d)).toBe(false);
+    expect(d.spawn).not.toHaveBeenCalled();
+    expect(d.linkLibs).not.toHaveBeenCalled();
+  });
+
+  it('a missing ARM toolchain is reported before anything is fetched', async () => {
+    (detectArmToolchain as ReturnType<typeof vi.fn>).mockResolvedValueOnce(undefined);
+    const d = deps();
+    expect(await buildForHardware('/project', makeDiagnostics(), makeChannel(), d)).toBe(false);
+    expect(d.daisyLibs.ensure).not.toHaveBeenCalled();
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('arm-none-eabi-gcc not found'));
+  });
+
+  it('a missing make on macOS is reported with the install hint before anything is fetched', async () => {
+    (detectMake as ReturnType<typeof vi.fn>).mockResolvedValueOnce(undefined);
+    const d = deps();
+    expect(await buildForHardware('/project', makeDiagnostics(), makeChannel(), d)).toBe(false);
+    expect(d.daisyLibs.ensure).not.toHaveBeenCalled();
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('MAC-MAKE-HINT'));
+  });
+
+  it('ds-ide.libDaisyPath: libDaisy is linked to the user\'s checkout, DaisySP stays the managed copy', async () => {
+    settings['libDaisyPath'] = '~/libDaisy';
+    const d = deps();
+    expect(await buildForHardware('/project', makeDiagnostics(), makeChannel(), d)).toBe(true);
+    expect(d.validateLibDaisyPath).toHaveBeenCalledWith('~/libDaisy', '/project');
+    expect(d.linkLibs).toHaveBeenCalledWith('/project', { libDaisy: '/abs/~/libDaisy', daisySp: managed.daisySpDir });
+  });
+
+  it('an invalid ds-ide.libDaisyPath is reported and nothing is fetched or built', async () => {
+    settings['libDaisyPath'] = '/nope';
+    const channel = makeChannel();
+    const d = deps({ validateLibDaisyPath: vi.fn(async () => ({ ok: false as const, message: 'ds-ide.libDaisyPath (/nope) is not a libDaisy checkout: core/Makefile not found.' })) });
+    expect(await buildForHardware('/project', makeDiagnostics(), channel, d)).toBe(false);
+    expect(d.daisyLibs.ensure).not.toHaveBeenCalled();
+    expect(d.spawn).not.toHaveBeenCalled();
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('core/Makefile not found'));
+    expect(channel.appendLine).toHaveBeenCalledWith(expect.stringContaining('core/Makefile not found'));
+  });
+
+  it('an empty ds-ide.libDaisyPath means the managed copy', async () => {
+    settings['libDaisyPath'] = '  ';
+    const d = deps();
+    await buildForHardware('/project', makeDiagnostics(), makeChannel(), d);
+    expect(d.validateLibDaisyPath).not.toHaveBeenCalled();
+    expect(d.linkLibs).toHaveBeenCalledWith('/project', { libDaisy: managed.libDaisyDir, daisySp: managed.daisySpDir });
+  });
+
+  it('a link that cannot be created is reported and make does not run', async () => {
+    const d = deps({ linkLibs: vi.fn(async () => { throw new Error('Could not create the link … set ds-ide.libDaisyPath'); }) });
+    expect(await buildForHardware('/project', makeDiagnostics(), makeChannel(), d)).toBe(false);
+    expect(d.spawn).not.toHaveBeenCalled();
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('ds-ide.libDaisyPath'));
+  });
+});

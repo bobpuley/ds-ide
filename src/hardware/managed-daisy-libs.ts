@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import * as vscode from 'vscode';
 import {
   defaultInstallDeps,
   findInstalledToolchain,
@@ -9,7 +10,9 @@ import {
 } from '../toolchain/managed-toolchain';
 import { parseManifest, type ToolchainManifest } from '../toolchain/manifest';
 import type { CancelToken } from '../toolchain/download';
-import { formatBytes, progressFraction, progressMessage, type ToolchainUi } from '../toolchain/managed-toolchain-ui';
+import {
+  formatBytes, progressFraction, progressMessage, vscodeToolchainUi, type ToolchainUi,
+} from '../toolchain/managed-toolchain-ui';
 
 // FR-HW-7: the libDaisy v8.1.0 + DaisySP copy Build for Hardware uses when
 // ds-ide.libDaisyPath is empty. The pinned bundle (resources/daisy-libs.json,
@@ -227,4 +230,19 @@ export class DaisyLibsService {
       }
     }
   }
+}
+
+/** The real notification implementation: the toolchain installer's progress, plus the libDaisyPath setting. */
+export function vscodeDaisyLibsUi(): DaisyLibsUi {
+  const label: Record<DaisyLibsFailureAction, string> = { retry: 'Retry', settings: 'Set ds-ide.libDaisyPath…' };
+  return {
+    withProgress: vscodeToolchainUi().withProgress,
+    async showFailure(message, actions) {
+      const pick = await vscode.window.showErrorMessage(`ds-ide: ${message}`, ...actions.map((a) => label[a]));
+      return actions.find((a) => label[a] === pick);
+    },
+    openLibDaisyPathSetting() {
+      void vscode.commands.executeCommand('workbench.action.openSettings', 'ds-ide.libDaisyPath');
+    },
+  };
 }
