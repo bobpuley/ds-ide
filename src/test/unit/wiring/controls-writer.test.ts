@@ -27,9 +27,9 @@ describe('declarationLine', () => {
       .toBe('Led led1; // ds-ide: id=led1, kind=led, pin=23');
   });
 
-  it('generates toggle declaration (FR-DEV-7)', () => {
-    expect(declarationLine('sw1', 'toggle', 5))
-      .toBe('Switch3 sw1; // ds-ide: id=sw1, kind=toggle, pin=5');
+  it('generates a two-pin toggle declaration with a pins= suffix (FR-DEV-47)', () => {
+    expect(declarationLine('sw1', 'toggle', 5, [5, 6]))
+      .toBe('Switch3 sw1; // ds-ide: id=sw1, kind=toggle, pin=5, pins=5,6');
   });
 
   it('generates rgbled declaration with a pins= suffix carrying all three pins (FR-DEV-8)', () => {
@@ -96,13 +96,13 @@ describe('insertIntoSource — block present', () => {
 });
 
 describe('insertIntoSource / removeFromSource — toggle (FR-DEV-7)', () => {
-  it('inserts a toggle declaration', () => {
-    const result = insertIntoSource(WITH_BLOCK, 'sw1', 'toggle', 5);
-    expect(result).toContain('Switch3 sw1; // ds-ide: id=sw1, kind=toggle, pin=5');
+  it('inserts a two-pin toggle declaration (FR-DEV-47)', () => {
+    const result = insertIntoSource(WITH_BLOCK, 'sw1', 'toggle', 5, [5, 6]);
+    expect(result).toContain('Switch3 sw1; // ds-ide: id=sw1, kind=toggle, pin=5, pins=5,6');
   });
 
   it('removes a toggle declaration by id, preserving others', () => {
-    const withToggle = insertIntoSource(WITH_BLOCK, 'sw1', 'toggle', 5);
+    const withToggle = insertIntoSource(WITH_BLOCK, 'sw1', 'toggle', 5, [5, 6]);
     const result = removeFromSource(withToggle, 'sw1');
     expect(result).not.toContain('id=sw1');
     expect(result).toContain('id=vol');
@@ -341,14 +341,14 @@ describe('insertInitIntoSource — init block absent', () => {
     expect(result).toContain('  led1.Init(daisy::seed::D23, false);');
   });
 
-  it('toggle: writes a bare single-arg Init (initArgs: null — FR-DEV-7)', () => {
+  it('toggle: writes libDaisy\'s two-pin Switch3::Init(pina, pinb) (FR-DEV-47)', () => {
     const src = [
       '// ds-ide:controls:begin',
-      'Switch3 sw1; // ds-ide: id=sw1, kind=toggle, pin=5',
+      'Switch3 sw1; // ds-ide: id=sw1, kind=toggle, pin=5, pins=5,6',
       '// ds-ide:controls:end',
     ].join('\n');
-    const result = insertInitIntoSource(src, 'sw1', 'toggle', 5, []);
-    expect(result).toContain('  sw1.Init(daisy::seed::D5);');
+    const result = insertInitIntoSource(src, 'sw1', 'toggle', 5, [], [5, 6]);
+    expect(result).toContain('  sw1.Init(daisy::seed::D5, daisy::seed::D6);');
   });
 });
 

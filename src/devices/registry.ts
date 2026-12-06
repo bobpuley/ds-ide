@@ -148,6 +148,12 @@ export interface DeviceDescriptor {
    * placed device's pins (`R=D15 G=D16 B=D17`) rather than special-casing ids.
    */
   pinSlots?: string[];
+  /**
+   * FR-DEV-47: where a pin-attached device's common terminal goes, shown in
+   * the Wiring Editor's popovers next to its pins (e.g. the toggle's middle
+   * terminal to GND). Undefined when the device has none to explain.
+   */
+  commonTerminal?: string;
 }
 
 export type PinRequirement = 'adc' | 'i2c' | 'uart' | 'spi' | 'sdmmc';
@@ -203,9 +209,10 @@ export const REGISTRY: Record<string, DeviceDescriptor> = {
     attachmentKind: 'pin',
     initArgs: 'false',
   },
-  // FR-DEV-7: first exerciser of the 'multi-position' primitive and the
-  // first pin-attached, non-shared-codegen device whose Init() takes no
-  // second argument (initArgs: null) — see controls-writer.ts's initLine().
+  // FR-DEV-7: first exerciser of the 'multi-position' primitive.
+  // FR-DEV-47: an on-off-on switch, wired like libDaisy's
+  // Switch3::Init(pina, pinb) — its two outer terminals on GPIO (pulled up),
+  // the middle one to GND. Allocated together like rgbled's pins.
   toggle: {
     id: 'toggle',
     label: 'Toggle',
@@ -213,8 +220,11 @@ export const REGISTRY: Record<string, DeviceDescriptor> = {
     accent: { dark: '#c586c0', light: '#9c3f96' },
     pinFill: '#3a1a4a',
     declaredClassName: 'Switch3',
-    attachmentKind: 'pin',
+    attachmentKind: 'pins',
     initArgs: null,
+    pinCount: 2,
+    pinSlots: ['A', 'B'],
+    commonTerminal: 'middle terminal → GND',
   },
   // FR-DEV-8: first registry entry owning multiple pins under one instance —
   // Init() takes 3 pins directly (see controls-writer.ts's initLine()), so

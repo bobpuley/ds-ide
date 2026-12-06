@@ -341,6 +341,15 @@ function openDevicePopover(target: PopoverTarget, e: MouseEvent): void {
   val.textContent = m.rowValue;
   row.append(key, val);
   body.append(row);
+  // FR-DEV-47: where the common terminal goes, and a legacy short footprint.
+  if (m.common !== null) body.append(popoverRow('common', m.common));
+  if (m.warning !== null) {
+    const warn = document.createElement('div');
+    warn.className = 'dp-conflict';
+    warn.id = 'dp-warning';
+    warn.textContent = `⚠ ${m.warning}`;
+    body.append(warn);
+  }
 
   const actions = document.createElement('div');
   actions.className = 'dp-actions';
@@ -728,6 +737,7 @@ function openPlacementPopover(
   const body = document.createElement('div');
   body.className = 'dp-body';
   body.append(popoverRow(m.rowKey, m.rowValue));
+  if (m.common !== null) body.append(popoverRow('common', m.common));
 
   const addBtn = document.createElement('button');
   addBtn.type = 'button';

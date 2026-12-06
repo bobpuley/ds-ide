@@ -117,11 +117,11 @@ export function removeFromSource(source: string, id: string): string {
 
 // ── Init block ────────────────────────────────────────────────────────────────
 
-// A device whose Init() takes no second argument (initArgs: null, e.g.
-// toggle's Switch3 — FR-DEV-7) emits a bare single-pin call rather than a
-// trailing `, null`. A 'pins'-attachment device (e.g. rgbled — FR-DEV-8)
-// ignores initArgs entirely and instead emits one daisy::seed::D<pin> per
-// entry in `pins` — its Init() takes N pins directly, no extra arg.
+// A single-pin device whose Init() takes no second argument (initArgs: null)
+// emits a bare single-pin call rather than a trailing `, null`. A
+// 'pins'-attachment device (rgbled — FR-DEV-8, toggle — FR-DEV-47) ignores
+// initArgs entirely and instead emits one daisy::seed::D<pin> per entry in
+// `pins` — its Init() takes N pins directly, no extra arg.
 function initLine(id: string, kind: DeviceKind, pin: number, pins?: number[]): string {
   if (REGISTRY[kind]!.attachmentKind === 'pins' && pins && pins.length > 0) {
     return `  ${id}.Init(${pins.map(p => `daisy::seed::D${p}`).join(', ')});`;

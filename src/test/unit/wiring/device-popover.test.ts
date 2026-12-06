@@ -40,6 +40,32 @@ describe('describePlacedDevice (FR-UDM-3)', () => {
     expect(enc.rowValue).toBe('A=D5 B=D6 SW=D7');
   });
 
+  it('labels a toggle\'s two pins A/B and says where the middle terminal goes (FR-DEV-47)', () => {
+    const pins: WiredPin[] = [
+      { pinNumber: 27, deviceType: 'toggle', id: 'mode' },
+      { pinNumber: 28, deviceType: 'toggle', id: 'mode' },
+    ];
+    const m = describePlacedDevice({ kind: 'control', id: 'mode' }, pins, periphs)!;
+    expect(m.rowKey).toBe('pins');
+    expect(m.rowValue).toBe('A=D27 B=D28');
+    expect(m.common).toBe('middle terminal → GND');
+    expect(m.warning).toBeNull();
+  });
+
+  it('flags a legacy one-pin toggle as needing a second pin (FR-DEV-47)', () => {
+    const pins: WiredPin[] = [{ pinNumber: 27, deviceType: 'toggle', id: 'mode' }];
+    const m = describePlacedDevice({ kind: 'control', id: 'mode' }, pins, periphs)!;
+    expect(m.rowValue).toBe('A=D27');
+    expect(m.warning).toMatch(/needs 2 pins/);
+    expect(m.warning).toMatch(/[Mm]ove it/);
+  });
+
+  it('has no common-terminal row or warning for a device without one', () => {
+    const m = describePlacedDevice({ kind: 'control', id: 'vol' }, wired, periphs)!;
+    expect(m.common).toBeNull();
+    expect(m.warning).toBeNull();
+  });
+
   it('describes a bus peripheral with its bus and resolved pins; Show panel only with a live view', () => {
     const oled = describePlacedDevice({ kind: 'peripheral', id: 'oled' }, wired, periphs)!;
     expect(oled.subtitle).toBeNull();
@@ -94,6 +120,12 @@ describe('describePlacement (FR-UDM-7)', () => {
     const m = describePlacement('rgbled', pin([23, 24, 25]), wired);
     expect(m.rowKey).toBe('pins');
     expect(m.rowValue).toBe('R=D23 G=D24 B=D25');
+  });
+
+  it('a toggle drop shows its A/B pins and the middle terminal to GND (FR-DEV-47)', () => {
+    const m = describePlacement('toggle', pin([27, 28]), wired);
+    expect(m.rowValue).toBe('A=D27 B=D28');
+    expect(m.common).toBe('middle terminal → GND');
   });
 
   it('a peripheral shows the lane it was dropped on and needs no id', () => {

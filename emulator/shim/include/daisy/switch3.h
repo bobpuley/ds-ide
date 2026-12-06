@@ -3,25 +3,31 @@
 
 namespace daisy {
 
-// Host Switch3 (toggle switch) shim (M44, FR-DEV-7). Backed by the virtual
-// toggle-position state in EmulatorState, written over IPC (tgl<N> ids) and
-// sampled here at each Debounce() call — mirrors the Switch shim's pattern
-// but reports an integer position (0, 1, 2) rather than a boolean.
+// Host Switch3 (on-off-on toggle switch) shim (M44, FR-DEV-7; FR-DEV-47).
+// Same public API as libDaisy v8.1.0's hid/switch3.h: Init(pina, pinb) with
+// both outer terminals, and Read() sampling the position — there is no
+// Debounce(). On hardware Read() polls the two pulled-up pins; here it reads
+// the virtual position written over IPC (tgl<N>, keyed by pin A).
 class Switch3 {
 public:
-    // Records the Daisy pin number (pin.pin). Single-pin attachment
-    // (FR-DEV-7) — unlike real hardware's two-pin wiring, this shim's
-    // multi-position value arrives pre-resolved over IPC.
-    void Init(dsy_gpio_pin pin);
+    enum
+    {
+        POS_CENTER = 0,
+        POS_LEFT   = 1,
+        POS_UP     = 1,
+        POS_RIGHT  = 2,
+        POS_DOWN   = 2,
+    };
 
-    // Sample the virtual toggle-position state.
-    void Debounce();
+    // Records pin A (pin.pin), which keys the virtual position. Pin B is
+    // accepted for source compatibility; its terminal has no separate state.
+    void Init(dsy_gpio_pin pina, dsy_gpio_pin pinb);
 
-    int32_t Read() const { return position_; }
+    // POS_CENTER, POS_UP or POS_DOWN; POS_CENTER before Init().
+    int Read();
 
 private:
-    int     pin_{-1};
-    int32_t position_{0};
+    int pin_{-1};
 };
 
 } // namespace daisy

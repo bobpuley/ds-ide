@@ -24,7 +24,7 @@ Done first, so every later task is proven against real libDaisy rather than by h
 
 ---
 
-### [ ] fix: Wire the toggle as a two-pin on-off-on switch (FR-DEV-47)
+### [x] fix: Wire the toggle as a two-pin on-off-on switch (FR-DEV-47)
 
 `Switch3` is placed on one pin and initialised with `Init(D<n>)`, but libDaisy's `Switch3::Init(pina, pinb)` needs both outer terminals of the switch, and it has no `Debounce()`.
 

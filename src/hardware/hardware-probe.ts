@@ -38,7 +38,7 @@ export const PROBES: ProbeSpec[] = [
       { id: 'probePotB', kind: 'pot', pins: [16] },
       { id: 'probeButton', kind: 'button', pins: [28] },
       { id: 'probeLed', kind: 'led', pins: [23] },
-      { id: 'probeToggle', kind: 'toggle', pins: [27] },
+      { id: 'probeToggle', kind: 'toggle', pins: [21, 22] },
       { id: 'probeRgb', kind: 'rgbled', pins: [18, 19, 20] },
       { id: 'probeEncoder', kind: 'encoder', pins: [24, 25, 26] },
     ],
