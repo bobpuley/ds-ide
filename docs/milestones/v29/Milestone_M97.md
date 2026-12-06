@@ -39,7 +39,7 @@ Done first, so every later task is proven against real libDaisy rather than by h
 
 ---
 
-### [ ] feat: Make the RGB LED polarity a Wiring Editor choice (FR-DEV-48)
+### [x] feat: Make the RGB LED polarity a Wiring Editor choice (FR-DEV-48)
 
 libDaisy's `RgbLed::Init(r, g, b, invert)` has no default for `invert`; the codegen omits it and the shim silently uses `true`.
 

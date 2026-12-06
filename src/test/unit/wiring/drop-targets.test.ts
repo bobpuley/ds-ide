@@ -177,6 +177,6 @@ describe('occupancyFromSource', () => {
     ].join('\n');
     const occ = occupancyFromSource(src);
     expect(occ.peripherals).toEqual(computePeripheralDisplayStates(src));
-    expect(occ.wiredPins).toEqual([5, 6, 7].map(p => ({ pinNumber: p, deviceType: 'rgbled', id: 'rgb1' })));
+    expect(occ.wiredPins).toEqual([5, 6, 7].map(p => ({ pinNumber: p, deviceType: 'rgbled', id: 'rgb1', invert: false })));
   });
 });

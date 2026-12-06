@@ -72,9 +72,10 @@ export interface DeviceDescriptor {
    */
   attachmentKind: 'pin' | 'pins' | 'bus' | 'connector';
   /**
-   * Second argument to this device's per-instance `Init(daisy::seed::D<pin>,
-   * <initArgs>)` call (FR-DEV-4) — null for a device with no per-instance
-   * Init call (pot, whose init is entirely emitted by `codegen` below).
+   * Argument after the pin(s) in this device's per-instance
+   * `Init(daisy::seed::D<pin>…, <initArgs>)` call (FR-DEV-4) — null when
+   * Init takes only pins, or the device has no per-instance Init call (pot,
+   * whose init is entirely emitted by `codegen` below).
    */
   initArgs: string | null;
   /**
@@ -154,6 +155,12 @@ export interface DeviceDescriptor {
    * terminal to GND). Undefined when the device has none to explain.
    */
   commonTerminal?: string;
+  /**
+   * FR-DEV-48: the device's Init() ends with libDaisy's `invert` polarity
+   * flag, read back from source and chosen in the placed-device popover.
+   * Today only rgbled.
+   */
+  hasPolarity?: boolean;
 }
 
 export type PinRequirement = 'adc' | 'i2c' | 'uart' | 'spi' | 'sdmmc';
@@ -227,8 +234,10 @@ export const REGISTRY: Record<string, DeviceDescriptor> = {
     commonTerminal: 'middle terminal → GND',
   },
   // FR-DEV-8: first registry entry owning multiple pins under one instance —
-  // Init() takes 3 pins directly (see controls-writer.ts's initLine()), so
-  // initArgs is unused (null) rather than describing a shape it doesn't have.
+  // Init() takes its 3 pins directly (see controls-writer.ts's initLine()).
+  // FR-DEV-48: then `invert`, which libDaisy gives no default; new LEDs are
+  // common cathode (`false`), and the Wiring Editor rewrites it per instance
+  // (codegen/rgbled.ts).
   rgbled: {
     id: 'rgbled',
     label: 'RGB LED',
@@ -237,9 +246,10 @@ export const REGISTRY: Record<string, DeviceDescriptor> = {
     pinFill: '#4a2a1a',
     declaredClassName: 'RgbLed',
     attachmentKind: 'pins',
-    initArgs: null,
+    initArgs: 'false',
     pinCount: 3,
     pinSlots: ['R', 'G', 'B'],
+    hasPolarity: true,
   },
   // FR-DEV-9: A/B quadrature pins plus a click pin (reusing the button
   // pin-state array for click — see emulator/shim/src/encoder.cpp), all

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as vscode from 'vscode';
 import { WiringViewProvider } from '../../../sidebar/wiring-editor-panel';
-import type { WirePinHandler, UnwirePinHandler, SetPeripheralEnabledHandler, ViewPeripheralHandler, RevealInCodeHandler, MoveControlHandler } from '../../../wiring/wiring-panel';
+import type { WirePinHandler, UnwirePinHandler, SetPeripheralEnabledHandler, ViewPeripheralHandler, RevealInCodeHandler, MoveControlHandler, SetRgbLedPolarityHandler } from '../../../wiring/wiring-panel';
 
 function makeWebviewViewMock() {
   const onDisposeHandlers: Array<() => void> = [];
@@ -45,6 +45,7 @@ describe('WiringViewProvider', () => {
   let onViewPeripheral: ReturnType<typeof vi.fn>;
   let onRevealInCode: ReturnType<typeof vi.fn>;
   let onMoveControl: ReturnType<typeof vi.fn>;
+  let onSetRgbLedPolarity: ReturnType<typeof vi.fn>;
   let provider: WiringViewProvider;
 
   beforeEach(() => {
@@ -55,6 +56,7 @@ describe('WiringViewProvider', () => {
     onViewPeripheral = vi.fn();
     onRevealInCode = vi.fn().mockResolvedValue(undefined);
     onMoveControl = vi.fn().mockResolvedValue(undefined);
+    onSetRgbLedPolarity = vi.fn().mockResolvedValue(undefined);
     provider = new WiringViewProvider(
       { fsPath: '/ext' } as unknown as vscode.Uri,
       onWirePin as unknown as WirePinHandler,
@@ -63,7 +65,36 @@ describe('WiringViewProvider', () => {
       onViewPeripheral as unknown as ViewPeripheralHandler,
       onRevealInCode as unknown as RevealInCodeHandler,
       onMoveControl as unknown as MoveControlHandler,
+      onSetRgbLedPolarity as unknown as SetRgbLedPolarityHandler,
     );
+  });
+
+  // ── FR-DEV-48: RGB LED polarity ─────────────────────────────────────────
+  it('calls onSetRgbLedPolarity for a valid setRgbLedPolarity message (FR-DEV-48)', async () => {
+    const view = makeWebviewViewMock();
+    provider.resolveWebviewView(view as unknown as vscode.WebviewView);
+    const handler = (view.webview.onDidReceiveMessage as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (msg: unknown) => Promise<void>;
+    await handler({ command: 'setRgbLedPolarity', id: 'colorLed', invert: true });
+    expect(onSetRgbLedPolarity).toHaveBeenCalledWith('colorLed', true);
+  });
+
+  it('drops setRgbLedPolarity with a bad id or a non-boolean invert (FR-DEV-48)', async () => {
+    const view = makeWebviewViewMock();
+    provider.resolveWebviewView(view as unknown as vscode.WebviewView);
+    const handler = (view.webview.onDidReceiveMessage as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (msg: unknown) => Promise<void>;
+    await handler({ command: 'setRgbLedPolarity', id: 'x; rm', invert: true });
+    await handler({ command: 'setRgbLedPolarity', id: 'rgb1', invert: 'true' });
+    await handler({ command: 'setRgbLedPolarity', id: 'rgb1' });
+    expect(onSetRgbLedPolarity).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a thrown setRgbLedPolarity error via showErrorMessage (FR-DEV-48)', async () => {
+    onSetRgbLedPolarity.mockRejectedValue(new Error('boom'));
+    const view = makeWebviewViewMock();
+    provider.resolveWebviewView(view as unknown as vscode.WebviewView);
+    const handler = (view.webview.onDidReceiveMessage as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (msg: unknown) => Promise<void>;
+    await expect(handler({ command: 'setRgbLedPolarity', id: 'rgb1', invert: false })).resolves.toBeUndefined();
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('boom'));
   });
 
   // ── FR-UDM-4: Reveal in code ────────────────────────────────────────────

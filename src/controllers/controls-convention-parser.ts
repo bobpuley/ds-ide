@@ -1,4 +1,5 @@
-import { DeviceType, registryIds } from '../devices/registry';
+import { DeviceType, REGISTRY, registryIds } from '../devices/registry';
+import { rgbLedInvertOf } from '../devices/codegen/rgbled';
 
 export type ControlKind = DeviceType;
 
@@ -9,6 +10,8 @@ export interface ConventionControl {
   pin: number;
   /** Present only for a 'pins'-attachment device (e.g. rgbled's r/g/b channels); absent for a single-pin device. */
   pins?: number[];
+  /** FR-DEV-48: present only for a device with a polarity (rgbled) — its Init's `invert`, read back from the init block. */
+  invert?: boolean;
 }
 
 export interface ConventionParseResult {
@@ -87,6 +90,10 @@ export function parseControlsConvention(source: string): ConventionParseResult {
     for (let i = initBeginLine + 1; i < initEndLine; i++) {
       initLines.push(lines[i]!.replace(/\r$/, ''));
     }
+  }
+
+  for (const c of controls) {
+    if (REGISTRY[c.kind]?.hasPolarity) c.invert = rgbLedInvertOf(initLines, c.id);
   }
 
   return { controls, missingBlock: false, errors, initLines, missingInitBlock };

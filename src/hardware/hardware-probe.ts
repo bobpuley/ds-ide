@@ -4,7 +4,7 @@
 // compiles what the extension writes, not a hand copy of it. Pure; the file
 // I/O lives in scripts/gen-hardware-probe.ts.
 import { REGISTRY, type DeviceType } from '../devices/registry';
-import { insertIntoSource, insertInitIntoSource } from '../wiring/controls-writer';
+import { insertIntoSource, insertInitIntoSource, setRgbLedInvertInSource } from '../wiring/controls-writer';
 import { peripheralEditText } from '../wiring/peripheral-config';
 
 export interface ProbeControl {
@@ -12,6 +12,8 @@ export interface ProbeControl {
   kind: DeviceType;
   /** One pin for a 'pin' device; `pinCount` pins for a 'pins' device. */
   pins: number[];
+  /** FR-DEV-48: an RGB LED's polarity (true = common anode); default common cathode. */
+  invert?: boolean;
 }
 
 export interface ProbePeripheral {
@@ -28,7 +30,8 @@ export interface ProbeSpec {
 
 // Two probes, because a source holds at most one OLED and one MIDI USB
 // handler: the first carries every control plus the default variants, the
-// second the alternative OLED bus and MIDI USB mode. Pin overlaps between
+// second the alternative OLED bus and MIDI USB mode, and a common-anode RGB
+// LED. Pin overlaps between
 // probes do not matter: each probe is only compiled and linked.
 export const PROBES: ProbeSpec[] = [
   {
@@ -51,7 +54,9 @@ export const PROBES: ProbeSpec[] = [
   },
   {
     name: 'probe_spi_usb_external',
-    controls: [],
+    controls: [
+      { id: 'probeRgbAnode', kind: 'rgbled', pins: [18, 19, 20], invert: true },
+    ],
     peripherals: [
       { id: 'oled', bus: 'SPI1' },
       { id: 'midiUsb', bus: 'USB_HS_D' },
@@ -66,7 +71,8 @@ function addControl(source: string, control: ProbeControl, potsSoFar: Array<{ id
   const multi = REGISTRY[kind]!.attachmentKind === 'pins' ? pins : undefined;
   if (kind === 'pot') potsSoFar.push({ id, pin });
   const withDecl = insertIntoSource(source, id, kind, pin, multi);
-  return insertInitIntoSource(withDecl, id, kind, pin, potsSoFar, multi);
+  const withInit = insertInitIntoSource(withDecl, id, kind, pin, potsSoFar, multi);
+  return control.invert === undefined ? withInit : setRgbLedInvertInSource(withInit, id, control.invert);
 }
 
 /** Pure: the probe source for `spec`, built from `skeleton`. */

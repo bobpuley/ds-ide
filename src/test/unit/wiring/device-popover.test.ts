@@ -60,6 +60,21 @@ describe('describePlacedDevice (FR-UDM-3)', () => {
     expect(m.warning).toMatch(/[Mm]ove it/);
   });
 
+  it('gives a placed RGB LED a polarity choice and says where the common leg goes (FR-DEV-48)', () => {
+    const cathode = describePlacedDevice({ kind: 'control', id: 'rgb1' }, wired, periphs)!;
+    expect(cathode.polarity).toBe(false);
+    expect(cathode.common).toBe('common leg → GND');
+    const anodePins = wired.map(w => (w.id === 'rgb1' ? { ...w, invert: true } : w));
+    const anode = describePlacedDevice({ kind: 'control', id: 'rgb1' }, anodePins, periphs)!;
+    expect(anode.polarity).toBe(true);
+    expect(anode.common).toBe('common leg → 3V3');
+  });
+
+  it('offers no polarity choice for other devices (FR-DEV-48)', () => {
+    expect(describePlacedDevice({ kind: 'control', id: 'enc1' }, wired, periphs)!.polarity).toBeNull();
+    expect(describePlacedDevice({ kind: 'peripheral', id: 'oled' }, wired, periphs)!.polarity).toBeNull();
+  });
+
   it('has no common-terminal row or warning for a device without one', () => {
     const m = describePlacedDevice({ kind: 'control', id: 'vol' }, wired, periphs)!;
     expect(m.common).toBeNull();
@@ -120,6 +135,10 @@ describe('describePlacement (FR-UDM-7)', () => {
     const m = describePlacement('rgbled', pin([23, 24, 25]), wired);
     expect(m.rowKey).toBe('pins');
     expect(m.rowValue).toBe('R=D23 G=D24 B=D25');
+  });
+
+  it('a new RGB LED is placed as common cathode and says so (FR-DEV-48)', () => {
+    expect(describePlacement('rgbled', pin([23, 24, 25]), wired).common).toBe('leg → GND (cathode)');
   });
 
   it('a toggle drop shows its A/B pins and the middle terminal to GND (FR-DEV-47)', () => {

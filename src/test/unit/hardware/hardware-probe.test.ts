@@ -48,6 +48,12 @@ describe('gen-hardware-probe (FR-HW-6)', () => {
     }
   });
 
+  it('declares an RGB LED in each polarity (FR-DEV-48)', () => {
+    const all = PROBES.map((p) => buildProbeSource(skeleton, p)).join('\n');
+    expect(all).toMatch(/\.Init\(daisy::seed::D\d+, daisy::seed::D\d+, daisy::seed::D\d+, false\);/);
+    expect(all).toMatch(/\.Init\(daisy::seed::D\d+, daisy::seed::D\d+, daisy::seed::D\d+, true\);/);
+  });
+
   it('is deterministic', () => {
     for (const p of PROBES) expect(buildProbeSource(skeleton, p)).toBe(buildProbeSource(skeleton, p));
   });

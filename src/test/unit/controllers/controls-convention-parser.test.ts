@@ -234,3 +234,27 @@ describe('parseControlsConvention — init block', () => {
     expect(result.initLines).toEqual(['  pot1.InitSingle(daisy::seed::A0);']);
   });
 });
+
+describe('parseControlsConvention — RGB LED polarity (FR-DEV-48)', () => {
+  const src = (init: string): string => [
+    '// ds-ide:controls:begin',
+    'RgbLed rgb1; // ds-ide: id=rgb1, kind=rgbled, pin=5, pins=5,6,7',
+    'Led led1; // ds-ide: id=led1, kind=led, pin=23',
+    '// ds-ide:controls:end',
+    '// ds-ide:controls:init:begin',
+    init,
+    '// ds-ide:controls:init:end',
+  ].join('\n');
+
+  it('reads the polarity of an RGB LED back from its Init line', () => {
+    const anode = parseControlsConvention(src('  rgb1.Init(daisy::seed::D5, daisy::seed::D6, daisy::seed::D7, true);'));
+    expect(anode.controls.find(c => c.id === 'rgb1')!.invert).toBe(true);
+    const legacy = parseControlsConvention(src('  rgb1.Init(daisy::seed::D5, daisy::seed::D6, daisy::seed::D7);'));
+    expect(legacy.controls.find(c => c.id === 'rgb1')!.invert).toBe(false);
+  });
+
+  it('sets no polarity on other devices', () => {
+    const r = parseControlsConvention(src(''));
+    expect(r.controls.find(c => c.id === 'led1')!.invert).toBeUndefined();
+  });
+});

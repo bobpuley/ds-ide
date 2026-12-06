@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computePinDisplayStates } from '../../../wiring/wired-pin-state';
+import { computePinDisplayStates, expandToWiredPins } from '../../../wiring/wired-pin-state';
 import { PinDef, WiredPin } from '../../../wiring/wiring-panel';
 
 const PIN_DEFS: PinDef[] = [
@@ -56,5 +56,17 @@ describe('computePinDisplayStates (FR-IPC-6)', () => {
     const d0 = states.find((s) => s.pin === 0)!;
     expect(d0.className).toBe('pin-toggle');
     expect(d0.assignedId).toBe('sw1');
+  });
+});
+
+describe('expandToWiredPins — RGB LED polarity (FR-DEV-48)', () => {
+  it('carries the polarity onto every pin of the instance', () => {
+    const pins = expandToWiredPins([{ id: 'rgb1', kind: 'rgbled', pin: 5, pins: [5, 6, 7], invert: true }]);
+    expect(pins.map(p => p.invert)).toEqual([true, true, true]);
+  });
+
+  it('adds no invert key for a device without one', () => {
+    const [p] = expandToWiredPins([{ id: 'b1', kind: 'button', pin: 3 }]);
+    expect(p).toEqual({ pinNumber: 3, deviceType: 'button', id: 'b1' });
   });
 });

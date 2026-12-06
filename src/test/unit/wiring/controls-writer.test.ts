@@ -6,6 +6,7 @@ import {
   insertInitIntoSource,
   removeInitFromSource,
   pinToAdcChannel,
+  setRgbLedInvertInSource,
 } from '../../../wiring/controls-writer';
 import { parseControlsConvention } from '../../../controllers/controls-convention-parser';
 
@@ -131,15 +132,58 @@ describe('insertIntoSource / removeFromSource — rgbled three-pin (FR-DEV-8)', 
   });
 });
 
-describe('insertInitIntoSource — rgbled three-pin Init (FR-DEV-8)', () => {
-  it('emits Init() with three D-pin args and no extra initArgs', () => {
+describe('insertInitIntoSource — rgbled Init (FR-DEV-8, FR-DEV-48)', () => {
+  it('emits Init() with three D-pin args and invert = false (common cathode)', () => {
     const src = [
       '// ds-ide:controls:begin',
       'RgbLed rgb1; // ds-ide: id=rgb1, kind=rgbled, pin=5, pins=5,6,7',
       '// ds-ide:controls:end',
     ].join('\n');
     const result = insertInitIntoSource(src, 'rgb1', 'rgbled', 5, [], [5, 6, 7]);
-    expect(result).toContain('  rgb1.Init(daisy::seed::D5, daisy::seed::D6, daisy::seed::D7);');
+    expect(result).toContain('  rgb1.Init(daisy::seed::D5, daisy::seed::D6, daisy::seed::D7, false);');
+  });
+});
+
+describe('setRgbLedInvertInSource (FR-DEV-48)', () => {
+  const D = 'daisy::seed::D';
+  const src = (init: string): string => [
+    '// ds-ide:controls:begin',
+    'RgbLed rgb1; // ds-ide: id=rgb1, kind=rgbled, pin=5, pins=5,6,7',
+    'Led led1; // ds-ide: id=led1, kind=led, pin=23',
+    '// ds-ide:controls:end',
+    'int main() {',
+    '// ds-ide:controls:init:begin',
+    init,
+    '  led1.Init(daisy::seed::D23, false);',
+    '// ds-ide:controls:init:end',
+    '}',
+  ].join('\n');
+
+  it('switches common cathode to common anode on the same line', () => {
+    const out = setRgbLedInvertInSource(src(`  rgb1.Init(${D}5, ${D}6, ${D}7, false);`), 'rgb1', true);
+    expect(out).toBe(src(`  rgb1.Init(${D}5, ${D}6, ${D}7, true);`));
+  });
+
+  it('switches back to common cathode', () => {
+    const out = setRgbLedInvertInSource(src(`  rgb1.Init(${D}5, ${D}6, ${D}7, true);`), 'rgb1', false);
+    expect(out).toBe(src(`  rgb1.Init(${D}5, ${D}6, ${D}7, false);`));
+  });
+
+  it('adds the fourth argument to a legacy three-argument Init', () => {
+    const out = setRgbLedInvertInSource(src(`  rgb1.Init(${D}5, ${D}6, ${D}7);`), 'rgb1', false);
+    expect(out).toBe(src(`  rgb1.Init(${D}5, ${D}6, ${D}7, false);`));
+  });
+
+  it('leaves the source unchanged when the instance has no Init line in the init block', () => {
+    const s = src('');
+    expect(setRgbLedInvertInSource(s, 'rgb1', true)).toBe(s);
+    expect(setRgbLedInvertInSource(s, 'missing', true)).toBe(s);
+  });
+
+  it('keeps CRLF line endings', () => {
+    const crlf = src(`  rgb1.Init(${D}5, ${D}6, ${D}7, false);`).replace(/\n/g, '\r\n');
+    const out = setRgbLedInvertInSource(crlf, 'rgb1', true);
+    expect(out).toBe(crlf.replace(`${D}7, false);`, `${D}7, true);`));
   });
 });
 
