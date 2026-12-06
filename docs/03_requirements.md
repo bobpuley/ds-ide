@@ -25,4 +25,12 @@
 > **v29 complete** — all v29 requirements implemented; ACs green.
 > Archived: [`docs/v29/03_requirements.md`](v29/03_requirements.md).
 
-*v30 requirements not yet defined.*
+## 3. Requirements (v30)
+
+### 3.1 Wiring Editor board view (`FR-WE-14…FR-WE-16`)
+
+*Continues the Wiring Editor series FR-WE-1…FR-WE-13 (see `docs/v3/` … `docs/v29/03_requirements.md`). Mockup: [`docs/mockups/v30-wiring-board-view.html`](mockups/v30-wiring-board-view.html) — decisions 2026-12-06: rotated board, popover style A, transparent borderless frame.*
+
+- **FR-WE-14** — The Wiring Editor's Daisy Seed drawing shall use the orientation of the official Daisy documentation pinout image (rotated 180° from v29): micro-USB connector at the **bottom** of the board, pin 1 (D0) at the **bottom-right** and pin 20 at the top-right, pin 21 at the top-left and pin 40 at the bottom-left. Pin numbers, labels, bus brackets, drop lanes and drag/drop shall behave as before in the new orientation.
+- **FR-WE-15** — Hovering an assignable pin shall show **one popover** with: the pin number and its names (e.g. `Pin 2 · D1`) and STM32 pin; the live "signal · owner" line when an enabled peripheral owns the pin (replaces the old text tooltip, FR-DEV-12); and the pin's functions in three groups — **Primary**, **Alt 1**, **Alt 2** — taken from the official Daisy `Seed_pinout.csv`, with the function currently in use highlighted. A pin with no alternate functions says so; power/fixed pins show their fixed function. Pins that have alternate functions shall carry a small "+n" hint next to their label. The popover follows the pointer, stays inside the viewport and does not intercept pointer events. Source data shall come from `resources/Seed_pinout.csv` through the pin-table generator, and shall be verified: its STM32 pin names and D/A numbers must equal the Rev4 CSV's, and any function not corroborated by the Rev4 CSV must be on a reviewed allow-list.
+- **FR-WE-16** — The board frame shall have a **transparent background and no border** in normal themes, so the drawing sits on the editor background in every theme (Dark+, Light+, third-party dark themes). High-contrast kinds keep their contrast border. The board body keeps its fixed hardware colours (FR-THM-4).
