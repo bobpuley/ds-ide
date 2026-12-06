@@ -16,6 +16,8 @@ import {
 import { promptHardwareVariant } from '../hardware/hardware-variant-prompt';
 import type { DaisyLibsPaths, RunMake } from '../hardware/managed-daisy-libs';
 import type { CancelToken } from '../toolchain/download';
+import { makeTargetName, projectMakefile } from '../hardware/project-makefile';
+import { resolveConfiguredEffectSource } from './find-effect-source';
 import {
   ensureProjectLibsLink, MAKE_LIB_ARGS, validateLibDaisyPath as defaultValidateLibDaisyPath,
   type LibDaisyPathCheck, type LinkTargets,
@@ -45,6 +47,41 @@ const defaultMakefileExists = async (projectRoot: string): Promise<boolean> => {
   return false;
 };
 
+const ADD_MAKEFILE = 'Add Makefile';
+
+// FR-HW-9: writes the project Makefile (FR-HW-8) for the effect source the
+// emulator build would use. Never overwrites: an existing Makefile (one that
+// appeared after the check, or under a name the check missed) is kept and used.
+async function addMakefile(
+  projectRoot: string, channel: vscode.OutputChannel,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const source = await resolveConfiguredEffectSource(projectRoot);
+  if (!source) {
+    return {
+      ok: false,
+      message: 'Add Makefile needs the effect source: no single .cpp found at the project root, in src/ or in source/ ' +
+        '(or set ds-ide.effectSource).',
+    };
+  }
+  const rel = path.relative(projectRoot, source).split(path.sep).join('/');
+  let text: string;
+  try {
+    text = projectMakefile({ target: makeTargetName(path.basename(projectRoot)), source: rel });
+  } catch (err) {
+    return { ok: false, message: `Could not add a Makefile: ${err instanceof Error ? err.message : String(err)}.` };
+  }
+  try {
+    await fs.promises.writeFile(path.join(projectRoot, 'Makefile'), text, { flag: 'wx' });
+    channel.appendLine(`Added a Makefile for ${rel}.`);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') {
+      return { ok: false, message: `Could not write the Makefile: ${err instanceof Error ? err.message : String(err)}` };
+    }
+    channel.appendLine('A Makefile already exists; it was kept.');
+  }
+  return { ok: true };
+}
+
 // FR-HW-5b: heads-up threshold before a region hard-overflows the next build.
 const NEAR_LIMIT_PCT = 75;
 
@@ -72,11 +109,14 @@ export async function buildForHardware(
 
   // FR-PRE-3: without a Makefile `make` only says "No targets specified and no
   // makefile found" — say what that means for this project instead.
+  // FR-HW-9: …and offer to write one; dismissing the error changes nothing.
   if (!await (deps.makefileExists ?? defaultMakefileExists)(projectRoot)) {
     channel.show();
     channel.appendLine(NO_MAKEFILE_MESSAGE);
-    void vscode.window.showErrorMessage(`ds-ide: ${NO_MAKEFILE_MESSAGE}`);
-    return false;
+    const choice = await vscode.window.showErrorMessage(`ds-ide: ${NO_MAKEFILE_MESSAGE}`, ADD_MAKEFILE);
+    if (choice !== ADD_MAKEFILE) return false;
+    const added = await addMakefile(projectRoot, channel);
+    if (!added.ok) return reportMissing(added.message);
   }
 
   const configuredPath = vscode.workspace.getConfiguration('ds-ide').get<string>('armToolchainPath');

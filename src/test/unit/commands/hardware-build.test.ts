@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'events';
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { makeTargetName, projectMakefile } from '../../../hardware/project-makefile';
 import { buildForHardware, buildEnv } from '../../../commands/hardware-build';
 
 // Mock toolchain module so tests don't depend on actual fs/execSync.
@@ -9,7 +13,7 @@ vi.mock('../../../hardware/toolchain', () => ({
   detectMake: vi.fn().mockResolvedValue('C:\\msys64\\usr\\bin\\make.exe'),
   armGccInstallHint: (platform?: string) => (platform === 'win32' ? 'WIN-ARM-HINT' : 'brew install arm-none-eabi-gcc'),
   makeInstallHint: (platform?: string) => (platform === 'win32' ? 'WIN-MAKE-HINT: MSYS2 pacman -S make' : 'MAC-MAKE-HINT'),
-  NO_MAKEFILE_MESSAGE: 'No Makefile in this project. Build for Hardware needs a libDaisy-style project; see Limitations in the README.',
+  NO_MAKEFILE_MESSAGE: 'No Makefile in this project. Build for Hardware needs a libDaisy-style Makefile; Add Makefile creates one for the effect source.',
 }));
 
 import { detectArmToolchain, detectMake } from '../../../hardware/toolchain';
@@ -114,8 +118,8 @@ describe('buildForHardware()', () => {
     const ok = await buildForHardware('/project', makeDiagnostics(), channel, { makefileExists: async () => false, spawn });
     expect(ok).toBe(false);
     expect(spawn).not.toHaveBeenCalled();
-    const msg = 'No Makefile in this project. Build for Hardware needs a libDaisy-style project; see Limitations in the README.';
-    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining(msg));
+    const msg = 'No Makefile in this project. Build for Hardware needs a libDaisy-style Makefile; Add Makefile creates one for the effect source.';
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining(msg), 'Add Makefile');
     expect(channel.appendLine).toHaveBeenCalledWith(msg);
   });
 
@@ -636,5 +640,77 @@ describe('buildForHardware() — managed libraries', () => {
     expect(await buildForHardware('/project', makeDiagnostics(), makeChannel(), d)).toBe(false);
     expect(d.spawn).not.toHaveBeenCalled();
     expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('ds-ide.libDaisyPath'));
+  });
+});
+
+// FR-HW-9: a project without a Makefile gets one in one click.
+describe('buildForHardware() — Add Makefile', () => {
+  let restorePlatform: () => void;
+  let dir: string;
+  beforeEach(() => {
+    restorePlatform = pinHostPlatform('darwin');
+    vi.clearAllMocks();
+    (vscode.workspace.getConfiguration as ReturnType<typeof vi.fn>).mockReturnValue({ get: vi.fn(() => undefined) });
+    (detectArmToolchain as ReturnType<typeof vi.fn>).mockResolvedValue('/opt/homebrew/bin/arm-none-eabi-gcc');
+    dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ds-ide-addmk-')), 'My Effect');
+    fs.mkdirSync(dir);
+  });
+  afterEach(() => { restorePlatform(); fs.rmSync(path.dirname(dir), { recursive: true, force: true }); });
+
+  const pick = (answer: string | undefined): void => {
+    (vscode.window.showErrorMessage as ReturnType<typeof vi.fn>).mockResolvedValueOnce(answer);
+  };
+  const makefile = (): string => path.join(dir, 'Makefile');
+
+  it('offers Add Makefile on the missing-Makefile error', async () => {
+    pick(undefined);
+    await buildForHardware(dir, makeDiagnostics(), makeChannel(), { spawn: makeSpawn(0) });
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('No Makefile'), 'Add Makefile');
+  });
+
+  it('Add Makefile writes the project Makefile for the effect source, then builds', async () => {
+    fs.writeFileSync(path.join(dir, 'fx.cpp'), '// effect');
+    pick('Add Makefile');
+    const spawn = makeSpawn(0);
+    expect(await buildForHardware(dir, makeDiagnostics(), makeChannel(), { spawn })).toBe(true);
+    expect(fs.readFileSync(makefile(), 'utf8')).toBe(projectMakefile({ target: makeTargetName('My Effect'), source: 'fx.cpp' }));
+    expect(fs.readFileSync(makefile(), 'utf8')).toMatch(/^TARGET = My_Effect$/m);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect((spawn as ReturnType<typeof vi.fn>).mock.calls[0]![2].cwd).toBe(dir);
+  });
+
+  it('names an effect source under src/ by its relative path', async () => {
+    fs.mkdirSync(path.join(dir, 'src'));
+    fs.writeFileSync(path.join(dir, 'src', 'fx.cpp'), '// effect');
+    pick('Add Makefile');
+    await buildForHardware(dir, makeDiagnostics(), makeChannel(), { spawn: makeSpawn(0) });
+    expect(fs.readFileSync(makefile(), 'utf8')).toMatch(/^CPP_SOURCES = src\/fx\.cpp$/m);
+  });
+
+  it('never overwrites an existing Makefile', async () => {
+    fs.writeFileSync(path.join(dir, 'fx.cpp'), '// effect');
+    fs.writeFileSync(makefile(), 'mine\n');
+    pick('Add Makefile');
+    // the detection missed it (e.g. it appeared after the check)
+    await buildForHardware(dir, makeDiagnostics(), makeChannel(), { spawn: makeSpawn(0), makefileExists: async () => false });
+    expect(fs.readFileSync(makefile(), 'utf8')).toBe('mine\n');
+  });
+
+  it('with no effect source it says so and writes nothing', async () => {
+    pick('Add Makefile');
+    const spawn = makeSpawn(0);
+    expect(await buildForHardware(dir, makeDiagnostics(), makeChannel(), { spawn })).toBe(false);
+    expect(fs.existsSync(makefile())).toBe(false);
+    expect(spawn).not.toHaveBeenCalled();
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/effect source/i));
+  });
+
+  it('dismissing the error writes nothing and builds nothing', async () => {
+    fs.writeFileSync(path.join(dir, 'fx.cpp'), '// effect');
+    pick(undefined);
+    const spawn = makeSpawn(0);
+    expect(await buildForHardware(dir, makeDiagnostics(), makeChannel(), { spawn })).toBe(false);
+    expect(fs.readdirSync(dir)).toEqual(['fx.cpp']);
+    expect(spawn).not.toHaveBeenCalled();
   });
 });

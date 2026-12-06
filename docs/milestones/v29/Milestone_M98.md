@@ -63,7 +63,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] feat: Offer "Add Makefile" when a project has none (FR-HW-9)
+### [x] feat: Offer "Add Makefile" when a project has none (FR-HW-9)
 
 **Affected files:** `src/commands/hardware-build.ts`, `src/hardware/toolchain.ts`, `src/test/unit/commands/hardware-build.test.ts`
 
