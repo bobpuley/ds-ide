@@ -1,6 +1,6 @@
 # Daisy IDE guide for AI coding agents
 
-Describes Daisy IDE 0.27.x. Last verified: 2026-11-20.
+Describes Daisy IDE 0.27.x. Last verified: 2026-12-06.
 
 Read this file completely before you create or change a Daisy Seed effect in this project. Daisy IDE is a VS Code extension that builds the effect as a native desktop program against a host libDaisy compatibility layer, runs it in an emulator (scope, virtual controls, MIDI, OLED, SD card), and builds and flashes the real board. It is not an STM32 emulator. Follow the rules below; they are what the IDE parses and the emulator supports.
 
@@ -42,7 +42,7 @@ Led statusLed; // ds-ide: id=statusLed, kind=led, pin=23
 Rules:
 
 - The block starts with `// ds-ide:controls:begin` and ends with `// ds-ide:controls:end`, each alone on its line, begin before end.
-- Every control is one line carrying the annotation `// ds-ide: id=<id>, kind=<kind>, pin=<n>`. Multi-pin devices add `, pins=<p0>,<p1>,<p2>`; `pin` is then the first of them.
+- Every control is one line carrying the annotation `// ds-ide: id=<id>, kind=<kind>, pin=<n>`. Multi-pin devices (toggle, RGB LED, encoder) add `, pins=<p0>,<p1>[,<p2>]`; `pin` is then the first of them.
 - `kind` is one of: `pot`, `button`, `led`, `toggle`, `rgbled`, `encoder`.
 - `id` is unique in the block and must match the same `id` in `controllers.yaml` for pots, buttons and LEDs.
 - `pin` is the Daisy Seed pin number: GPIO 0–30; ADC pins are 15–26 (A0–A11). Two controls must not use the same pin.
@@ -54,9 +54,18 @@ Rules:
 | `pot` | channel of `AdcChannelConfig ds_ide_adc_cfg[N]` | 1 ADC pin | read with `hardware.adc.GetFloat(channel)` |
 | `button` | `Switch` | 1 | `Debounce()` every callback, then `Pressed()`, `RisingEdge()`, `FallingEdge()` |
 | `led` | `Led` | 1 | `Set(0..1)` then `Update()`; pin 23 is the onboard LED |
-| `toggle` | `Switch3` | 1 | `Debounce()` then `Read()` returns 0, 1 or 2 |
-| `rgbled` | `RgbLed` | 3 (`pins=r,g,b`) | `Set(r,g,b)` then `Update()` |
+| `toggle` | `Switch3` | 2 (`pins=a,b`) | on-off-on switch: outer terminals on the two pins, middle terminal to GND; `Read()` returns `POS_CENTER` 0, `POS_UP` 1 or `POS_DOWN` 2. It has no debounce step. |
+| `rgbled` | `RgbLed` | 3 (`pins=r,g,b`) | `Init(r, g, b, invert)`: `invert` is `false` for common cathode (common leg to GND, the default), `true` for common anode (to 3V3); `Set(r,g,b)` then `Update()` |
 | `encoder` | `Encoder` | 3 (`pins=a,b,click`) | `Debounce()`, `Increment()`, `Pressed()` |
+
+Multi-pin devices, declaration and init line:
+
+```cpp
+Switch3 modeSwitch; // ds-ide: id=modeSwitch, kind=toggle, pin=27, pins=27,29
+RgbLed colorLed; // ds-ide: id=colorLed, kind=rgbled, pin=18, pins=18,19,20
+  modeSwitch.Init(daisy::seed::D27, daisy::seed::D29);
+  colorLed.Init(daisy::seed::D18, daisy::seed::D19, daisy::seed::D20, false);
+```
 
 ## 4. The init block
 
@@ -83,12 +92,19 @@ SD card, OLED and MIDI are declared in a separate block, and the IDE generates t
 #include "dev/oled_ssd130x.h"  // OLED driver types; daisy_seed.h does not include them
 
 // ds-ide:peripherals:begin
+  SdmmcHandler ds_ide_sd; FatFSInterface ds_ide_fatfs;
+  MidiUartHandler ds_ide_midi_trs;
   MidiUsbHandler ds_ide_midi_usb;
   OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;
 // ds-ide:peripherals:end
 
 // in main(), generated as well:
 // ds-ide:peripherals:init:begin
+  SdmmcHandler::Config ds_ide_sd_cfg;
+  ds_ide_sd_cfg.Defaults();
+  ds_ide_sd.Init(ds_ide_sd_cfg);
+  ds_ide_fatfs.Init(FatFSInterface::Config::MEDIA_SD);
+  ds_ide_midi_trs.Init(MidiUartHandler::Config());
   MidiUsbHandler::Config ds_ide_midi_usb_cfg;
   ds_ide_midi_usb_cfg.transport_config.periph = MidiUsbTransport::Config::INTERNAL;
   ds_ide_midi_usb.Init(ds_ide_midi_usb_cfg);
@@ -99,7 +115,8 @@ SD card, OLED and MIDI are declared in a separate block, and the IDE generates t
 - OLED wiring follows libDaisy's defaults. I2C1 (the default): D11 SCL, D12 SDA, address 0x3C. SPI1 (`SSD130x4WireSpi128x64Driver`): D7 CS, D8 SCK, D9 DC, D10 MOSI, D30 RESET.
 
 - Supported: `MidiUsbHandler`, `MidiUartHandler` (TRS), `OledDisplay` (128x64 SSD130x), `SdmmcHandler` with `FatFSInterface` and the FatFs file functions.
-- MIDI: `Listen()`, then `while (midi.HasEvents()) { auto e = midi.PopEvent(); ... }`; `AsNoteOn()`, `AsNoteOff()`, `AsControlChange()`, `AsProgramChange()`.
+- MIDI: `Listen()`, then `while (midi.HasEvents()) { auto e = midi.PopEvent(); ... }`; `AsNoteOn()`, `AsNoteOff()`, `AsControlChange()`, `AsProgramChange()`. In libDaisy the `As*()` methods are non-const: keep the event in a non-const variable or pass it by value, never by const reference.
+- MIDI TRS is USART1: TX D13, RX D14.
 - The SD card is the project's `sdcard/` folder on the computer.
 - Pins used by SD, OLED and MIDI-TRS conflict with each other and with GPIO controls; the Wiring Editor flags conflicts. Do not assign these pins to controls by hand.
 - Do MIDI, SD and OLED work in `main()`'s loop, never in the audio callback.

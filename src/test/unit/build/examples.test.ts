@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
+import { parseControlsConvention } from '../../../controllers/controls-convention-parser';
+import { REGISTRY } from '../../../devices/registry';
+import { rgbLedInitLineRe } from '../../../devices/codegen/rgbled';
+import { isPeripheralEnabled, currentBusOf, peripheralIds } from '../../../wiring/peripheral-state';
 
 // FR-EXM-2/7: everything under examples/ ships in the .vsix, so every example
 // must be a complete, standalone, meaningfully named project that the editors
@@ -84,3 +88,45 @@ describe('examples with an OLED (FR-DEV-46)', () => {
   });
 });
 
+
+// FR-DEV-49: every example uses only the libDaisy API, in exactly the form the
+// extension generates, so it builds unchanged for the board (the
+// hardware-build CI job proves the link; these catch drift early).
+describe('examples use the libDaisy API (FR-DEV-47/48/49)', () => {
+  const sources = exampleNames
+    .filter(name => effectSource(name) !== undefined)
+    .map(name => [name, fs.readFileSync(path.join(examplesDir, name, effectSource(name)!), 'utf8')] as const);
+
+  it.each(sources)('%s: toggles are two-pin Switch3s with no Debounce()', (_name, text) => {
+    const { controls, initLines } = parseControlsConvention(text);
+    for (const t of controls.filter(c => c.kind === 'toggle')) {
+      expect(t.pins, t.id).toHaveLength(2);
+      const [a, b] = t.pins!;
+      expect(initLines).toContain(`  ${t.id}.Init(daisy::seed::D${a}, daisy::seed::D${b});`);
+      expect(text).not.toContain(`${t.id}.Debounce()`);
+    }
+  });
+
+  it.each(sources)('%s: RGB LEDs pass the invert argument', (_name, text) => {
+    const { controls, initLines } = parseControlsConvention(text);
+    for (const c of controls.filter(c => c.kind === 'rgbled')) {
+      const re = rgbLedInitLineRe(c.id);
+      const line = initLines.find(l => re.test(l));
+      expect(line, c.id).toBeDefined();
+      expect(re.exec(line!)![2]!.split(',').map(a => a.trim())[3], c.id).toMatch(/^(true|false)$/);
+    }
+  });
+
+  it.each(sources)('%s: enabled peripherals use the generated setup and includes', (_name, text) => {
+    const lines = text.split('\n');
+    for (const id of peripheralIds().filter(p => isPeripheralEnabled(text, p))) {
+      const codegen = REGISTRY[id]!.peripheralCodegen!;
+      for (const l of codegen.initLines(currentBusOf(text, id) ?? undefined)) expect(lines, `${id}: ${l}`).toContain(l);
+      for (const inc of codegen.includes ?? []) expect(lines, id).toContain(`#include ${inc}`);
+    }
+  });
+
+  it.each(sources)('%s: never calls MidiEvent::As*() through a const MidiEvent', (_name, text) => {
+    expect(text).not.toMatch(/const\s+MidiEvent\s*&?/);
+  });
+});

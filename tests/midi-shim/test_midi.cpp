@@ -137,6 +137,19 @@ struct has_defaults<T, std::void_t<decltype(std::declval<T&>().Defaults())>> : s
 static_assert(!has_noarg_init<daisy::MidiUartHandler>::value, "MidiUartHandler::Init() needs a Config, as in libDaisy");
 static_assert(!has_defaults<daisy::MidiUartHandler::Config>::value, "libDaisy's MidiHandler::Config has no Defaults()");
 
+// FR-DEV-49: libDaisy's MidiEvent::As*() are non-const, so calling them on a
+// const MidiEvent fails on hardware; it must fail in the emulator too.
+template <typename T, typename = void>
+struct as_note_on_on_const : std::false_type {};
+template <typename T>
+struct as_note_on_on_const<T, std::void_t<decltype(std::declval<const T&>().AsNoteOn())>> : std::true_type {};
+template <typename T, typename = void>
+struct as_cc_on_const : std::false_type {};
+template <typename T>
+struct as_cc_on_const<T, std::void_t<decltype(std::declval<const T&>().AsControlChange())>> : std::true_type {};
+static_assert(!as_note_on_on_const<daisy::MidiEvent>::value, "MidiEvent::AsNoteOn() is non-const, as in libDaisy");
+static_assert(!as_cc_on_const<daisy::MidiEvent>::value, "MidiEvent::AsControlChange() is non-const, as in libDaisy");
+
 static void test_uart_handler_has_events_and_pop_event_drain_shared_queue() {
     // Reset: drain anything left by an earlier test in this binary.
     daisy::MidiEvent tmp{};

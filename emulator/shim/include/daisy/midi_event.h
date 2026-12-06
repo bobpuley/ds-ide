@@ -56,10 +56,12 @@ struct MidiEvent {
     uint8_t         channel{0};
     uint8_t         data[2]{0, 0};
 
-    NoteOnEvent AsNoteOn() const { return {channel, data[0], data[1]}; }
-    NoteOffEvent AsNoteOff() const { return {channel, data[0], data[1]}; }
-    ControlChangeEvent AsControlChange() const { return {channel, data[0], data[1]}; }
-    ProgramChangeEvent AsProgramChange() const { return {channel, data[0]}; }
+    // FR-DEV-49: non-const, as in libDaisy v8.1.0 — calling them on a const
+    // MidiEvent fails on hardware, so it fails here too.
+    NoteOnEvent AsNoteOn() { return {channel, data[0], data[1]}; }
+    NoteOffEvent AsNoteOff() { return {channel, data[0], data[1]}; }
+    ControlChangeEvent AsControlChange() { return {channel, data[0], data[1]}; }
+    ProgramChangeEvent AsProgramChange() { return {channel, data[0]}; }
 };
 
 // Decodes a 3-byte MIDI message (status, data1, data2) into `out`. Returns

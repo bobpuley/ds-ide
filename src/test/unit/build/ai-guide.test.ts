@@ -5,6 +5,8 @@ import { wiredControlIds, registryIds } from '../../../devices/registry';
 import { PIN_DEFS } from '../../../devices/pin-table.gen';
 import { parseControlsConvention } from '../../../controllers/controls-convention-parser';
 import { parseControllerConfig } from '../../../controllers/controller-config';
+import { sdcardCodegen } from '../../../devices/codegen/sdcard';
+import { midiTrsCodegen } from '../../../devices/codegen/midi-trs';
 
 const root = path.join(__dirname, '../../../..');
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -165,5 +167,38 @@ describe('README documents the AI guide (FR-AIG-5)', () => {
     expect(section).toContain('AGENTS.md');
     expect(section).toContain('CLAUDE.md');
     expect(section).toMatch(/append/i);
+  });
+});
+
+// FR-DEV-47/48/49: the guide's device table and snippets use only the
+// libDaisy API, in the form the extension generates.
+describe('AI agent guide uses the libDaisy API (FR-DEV-47/48/49)', () => {
+  const cpp = codeBlocks(guide, 'cpp').join('\n');
+  const row = (kind: string) => guide.split('\n').find(l => l.startsWith(`| \`${kind}\``)) ?? '';
+
+  it('shows the toggle as two pins, middle terminal to GND, with no Debounce()', () => {
+    expect(row('toggle')).toMatch(/\| 2 \(`pins=a,b`\)/);
+    expect(row('toggle')).toMatch(/GND/);
+    expect(row('toggle')).not.toContain('Debounce');
+    expect(guide).not.toMatch(/Switch3[^\n]*Debounce|Debounce[^\n]*Switch3/);
+    expect(cpp).toMatch(/\w+\.Init\(daisy::seed::D\d+, daisy::seed::D\d+\);/);
+  });
+
+  it('shows the RGB LED polarity argument', () => {
+    expect(row('rgbled')).toMatch(/invert/);
+    expect(row('rgbled')).toMatch(/common cathode/i);
+    expect(cpp).toMatch(/\w+\.Init\(daisy::seed::D\d+, daisy::seed::D\d+, daisy::seed::D\d+, false\);/);
+  });
+
+  it('shows the generated SD card and MIDI TRS setup', () => {
+    for (const l of [...sdcardCodegen.initLines(), ...midiTrsCodegen.initLines()]) expect(cpp, l).toContain(l);
+    expect(cpp).toContain(sdcardCodegen.declLine());
+    expect(cpp).toContain(midiTrsCodegen.declLine());
+    expect(guide).not.toMatch(/ds_ide_(sd|fatfs|midi_trs)\.Init\(\s*\)/);
+  });
+
+  it('never calls MidiEvent::As*() through a const MidiEvent', () => {
+    expect(guide).not.toMatch(/const\s+MidiEvent/);
+    expect(guide).toMatch(/As\*?\(\)[^\n]*(not const|non-const)|(not const|non-const)[^\n]*As/i);
   });
 });

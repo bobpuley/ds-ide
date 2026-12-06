@@ -82,7 +82,7 @@ Real `daisy_seed.h` does not include `dev/oled_ssd130x.h`; the shim's does, so t
 
 ---
 
-### [ ] fix: Bring the bundled examples and the AI guide onto the libDaisy API (FR-DEV-49)
+### [x] fix: Bring the bundled examples and the AI guide onto the libDaisy API (FR-DEV-49)
 
 **Affected files:** `examples/controls-tour/controls_tour.cpp`, `examples/controls-sd-logger/controls_sd_logger.cpp`, `examples/midi-synth/midi_synth.cpp`, `examples/midi-synth-oled-i2c/midi_synth_oled_i2c.cpp`, `examples/midi-synth-oled-spi/midi_synth_oled_spi.cpp`, `examples/*/README.md`, `examples/*/controllers.yaml`, `ai/DAISY_IDE_AI_GUIDE.md`, `emulator/shim/include/daisy/midi_event.h`
 
