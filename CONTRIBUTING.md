@@ -40,11 +40,12 @@ Before publishing, run `npm run check:published-links`. It requests every URL th
 
 ## Tests
 
-CI: the `Test` workflow (`.github/workflows/test.yml`) runs on every pull request and push to `main` — lint plus the unit suite on macOS, the unit suite on Windows, and the native emulator build and tests on both.
+CI: the `Test` workflow (`.github/workflows/test.yml`) runs on every pull request and push to `main` — lint plus the unit suite on macOS, the unit suite on Windows, the native emulator build and tests on both, and the hardware build on macOS. All five jobs are required checks for `main`: `unit (macos)`, `unit (windows)`, `emulator (macos)`, `emulator (windows)` and `hardware-build (macos)`.
 
 - **`npm test`**: the vitest unit suite (the `vscode` module is mocked). Fast; run it while you work. `npm run lint` type-checks the extension and the webviews and checks that the README and walkthrough only name commands that exist.
 - **`npm run test:e2e`**: the functional suite. It builds the extension, starts a real VS Code Extension Development Host and exercises real activation, command dispatch and IPC. Slower (it downloads a VS Code build on the first run), and not part of `npm test`; run it before a release or when you change activation, command registration or the IPC boundary. Specs are in `src/test/e2e/`.
 - **Emulator tests**: `bash tests/runtime/build_and_test.sh` builds the emulator and drives it over IPC (scope, record and replay, generators, controls). Each `tests/<name>/` folder (for example `fatfs-shim`, `oled-shim`) has a `run_*.sh` runner for one piece of the C++ shim. Most of these runners are POSIX-only. In CI, the `Test` workflow's `emulator (macos)` job runs all of them plus the runtime suite; its `emulator (windows)` job builds the emulator with clang/MinGW and runs the ones that apply (the TCP transport smoke test, `tests/rtaudio-device` and `tests/core-audio-device`), in an MSYS2 CLANG64 shell.
+- **Hardware build**: `npm run test:hardware-build` builds every example under `examples/` and two generated probe effects (every Wiring Editor device in every bus and mode, written by the extension's own codegen) with `arm-none-eabi-gcc` against real libDaisy, so code that only the lenient emulator would accept fails. Set `LIBDAISY_DIR` and `DAISYSP_DIR` to built checkouts (libDaisy `v8.1.0`, DaisySP at the `vendor/DaisySP` commit). In CI, the `hardware-build (macos)` job does the same with cached checkouts.
 - **Manual checklist**: `src/test/manual/manual-tests.html` lists the cases no automated suite can cover (real audio, hardware build and flash, webview rendering).
 
 ## Project documents
