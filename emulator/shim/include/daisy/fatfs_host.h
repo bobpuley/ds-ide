@@ -68,24 +68,47 @@ FRESULT f_close(FIL* fp);
 // with f_write is on the "card" (and visible to the SD viewer) without closing.
 FRESULT f_sync(FIL* fp);
 
-// Minimal libDaisy-shaped wrappers so generated Init() code
-// (devices/codegen/sdcard.ts) has a real SdmmcHandler/FatFSInterface pair to
-// declare and call, matching the real API's shape. There is no SD hardware
-// to configure on the host, so SdmmcHandler::Init() is a no-op; mounting
+// libDaisy v8.1.0-shaped wrappers (per/sdmmc.h, sys/fatfs.h) so generated
+// Init() code (devices/codegen/sdcard.ts) has a real SdmmcHandler/
+// FatFSInterface pair to declare and call. FR-DEV-49: only libDaisy's
+// overloads exist — no argument-less Init — so code that would not build for
+// the board does not build here either. There is no SD hardware to configure
+// on the host, so SdmmcHandler::Init() only records its Config; mounting
 // happens in FatFSInterface::Init(), which calls f_mount() above.
 class SdmmcHandler {
 public:
+    enum class Result { OK, ERROR };
+    enum class BusWidth { BITS_1, BITS_4 };
+    enum class Speed { SLOW, MEDIUM_SLOW, STANDARD, FAST, VERY_FAST };
+
     struct Config {
-        void Defaults() {}
+        Speed    speed;
+        BusWidth width;
+        bool     clock_powersave;
+
+        void Defaults() {
+            speed           = Speed::FAST;
+            width           = BusWidth::BITS_4;
+            clock_powersave = false;
+        }
     };
-    void Init(const Config& cfg = Config()) { (void)cfg; }
+
+    Result Init(const Config& cfg) { (void)cfg; return Result::OK; }
 };
 
 class FatFSInterface {
 public:
-    enum class Media { SD };
+    enum Result { OK, ERR_TOO_MANY_VOLUMES, ERR_NO_MEDIA_SELECTED, ERR_GENERIC };
 
-    FRESULT Init(Media media = Media::SD);
+    struct Config {
+        enum Media : uint8_t { MEDIA_SD = 0x01, MEDIA_USB = 0x02 };
+        uint8_t media;
+    };
+
+    // Only the SD card is emulated: MEDIA_USB fails with ERR_GENERIC.
+    Result Init(const Config& cfg) { return Init(cfg.media); }
+    Result Init(const uint8_t media);
+
     FATFS& GetSDFileSystem() { return fs_; }
 
 private:

@@ -4,7 +4,7 @@ import { makeSimplePeripheralCodegen } from '../../../devices/codegen/shared';
 describe('makeSimplePeripheralCodegen (FR-EXT-37)', () => {
   const strategy = makeSimplePeripheralCodegen({
     declLine: '  Widget ds_ide_widget;',
-    initLinePrefixes: ['  ds_ide_widget.Init('],
+    initLines: ['  ds_ide_widget.Init(ds_ide_widget_cfg);'],
   });
 
   it('declLine returns the fixed line unchanged', () => {
@@ -24,8 +24,12 @@ describe('makeSimplePeripheralCodegen (FR-EXT-37)', () => {
     expect(strategy.isDeclLine('Switch3 tgl1;')).toBe(false);
   });
 
-  it('initLines emits one line per prefix, each closed with );', () => {
-    expect(strategy.initLines()).toEqual(['  ds_ide_widget.Init();']);
+  it('initLines emits the full lines verbatim (FR-DEV-49)', () => {
+    expect(strategy.initLines()).toEqual(['  ds_ide_widget.Init(ds_ide_widget_cfg);']);
+  });
+
+  it('isInitLine recognizes a line by its prefix, so a legacy argument-less line matches (FR-DEV-49)', () => {
+    expect(strategy.isInitLine('  ds_ide_widget.Init();')).toBe(true);
   });
 
   it('isInitLine recognizes every line initLines() produces', () => {
@@ -35,11 +39,14 @@ describe('makeSimplePeripheralCodegen (FR-EXT-37)', () => {
     expect(strategy.isInitLine('  other.Init();')).toBe(false);
   });
 
-  it('supports multiple init-line prefixes', () => {
+  it('supports multiple init lines, including a statement with no call (FR-DEV-49)', () => {
     const multi = makeSimplePeripheralCodegen({
       declLine: '  A a; B b;',
-      initLinePrefixes: ['  a.Init(', '  b.Init('],
+      initLines: ['  A::Config a_cfg;', '  a.Init(a_cfg);', '  b.Init(B::Config());'],
     });
-    expect(multi.initLines()).toEqual(['  a.Init();', '  b.Init();']);
+    expect(multi.initLines()).toEqual(['  A::Config a_cfg;', '  a.Init(a_cfg);', '  b.Init(B::Config());']);
+    expect(multi.isInitLine('  A::Config a_cfg;')).toBe(true);
+    expect(multi.isInitLine('  b.Init();')).toBe(true);
+    expect(multi.isInitLine('  A::Config other;')).toBe(false);
   });
 });

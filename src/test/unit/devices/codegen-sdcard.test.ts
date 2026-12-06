@@ -19,6 +19,20 @@ describe('sdcardCodegen (FR-DEV-10)', () => {
     expect(lines.some(l => l.includes('.Init('))).toBe(true);
   });
 
+  it('emits libDaisy\'s SdmmcHandler::Config + FatFSInterface::Config setup (FR-DEV-49)', () => {
+    expect(sdcardCodegen.initLines()).toEqual([
+      '  SdmmcHandler::Config ds_ide_sd_cfg;',
+      '  ds_ide_sd_cfg.Defaults();',
+      '  ds_ide_sd.Init(ds_ide_sd_cfg);',
+      '  ds_ide_fatfs.Init(FatFSInterface::Config::MEDIA_SD);',
+    ]);
+  });
+
+  it('recognizes the legacy argument-less init lines, so a toggle replaces them (FR-DEV-49)', () => {
+    expect(sdcardCodegen.isInitLine('  ds_ide_sd.Init();')).toBe(true);
+    expect(sdcardCodegen.isInitLine('  ds_ide_fatfs.Init();')).toBe(true);
+  });
+
   it('isInitLine recognizes every line initLines() produces', () => {
     for (const line of sdcardCodegen.initLines()) {
       expect(sdcardCodegen.isInitLine(line)).toBe(true);

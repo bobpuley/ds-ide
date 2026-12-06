@@ -137,3 +137,44 @@ describe('legacy OLED init line (FR-DEV-46)', () => {
   });
 });
 
+
+// FR-DEV-49: SD card and MIDI TRS written by an earlier version have
+// argument-less Init calls that libDaisy rejects.
+describe('legacy SD card and MIDI TRS init lines (FR-DEV-49)', () => {
+  const LEGACY = [
+    '// ds-ide:peripherals:begin',
+    '  SdmmcHandler ds_ide_sd; FatFSInterface ds_ide_fatfs;',
+    '  MidiUartHandler ds_ide_midi_trs;',
+    '// ds-ide:peripherals:end',
+    'int main() {',
+    '// ds-ide:peripherals:init:begin',
+    '  ds_ide_sd.Init();',
+    '  ds_ide_fatfs.Init();',
+    '  ds_ide_midi_trs.Init();',
+    '// ds-ide:peripherals:init:end',
+    '}',
+    '',
+  ].join('\n');
+
+  it('a toggle of the SD card replaces its legacy lines with the libDaisy setup', () => {
+    const on = peripheralEditText(peripheralEditText(LEGACY, 'sdcard', false), 'sdcard', true);
+    expect(on).not.toContain('ds_ide_sd.Init();');
+    expect(on).not.toContain('ds_ide_fatfs.Init();');
+    expect(on).toContain('  ds_ide_sd.Init(ds_ide_sd_cfg);');
+    expect(on).toContain('  ds_ide_fatfs.Init(FatFSInterface::Config::MEDIA_SD);');
+    expect(on).toContain('  ds_ide_midi_trs.Init();'); // untouched
+  });
+
+  it('a toggle of MIDI TRS replaces its legacy line', () => {
+    const on = peripheralEditText(peripheralEditText(LEGACY, 'midiTrs', false), 'midiTrs', true);
+    expect(on).not.toContain('ds_ide_midi_trs.Init();');
+    expect(on).toContain('  ds_ide_midi_trs.Init(MidiUartHandler::Config());');
+  });
+
+  it('disabling the SD card removes every line it wrote, config included', () => {
+    const on = peripheralEditText('int main() {}\n', 'sdcard', true);
+    const off = peripheralEditText(on, 'sdcard', false);
+    expect(off).not.toContain('ds_ide_sd');
+    expect(off).not.toContain('ds_ide_fatfs');
+  });
+});

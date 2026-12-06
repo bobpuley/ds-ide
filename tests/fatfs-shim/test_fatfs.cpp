@@ -12,6 +12,25 @@
 
 #include <cstdio>
 #include <cstring>
+#include <type_traits>
+#include <utility>
+
+// FR-DEV-49: the SD card wrappers accept exactly libDaisy v8.1.0's calls —
+// SdmmcHandler::Init(const Config&) and FatFSInterface::Init(const Config&) /
+// Init(uint8_t media), with no argument-less overloads.
+template <typename T, typename = void>
+struct has_noarg_init : std::false_type {};
+template <typename T>
+struct has_noarg_init<T, std::void_t<decltype(std::declval<T&>().Init())>> : std::true_type {};
+static_assert(!has_noarg_init<daisy::SdmmcHandler>::value, "SdmmcHandler::Init() needs a Config, as in libDaisy");
+static_assert(!has_noarg_init<daisy::FatFSInterface>::value, "FatFSInterface::Init() needs a media, as in libDaisy");
+static_assert(std::is_same<decltype(std::declval<daisy::SdmmcHandler&>().Init(
+                  std::declval<const daisy::SdmmcHandler::Config&>())), daisy::SdmmcHandler::Result>::value,
+              "SdmmcHandler::Init returns Result");
+static_assert(std::is_same<decltype(std::declval<daisy::FatFSInterface&>().Init(
+                  std::declval<uint8_t>())), daisy::FatFSInterface::Result>::value,
+              "FatFSInterface::Init(media) returns Result");
+static_assert(daisy::FatFSInterface::Config::MEDIA_SD == 0x01, "MEDIA_SD");
 
 static int failures = 0;
 #define CHECK(cond, msg) do { \
@@ -120,8 +139,32 @@ static void test_path_escape_rejected() {
     CHECK(!dir_exists("../escaped.txt"), "no file was created outside the card root");
 }
 
+// FR-DEV-49: the setup the extension generates mounts the card.
+static void test_generated_setup_mounts() {
+    SdmmcHandler sd;
+    FatFSInterface fatfs;
+    SdmmcHandler::Config sd_cfg;
+    sd_cfg.Defaults();
+    CHECK(sd_cfg.speed == SdmmcHandler::Speed::FAST, "Defaults(): FAST, as in libDaisy");
+    CHECK(sd_cfg.width == SdmmcHandler::BusWidth::BITS_4, "Defaults(): 4-bit bus, as in libDaisy");
+    CHECK(sd.Init(sd_cfg) == SdmmcHandler::Result::OK, "SdmmcHandler::Init(cfg) is OK");
+    CHECK(fatfs.Init(FatFSInterface::Config::MEDIA_SD) == FatFSInterface::OK, "FatFSInterface::Init(MEDIA_SD) is OK");
+    CHECK(fatfs.GetSDFileSystem().mounted, "the SD file system is mounted");
+
+    FatFSInterface by_cfg;
+    FatFSInterface::Config cfg{};
+    cfg.media = FatFSInterface::Config::MEDIA_SD;
+    CHECK(by_cfg.Init(cfg) == FatFSInterface::OK, "FatFSInterface::Init(Config) is OK");
+
+    FatFSInterface none;
+    CHECK(none.Init(uint8_t{0}) == FatFSInterface::ERR_NO_MEDIA_SELECTED, "no media selected is reported");
+    FatFSInterface usb;
+    CHECK(usb.Init(FatFSInterface::Config::MEDIA_USB) == FatFSInterface::ERR_GENERIC, "USB media is not emulated");
+}
+
 int main() {
-    std::printf("=== FatFS host shim unit tests (M45, FR-DEV-10) ===\n");
+    std::printf("=== FatFS host shim unit tests (M45, FR-DEV-10, FR-DEV-49) ===\n");
+    test_generated_setup_mounts();
     test_mount_creates_directory();
     test_write_read_round_trip();
     test_seek();

@@ -54,7 +54,7 @@ libDaisy's `RgbLed::Init(r, g, b, invert)` has no default for `invert`; the code
 
 ---
 
-### [ ] fix: Generate SD card and MIDI TRS setup that compiles on hardware (FR-DEV-49)
+### [x] fix: Generate SD card and MIDI TRS setup that compiles on hardware (FR-DEV-49)
 
 `ds_ide_sd.Init();`, `ds_ide_fatfs.Init();` and `ds_ide_midi_trs.Init();` have no matching libDaisy overload.
 

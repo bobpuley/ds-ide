@@ -53,7 +53,7 @@ function busOfDeclLine(line: string): string | null {
 // mode-dependent, three-line init shape.
 const base = makeSimplePeripheralCodegen({
   declLine: `  MidiUsbHandler ${HANDLE_NAME};`,
-  initLinePrefixes: [INIT_PREFIX],
+  initLines: [`${INIT_PREFIX}${CFG_NAME});`],
 });
 
 export const midiUsbCodegen: PeripheralCodegenStrategy = {
