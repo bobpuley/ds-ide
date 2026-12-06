@@ -1,7 +1,7 @@
 # M96 — OLED Wiring Fix
 
 **Version:** 0.27.5
-**Status:** in progress
+**Status:** released
 **Source:** bug intake 2026-12-05 — OLED wiring checked against `libDaisy/src/dev/oled_ssd130x.h`
 
 ## Goal
