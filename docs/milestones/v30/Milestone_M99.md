@@ -1,7 +1,7 @@
 # M99 — Wiring Editor Board View Polish
 
 **Version:** 0.28.0
-**Status:** planned
+**Status:** released
 **Source:** feature intake 2026-12-06 — board orientation vs. Daisy docs, per-pin alternate functions, dark-theme board background; mockup `docs/mockups/v30-wiring-board-view.html`
 
 ## Goal
