@@ -24,7 +24,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] feat: Install and build the managed libDaisy in global storage (FR-HW-7)
+### [x] feat: Install and build the managed libDaisy in global storage (FR-HW-7)
 
 **Affected files:** `src/hardware/managed-daisy-libs.ts`, `src/toolchain/managed-toolchain.ts`, `src/toolchain/managed-toolchain-ui.ts`, `src/test/unit/hardware/managed-daisy-libs.test.ts`
 

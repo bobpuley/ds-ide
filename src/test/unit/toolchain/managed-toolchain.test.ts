@@ -431,3 +431,38 @@ describe('installManagedToolchain() — local archives (air-gapped machines)', (
     expect(result.dir).toBe(path.join(storage, '2'));
   });
 });
+
+// FR-HW-7: the managed libDaisy builds its libraries after extraction and
+// before the install is made final.
+describe('installManagedToolchain() — beforeFinalize hook', () => {
+  it('runs on the staged components before the marker is written and the directory renamed', async () => {
+    const seen: { stage: string; staged: boolean; final: boolean }[] = [];
+    const beforeFinalize = vi.fn(async (stage: string) => {
+      seen.push({ stage, staged: fs.existsSync(path.join(stage, 'cmake', 'bin', 'cmake.exe')), final: exists(storage, '2') });
+      await fs.promises.writeFile(path.join(stage, 'cmake', 'built.txt'), 'ok');
+    });
+    await installManagedToolchain({ storageDir: storage, manifest, beforeFinalize }, deps());
+    expect(beforeFinalize).toHaveBeenCalledTimes(1);
+    expect(seen[0]!.staged).toBe(true);
+    expect(seen[0]!.final).toBe(false);
+    expect(exists(storage, '2', 'cmake', 'built.txt')).toBe(true);
+  });
+
+  it('a failing hook leaves no install and no temporary directory, and keeps its error', async () => {
+    const boom = new ManagedToolchainError('build-failed', 'make failed', { detail: 'exit 2' });
+    const err = await installManagedToolchain(
+      { storageDir: storage, manifest, beforeFinalize: async () => { throw boom; } }, deps(),
+    ).catch((e: unknown) => e);
+    expect(err).toBe(boom);
+    expect(exists(storage, '2')).toBe(false);
+    expect(leftovers()).toEqual([]);
+    expect(await findInstalledToolchain(storage, manifest)).toBeUndefined();
+  });
+
+  it('is not run when the install is already there', async () => {
+    await installManagedToolchain({ storageDir: storage, manifest }, deps());
+    const beforeFinalize = vi.fn(async () => undefined);
+    await installManagedToolchain({ storageDir: storage, manifest, beforeFinalize }, deps());
+    expect(beforeFinalize).not.toHaveBeenCalled();
+  });
+});
