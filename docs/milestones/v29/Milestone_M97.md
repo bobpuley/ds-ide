@@ -84,10 +84,10 @@ Real `daisy_seed.h` does not include `dev/oled_ssd130x.h`; the shim's does, so t
 
 ### [ ] fix: Bring the bundled examples and the AI guide onto the libDaisy API (FR-DEV-49)
 
-**Affected files:** `examples/controls-tour/controls_tour.cpp`, `examples/controls-sd-logger/controls_sd_logger.cpp`, `examples/midi-synth/midi_synth.cpp`, `examples/midi-synth-oled/midi_synth_oled.cpp`, `examples/*/README.md`, `examples/*/controllers.yaml`, `ai/DAISY_IDE_AI_GUIDE.md`, `emulator/shim/include/daisy/midi_event.h`
+**Affected files:** `examples/controls-tour/controls_tour.cpp`, `examples/controls-sd-logger/controls_sd_logger.cpp`, `examples/midi-synth/midi_synth.cpp`, `examples/midi-synth-oled-i2c/midi_synth_oled_i2c.cpp`, `examples/midi-synth-oled-spi/midi_synth_oled_spi.cpp`, `examples/*/README.md`, `examples/*/controllers.yaml`, `ai/DAISY_IDE_AI_GUIDE.md`, `emulator/shim/include/daisy/midi_event.h`
 
 **DoD:**
-- Examples use the two-pin toggle (no `Debounce()`), four-argument `RgbLed::Init`, the new SD/MIDI TRS/OLED setup and the OLED include; MIDI examples no longer call `As*()` on a `const MidiEvent`, and the shim's `MidiEvent::As*()` constness matches libDaisy
+- Examples use the two-pin toggle (no `Debounce()`), four-argument `RgbLed::Init`, the new SD/MIDI TRS/OLED setup and the OLED include; MIDI examples no longer call `As*()` on a `const MidiEvent` (the two OLED examples already did this in M96), and the shim's `MidiEvent::As*()` constness matches libDaisy
 - Each example's README wiring table matches its source (toggle middle terminal to GND, RGB LED common leg)
 - The AI guide's device table and snippets show the toggle's two pins, the RGB LED polarity argument, and the new peripheral setup; it no longer mentions `Switch3::Debounce()`
 - All five examples run in the emulator as before, and `npm run test:hardware-build` passes locally

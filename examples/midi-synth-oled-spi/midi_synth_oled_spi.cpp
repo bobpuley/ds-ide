@@ -1,5 +1,5 @@
-// MIDI synth with an OLED — the midi-synth example plus a 128x64 display that
-// draws the selected waveform. See README.md.
+// MIDI synth with an SPI OLED — the midi-synth example plus a 128x64 display on
+// 4-wire SPI1 that draws the selected waveform. See README.md.
 //
 //   Note On / Note Off   play and release a note (last note wins)
 //   Control Change #1    selects the waveform (see WaveformFromCc below)

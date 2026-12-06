@@ -43,18 +43,19 @@ Most SSD1306 modules are 4-pin I2C, but a new OLED is placed on SPI1.
 
 The codegen emits `ds_ide_oled.Init();`, but libDaisy's `OledDisplay::Init(Config)` has no default argument, so the project does not build for hardware; the shim hides this with `= Config()`.
 
-**Affected files:** `src/devices/codegen/oled.ts`, `emulator/shim/include/daisy/oled_display.h`, `tests/oled-shim/test_oled.cpp`, `examples/midi-synth-oled/midi_synth_oled.cpp`, `ai/DAISY_IDE_AI_GUIDE.md`, `src/test/unit/devices/codegen-oled.test.ts`
+**Affected files:** `src/devices/codegen/oled.ts`, `emulator/shim/include/daisy/oled_display.h`, `tests/oled-shim/test_oled.cpp`, `examples/midi-synth-oled/midi_synth_oled.cpp` (now `examples/midi-synth-oled-i2c/` and `examples/midi-synth-oled-spi/`), `ai/DAISY_IDE_AI_GUIDE.md`, `src/test/unit/devices/codegen-oled.test.ts`
 
 **DoD:**
 - The generated init line is `  ds_ide_oled.Init(decltype(ds_ide_oled)::Config());`; `isInitLine` still recognises the legacy `ds_ide_oled.Init();` line, so toggling or switching the bus replaces it
 - The shim's `OledDisplay::Init` takes `const Config&` with no default argument (same signature as libDaisy); a legacy `Init();` fails the emulator build
 - The bundled `midi-synth-oled` example, the OLED shim tests and the AI agent guide use the new form; the guide's OLED snippet shows the I2C1 default and states the pins for both buses
 - The `midi-synth-oled` example builds both in the emulator and with the hardware Makefile (`make`) against real libDaisy
+- Human-test feedback (2026-12-06): the example is split by bus into `midi-synth-oled-i2c` (I2C1) and `midi-synth-oled-spi` (SPI1), identical apart from the OLED declaration; both build for hardware
 - Native suite and `npm test` green
 
 ---
 
-### [ ] chore: Verify both OLED hookups on hardware (FR-DEV-46)
+### [x] chore: Verify both OLED hookups on hardware (FR-DEV-46)
 
 **Affected files:** none (manual test)
 
@@ -62,3 +63,5 @@ The codegen emits `ds_ide_oled.Init();`, but libDaisy's `OledDisplay::Init(Confi
 - An I2C SSD1306 module wired to D11/D12 and placed with the default bus shows the effect's output on the real Daisy Seed
 - An SPI SSD1306 module wired to D7/D8/D9/D10/D30 with the bus switched to SPI1 shows the effect's output on the real Daisy Seed
 - Result recorded in the PR before the sprint-close tag
+
+> Verification record (2026-12-06): both hookups confirmed on a real Daisy Seed by the user during sprint-close human testing — I2C SSD1306 on D11/D12 with the default bus, SPI SSD1306 on D7/D8/D9/D10/D30 with SPI1.

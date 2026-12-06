@@ -54,7 +54,7 @@ The Marketplace installs the package for your platform (macOS Apple Silicon or W
 
 ### Try an example
 
-The extension ships five small examples in its `examples/` folder, starting with `tremolo-filter`, an effect with four pots, a bypass button and a beat LED. They are also in the [repository](https://github.com/bobpuley/ds-ide/tree/main/examples), and [`examples/README.md`](examples/README.md) says which to try in what order.
+The extension ships six small examples in its `examples/` folder, starting with `tremolo-filter`, an effect with four pots, a bypass button and a beat LED. They are also in the [repository](https://github.com/bobpuley/ds-ide/tree/main/examples), and [`examples/README.md`](examples/README.md) says which to try in what order.
 
 1. Copy the `tremolo-filter` folder somewhere you can edit it (builds write a `.ds-ide/` folder into the project). In an installed extension it is in the `examples/` folder inside `~/.vscode/extensions/` on macOS or `%USERPROFILE%\.vscode\extensions\` on Windows, in the folder whose name starts with `daisy-ide.ds-ide-`.
 2. Open that folder in VS Code (**File > Open Folder**) and trust it when asked.
@@ -85,7 +85,7 @@ Run Daisy Effect does three things in one go. If you prefer the steps one at a t
 - **Peripherals**: SD card, OLED display and MIDI (USB and TRS), each with a viewer, plus an on-screen MIDI keyboard.
 - **Breakpoint debugging**: stop inside your audio callback, step, inspect variables and the call stack.
 - **Hardware build and DFU flash**: build the same project for a real Daisy Seed and flash it over USB.
-- **Five examples** to learn from, with a README each.
+- **Six examples** to learn from, with a README each.
 
 ---
 
@@ -98,7 +98,8 @@ Open any of these as a folder and click the play button. Each has its own README
 | [`tremolo-filter`](examples/tremolo-filter/) | A complete DaisySP effect with four pots, a button and an LED; the Scope, the spectrum and breakpoint debugging |
 | [`controls-tour`](examples/controls-tour/) | Pot, button, toggle, LED, RGB LED and encoder, in plain libDaisy |
 | [`midi-synth`](examples/midi-synth/) | A synth played from the on-screen MIDI keyboard; a Control Change message switches the waveform |
-| [`midi-synth-oled`](examples/midi-synth-oled/) | The same synth with an OLED that draws the selected waveform |
+| [`midi-synth-oled-i2c`](examples/midi-synth-oled-i2c/) | The same synth with an OLED on the I2C bus that draws the selected waveform |
+| [`midi-synth-oled-spi`](examples/midi-synth-oled-spi/) | The same, with a 4-wire SPI OLED |
 | [`controls-sd-logger`](examples/controls-sd-logger/) | An SD card that logs every control action, and how to do file I/O off the audio thread |
 
 ---
