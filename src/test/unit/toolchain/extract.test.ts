@@ -104,6 +104,29 @@ describe('tarExtract() with the real tar', () => {
     }
   });
 
+  // FR-HW-7: the libDaisy bundle is a .tar.gz, extracted on Windows by the same
+  // System32\tar.exe as the toolchain zips; the unit (windows) job runs this.
+  it.skipIf(!hasTar)('extracts a real gzipped tar archive (the daisy-libs bundle format)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-ide-tar-'));
+    try {
+      const deep = path.join(dir, 'src', 'daisy-libs-1', 'libDaisy', 'core');
+      fs.mkdirSync(deep, { recursive: true });
+      fs.writeFileSync(path.join(deep, 'Makefile'), 'include rules\n');
+      fs.mkdirSync(path.join(dir, 'src', 'daisy-libs-1', 'DaisySP', 'Source'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'src', 'daisy-libs-1', 'DaisySP', 'Source', 'daisysp.h'), '#pragma once\n');
+      const tgz = path.join(dir, 'daisy-libs-1.tar.gz');
+      const made = cp.spawnSync(tarCommand(process.platform, process.env), ['-czf', tgz, '-C', path.join(dir, 'src'), 'daisy-libs-1']);
+      expect(made.status).toBe(0);
+      const out = path.join(dir, 'out');
+      fs.mkdirSync(out);
+      await tarExtract(tgz, out);
+      expect(fs.readFileSync(path.join(out, 'daisy-libs-1', 'libDaisy', 'core', 'Makefile'), 'utf8')).toBe('include rules\n');
+      expect(fs.readFileSync(path.join(out, 'daisy-libs-1', 'DaisySP', 'Source', 'daisysp.h'), 'utf8')).toBe('#pragma once\n');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it.skipIf(!hasTar)('fails on a missing archive', async () => {
     await expect(tarExtract(path.join(os.tmpdir(), 'definitely-missing.zip'), os.tmpdir())).rejects.toThrow();
   });
