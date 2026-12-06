@@ -1,6 +1,8 @@
+> **v29 complete** — archived to `docs/v29/` on 2026-12-06. This file now seeds v30 planning.
+
 > **v28 complete** — archived to `docs/v28/` on 2026-11-23. This file now seeds v29 planning.
 
-# 05 — Development Plan (v29)
+# 05 — Development Plan (v30)
 
 > **v1 complete** — M0–M7 released (0.1.0–0.1.7), all ACs green.
 > Archived: [`docs/v1/`](v1/).
@@ -85,8 +87,11 @@
 >
 > **v28 complete** — M93–M95 released (0.27.2–0.27.4), all ACs green.
 > Archived: [`docs/v28/`](v28/).
+>
+> **v29 complete** — M96–M98 released (0.27.5–0.27.7), all ACs green.
+> Archived: [`docs/v29/`](v29/).
 
-*v29 milestones not yet planned.*
+*v30 milestones not yet planned.*
 
 ---
 
@@ -242,12 +247,11 @@ Full registry in [`docs/v27/05_dev-plan.md`](v27/05_dev-plan.md).
 M93 Extension Robustness Quick Fixes · M94 Daily-Use Correctness Fixes · M95 Real-Time Concurrency Fixes.
 Full registry in [`docs/v28/05_dev-plan.md`](v28/05_dev-plan.md).
 
-### v29 (0.27.5–0.27.7) — planned
+### v29 (0.27.5–0.27.7) — archived in `docs/v29/`
 
-| ID  | Name                | Status      | Version | File                                                |
-|-----|---------------------|-------------|---------|-----------------------------------------------------|
-| M96 | OLED Wiring Fix     | **released** | 0.27.5  | [Milestone_M96.md](milestones/v29/Milestone_M96.md) |
-| M97 | Hardware Build Parity | **released** | 0.27.6 | [Milestone_M97.md](milestones/v29/Milestone_M97.md) |
-| M98 | Hardware Build Out of the Box | **released** | 0.27.7 | [Milestone_M98.md](milestones/v29/Milestone_M98.md) |
+M96 OLED Wiring Fix · M97 Hardware Build Parity · M98 Hardware Build Out of the Box.
+Full registry in [`docs/v29/05_dev-plan.md`](v29/05_dev-plan.md).
 
-Source: bug intake 2026-12-05 (OLED wiring vs. libDaisy's I2C and 4-wire SPI defaults); full device wiring review 2026-12-05 (M97); feature intake 2026-12-06, examples and new projects build for hardware (M98).
+### v30 — planned
+
+*(no milestones yet)*
