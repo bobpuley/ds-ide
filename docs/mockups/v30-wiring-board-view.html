@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>v30 mockup — Wiring Editor board view (rotation · pin function popover · dark background)</title>
+<style>
+  /* Simulated VS Code theme tokens (same technique as v22-themes.html) */
+  body.t-dark   { --ed:#1e1e1e; --widget:#252526; --fg:#cccccc; --muted:#9d9d9d; --border:#454545; --focus:#007fd4; --accent:#9cdcfe; }
+  body.t-light  { --ed:#ffffff; --widget:#f3f3f3; --fg:#3b3b3b; --muted:#717171; --border:#c8c8c8; --focus:#0090f1; --accent:#0451a5; }
+  body.t-mono   { --ed:#272822; --widget:#1e1f1c; --fg:#f8f8f2; --muted:#a6a68f; --border:#3e3d32; --focus:#99947c; --accent:#66d9ef; }
+  body.t-hc     { --ed:#000000; --widget:#000000; --fg:#ffffff; --muted:#ffffff; --border:#6fc3df; --focus:#f38518; --accent:#6fc3df; }
+  /* aliases as the real theme layer names them */
+  body { --ds-surface:var(--ed); --ds-surface-raised:var(--widget); --ds-text:var(--fg); --ds-text-muted:var(--muted);
+         --ds-border:var(--border); --ds-focus:var(--focus);
+         margin:0; background:var(--ds-surface); color:var(--ds-text); font:13px system-ui,sans-serif; }
+  #bar { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:18px; padding:8px 14px; background:var(--ds-surface-raised); border-bottom:1px solid var(--ds-border); }
+  #bar fieldset { border:1px solid var(--ds-border); padding:2px 8px 4px; margin:0; }
+  #bar legend { font-size:11px; color:var(--ds-text-muted); }
+  #bar label { margin-right:10px; white-space:nowrap; cursor:pointer; }
+  #notes { padding:6px 14px; color:var(--ds-text-muted); font-size:12px; max-width:900px; }
+  #notes b { color:var(--ds-text); }
+  #stage { padding:14px; }               /* the editor-area panel */
+
+  /* ── board frame variants (item 3) ── */
+  #board-frame { width:592px; max-width:100%; padding:12px; box-sizing:border-box; }
+  .bg-current #board-frame { background:var(--ds-surface-raised); border:1px solid var(--ds-border); }       /* today */
+  .bg-transparent #board-frame { background:transparent; border:1px solid var(--ds-border); }
+  .bg-transparent-nb #board-frame { background:transparent; border:1px solid transparent; }
+  .bg-editor #board-frame { background:var(--ds-surface); border:1px solid var(--ds-border); }
+  /* board body: today's fixed art colours (FR-THM-4) */
+  .board-body { fill:#252526; stroke:#555; stroke-width:1; }
+  .board-label { font:11px monospace; fill:#6a6a6a; text-anchor:middle; }
+  .usb-port { fill:#3a3a3a; stroke:#777; } .usb-inner { fill:#252526; stroke:#555; }
+  .conn { stroke:var(--ds-border); stroke-width:1.5; } .conn-fixed { stroke-dasharray:3 3; opacity:.6; }
+  .pin circle { stroke:#666; stroke-width:1.5; cursor:pointer; }
+  .pin.gpio circle { fill:#3b6ea5; } .pin.analog circle { fill:#b89b2a; } .pin.audio circle { fill:#b5654a; }
+  .pin.power circle { fill:#8a4a6a; cursor:default; } .pin.gnd circle { fill:#666; cursor:default; }
+  .pin.owned circle { stroke:#4ec9b0; stroke-width:3; }
+  .pin:hover circle { stroke:var(--ds-focus); stroke-width:2.5; }
+  .pin text { fill:var(--ds-text); font:11px monospace; }
+  .pin text.num { fill:#fff; font:9px monospace; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+  .pin text.alt { fill:var(--ds-text-muted); font-size:9px; }
+  .more { fill:var(--ds-text-muted); font:10px monospace; }   /* "+n" multi-function hint */
+
+  /* ── popover (item 2) ── */
+  #pop { position:fixed; display:none; z-index:20; background:var(--ds-surface-raised); color:var(--ds-text);
+         border:1px solid var(--ds-border); box-shadow:0 4px 14px #0008; padding:8px 10px; font-size:12px; max-width:340px; pointer-events:none; }
+  #pop h4 { margin:0 0 6px; font-size:12px; display:flex; gap:8px; align-items:baseline; }
+  #pop h4 small { color:var(--ds-text-muted); font-weight:normal; }
+  #pop .owner { margin:-2px 0 6px; padding:3px 6px; border-left:3px solid #4ec9b0; background:#4ec9b01a; }
+  .chip { display:inline-block; margin:1px 3px 1px 0; padding:0 6px; border:1px solid var(--ds-border); border-radius:9px; font:11px monospace; }
+  .chip.p { border-color:var(--accent); color:var(--accent); }
+  .chip.cur { background:#4ec9b033; border-color:#4ec9b0; }
+  #pop .grp { margin-top:4px; } #pop .grp > span { display:inline-block; width:46px; color:var(--ds-text-muted); font-size:10px; text-transform:uppercase; }
+  #pop table { border-collapse:collapse; } #pop td { padding:1px 8px 1px 0; vertical-align:top; font:11px monospace; } #pop td:first-child { color:var(--ds-text-muted); font:10px system-ui; text-transform:uppercase; }
+  #pop ul { margin:0; padding-left:16px; font:11px monospace; }
+</style></head>
+<body class="t-dark">
+<div id="bar">
+  <fieldset><legend>Theme (simulated)</legend>
+    <label><input type="radio" name="theme" value="t-dark" checked> Dark+</label>
+    <label><input type="radio" name="theme" value="t-light"> Light+</label>
+    <label><input type="radio" name="theme" value="t-mono"> Monokai-ish</label>
+    <label><input type="radio" name="theme" value="t-hc"> High contrast</label></fieldset>
+  <fieldset><legend>1 · Orientation</legend>
+    <label><input type="radio" name="orient" value="cur"> Current (USB top, pin 1 top-left)</label>
+    <label><input type="radio" name="orient" value="rot" checked> Rotated 180° (matches Daisy docs)</label></fieldset>
+  <fieldset><legend>2 · Hover popover</legend>
+    <label><input type="radio" name="pop" value="A" checked> A · by column (Primary/Alt 1/Alt 2)</label>
+    <label><input type="radio" name="pop" value="B"> B · grouped by peripheral</label>
+    <label><input type="radio" name="pop" value="C"> C · compact list</label>
+    <label><input type="checkbox" id="hint" checked> "+n" hint on multi-function pins</label>
+    <label><input type="checkbox" id="owned"> demo: pins 8–11 owned by OLED (SPI1)</label></fieldset>
+  <fieldset><legend>3 · Board frame background</legend>
+    <label><input type="radio" name="bg" value="bg-current"> Current (editorWidget)</label>
+    <label><input type="radio" name="bg" value="bg-editor" checked> = editor background</label>
+    <label><input type="radio" name="bg" value="bg-transparent"> Transparent + border</label>
+    <label><input type="radio" name="bg" value="bg-transparent-nb"> Transparent, no border</label></fieldset>
+</div>
+<div id="notes"><b>Mockup only</b> — standalone, data from <code>Seed_pinout.csv</code> (all 40 rows). Hover any pin. Board body keeps fixed hardware colours (FR-THM-4); only the frame/background changes in item 3. Pin 40 is labelled “PG3” in the CSV's Daisy-name column but its function is GND — mockup uses the function.</div>
+<div id="stage" class="bg-editor">
+  <div id="board-frame">
+    <svg id="pinout" viewBox="0 0 560 600" width="100%" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+</div>
+<div id="pop"></div>
+<script>
+const CSV = [{"pin": 1, "name": "D0", "stm": "PB12", "primary": "GPIO", "alt1": "USB_HS_ID/UART5_RX/            USART3_CK", "alt2": "TIM1_BKIN"}, {"pin": 2, "name": "D1", "stm": "PC11", "primary": "GPIO", "alt1": "SDMMC1_D3/USART3_RX/UART4_RX", "alt2": "SPI3_MISO/ I2S3_SDI/HRTIM_FLT2"}, {"pin": 3, "name": "D2", "stm": "PC10", "primary": "GPIO", "alt1": "SDMMC1_D2/USART3_TX/UART4_TX", "alt2": "SPI3_SCK/I2S3_CK/HRTIM_EEV1"}, {"pin": 4, "name": "D3", "stm": "PC9", "primary": "GPIO", "alt1": "SDMMC1_D1/UART5_CTS", "alt2": "I2S_CKIN/MCO2"}, {"pin": 5, "name": "D4", "stm": "PC8", "primary": "GPIO", "alt1": "SDMMC1_D0/UART5_RTS", "alt2": ""}, {"pin": 6, "name": "D5", "stm": "PD2", "primary": "GPIO", "alt1": "SDMMC1_CMD/UART5_RX", "alt2": ""}, {"pin": 7, "name": "D6", "stm": "PC12", "primary": "GPIO", "alt1": "SDMMC1_CK/UART5_TX/ USART3_CK", "alt2": "SPI3_MOSI/I2S3_SDO"}, {"pin": 8, "name": "D7", "stm": "PG10", "primary": "GPIO", "alt1": "SPI1_NSS/I2S1_WS", "alt2": "HRTIM_FLT5"}, {"pin": 9, "name": "D8", "stm": "PG11", "primary": "GPIO", "alt1": "SPI1_SCK/I2S1_CK", "alt2": "LPTIM1_IN2/HRTIM_EEV4"}, {"pin": 10, "name": "D9", "stm": "PB4", "primary": "GPIO", "alt1": "SPI1_MISO/UART7_TX", "alt2": "SPI1_MISO/I2S1_SDI/SPI3_MISO/I2S3_SDI/SPI6_MISO"}, {"pin": 11, "name": "D10", "stm": "PB5", "primary": "GPIO", "alt1": "SPI1_MOSI/UART5_RX", "alt2": "SPI1_MOSI/I2S1_SDO/SPI3_MOSI/I2S3_SDO/SPI6_MOSI/I2C4_SMBA/ TIM17_BKIN"}, {"pin": 12, "name": "D11", "stm": "PB8", "primary": "GPIO", "alt1": "I2C1_SCL/UART4_RX", "alt2": "I2C4_SCL/TIM16_CH1/TIM4_CH3"}, {"pin": 13, "name": "D12", "stm": "PB9", "primary": "GPIO", "alt1": "I2C1_SDA/UART4_TX/          SPI2_NSS/I2S2_WS", "alt2": "I2C4_SDA/I2C4_SMBA/TIM17_CH1/TIM4_CH4"}, {"pin": 14, "name": "D13", "stm": "PB6", "primary": "GPIO", "alt1": "USART1_TX/LPUART1_TX/UART5_TX", "alt2": "I2C1_SCL/I2C4_SCL/ TIM16_CH1N/TIM4_CH1"}, {"pin": 15, "name": "D14", "stm": "PB7", "primary": "GPIO", "alt1": "USART1_RX/LPUART1_RX", "alt2": "I2C1_SDA/I2C4_SDA/TIM17_CH1N/TIM4_CH2"}, {"pin": 16, "name": "AUDIO IN L", "stm": "", "primary": "AUDIO IN L", "alt1": "", "alt2": ""}, {"pin": 17, "name": "AUDIO IN R", "stm": "", "primary": "AUDIO IN R", "alt1": "", "alt2": ""}, {"pin": 18, "name": "AUDIO OUT L", "stm": "", "primary": "AUDIO OUT L", "alt1": "", "alt2": ""}, {"pin": 19, "name": "AUDIO OUT R", "stm": "", "primary": "AUDIO OUT R", "alt1": "", "alt2": ""}, {"pin": 20, "name": "AGND", "stm": "", "primary": "AGND", "alt1": "", "alt2": ""}, {"pin": 21, "name": "+3V3A", "stm": "", "primary": "+3V3A", "alt1": "", "alt2": ""}, {"pin": 22, "name": "A0, D15", "stm": "PC0", "primary": "GPIO", "alt1": "ADC0/SAI2_FS_B", "alt2": ""}, {"pin": 23, "name": "A1, D16", "stm": "PA3", "primary": "GPIO", "alt1": "ADC1/USART2_RX", "alt2": "TIM2_CH4/TIM5_CH4"}, {"pin": 24, "name": "A2, D17", "stm": "PB1", "primary": "GPIO", "alt1": "ADC2", "alt2": "TIM1_CH3N/TIM3_CH4"}, {"pin": 25, "name": "A3, D18", "stm": "PA7", "primary": "GPIO", "alt1": "ADC3/SPI1_MOSI/I2S1_SDO/SPI6_MOSI", "alt2": "TIM1_CH1N/TIM3_CH2"}, {"pin": 26, "name": "A4, D19", "stm": "PA6", "primary": "GPIO", "alt1": "ADC4/SPI1_MISO/I2S1_SDI/SPI6_MISO", "alt2": "TIM1_BKIN/TIM3_CH1"}, {"pin": 27, "name": "A5, D20", "stm": "PC1", "primary": "GPIO", "alt1": "ADC5", "alt2": ""}, {"pin": 28, "name": "A6, D21", "stm": "PC4", "primary": "GPIO", "alt1": "ADC6/I2S1_MCK", "alt2": ""}, {"pin": 29, "name": "A7, D22", "stm": "PA5", "primary": "GPIO", "alt1": "ADC7/DAC1_OUT2", "alt2": "SPI1_SCK/I2S1_CK/SPI6_SCK/D2PWREN/TIM2_CH1"}, {"pin": 30, "name": "A8, D23", "stm": "PA4", "primary": "GPIO", "alt1": "ADC8/DAC1_OUT1", "alt2": "SPI1_NSS/I2S1_WS/SPI3_NSS/I2S3_WS/SPI6_NSS/D1PWREN"}, {"pin": 31, "name": "A9, D24", "stm": "PA1", "primary": "GPIO", "alt1": "ADC9/SAI2_MCLK_B", "alt2": "UART4_RX/TIM2_CH2/TIM5_CH2"}, {"pin": 32, "name": "A10, D25", "stm": "PA0", "primary": "GPIO", "alt1": "ADC10/SAI2_SD_B", "alt2": "UART4_TX/TIM2_CH1/TIM2_ETR/TIM5_CH1"}, {"pin": 33, "name": "D26", "stm": "PD11", "primary": "GPIO", "alt1": "SAI2_SD_A/I2C4_SMBA", "alt2": "LPTIM2_IN2"}, {"pin": 34, "name": "D27", "stm": "PG9", "primary": "GPIO", "alt1": "SAI2_FS_B/USART6_RX", "alt2": "SPI1_MISO/I2S1_SDI"}, {"pin": 35, "name": "A11, D28", "stm": "PA2", "primary": "GPIO", "alt1": "ADC11/SAI2_SCK_B", "alt2": "USART2_TX/TIM2_CH3/TIM5_CH3"}, {"pin": 36, "name": "D29", "stm": "PB14", "primary": "GPIO", "alt1": "USB_HS_D-/USART1_TX", "alt2": "TIM1_CH2N"}, {"pin": 37, "name": "D30", "stm": "PB15", "primary": "GPIO", "alt1": "USB_HS_D+/USART1_RX", "alt2": ""}, {"pin": 38, "name": "+3V3D", "stm": "", "primary": "+3V3D", "alt1": "", "alt2": ""}, {"pin": 39, "name": "VIN", "stm": "", "primary": "VIN", "alt1": "", "alt2": ""}, {"pin": 40, "name": "GND", "stm": "", "primary": "GND", "alt1": "", "alt2": ""}];
+const ROW_H=28, TOP=40, L_CX=55, R_CX=505, BL=190, BR=370, NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('pinout'), pop=document.getElementById('pop');
+const split=s=>(s||'').split('/').map(x=>x.trim()).filter(Boolean);
+const pins=CSV.map(r=>{
+  const n=r.pin, isGpio=r.primary==='GPIO';
+  const names=r.name.split(',').map(s=>s.trim());
+  const label=isGpio?names.join('/'):r.primary;
+  const kind=!isGpio?(/GND/.test(r.primary)?'gnd':/AUDIO/.test(r.primary)?'audio':'power'):(names.length>1?'analog':'gpio');
+  return {n,label,names,stm:r.stm,kind,isGpio,primary:r.primary,alt1:split(r.alt1),alt2:split(r.alt2)};
+});
+const byN=Object.fromEntries(pins.map(p=>[p.n,p]));
+// Current layout: left col top→bottom = 1..20, right col top→bottom = 40..21. Rotated = both flipped.
+function layout(mode){
+  const m={};
+  for(let r=0;r<20;r++){
+    if(mode==='cur'){ m[r+1]={side:'L',row:r}; m[40-r]={side:'R',row:r}; }
+    else            { m[21+r]={side:'L',row:r}; m[20-r]={side:'R',row:r}; }
+  }
+  return m;
+}
+const OWN={8:'SPI1_NSS',9:'SPI1_SCK',10:'SPI1_MISO',11:'SPI1_MOSI'};
+function mk(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e;}
+function draw(){
+  const mode=document.querySelector('[name=orient]:checked').value, L=layout(mode), owned=document.getElementById('owned').checked, hint=document.getElementById('hint').checked;
+  svg.replaceChildren();
+  svg.append(mk('rect',{class:'board-body',x:BL,y:20,width:BR-BL,height:560,rx:6}));
+  const up=mode==='cur';
+  svg.append(mk('text',{class:'board-label',x:280,y:300},'DAISY'),mk('text',{class:'board-label',x:280,y:316},'SEED'));
+  svg.append(up?mk('polygon',{class:'usb-port',points:'262,6 298,6 302,20 258,20'}):mk('polygon',{class:'usb-port',points:'262,594 298,594 302,580 258,580'}));
+  svg.append(up?mk('polygon',{class:'usb-inner',points:'265,8 295,8 299,18 261,18'}):mk('polygon',{class:'usb-inner',points:'265,592 295,592 299,582 261,582'}));
+  for(const p of pins){
+    const {side,row}=L[p.n], cx=side==='L'?L_CX:R_CX, cy=TOP+row*ROW_H;
+    svg.append(mk('line',{x1:side==='L'?cx+8:BR,y1:cy,x2:side==='L'?BL:cx-8,y2:cy,class:'conn'+(p.isGpio?'':' conn-fixed')}));
+    const grp=mk('g',{class:'pin '+p.kind+(owned&&OWN[p.n]?' owned':'')});
+    grp.append(mk('circle',{cx,cy,r:8}),mk('text',{class:'num',x:cx,y:cy},p.n));
+    const lx=side==='L'?cx-14:cx+14, an=side==='L'?'end':'start';
+    grp.append(mk('text',{x:lx,y:cy-1,'text-anchor':an,'dominant-baseline':'central'},p.label));
+    const extra=p.alt1.length+p.alt2.length;
+    if(hint&&p.isGpio&&extra) grp.append(mk('text',{class:'more',x:side==='L'?lx-(p.label.length*6.6+4):lx+p.label.length*6.6+4,y:cy-1,'text-anchor':an,'dominant-baseline':'central'},'+'+(extra)));
+    grp.addEventListener('mousemove',e=>show(p,e)); grp.addEventListener('mouseleave',()=>pop.style.display='none');
+    svg.append(grp);
+  }
+}
+const family=f=>(f.match(/^(SDMMC|USART|UART|LPUART|SPI|I2S|I2C|SAI|TIM|HRTIM|LPTIM|ADC|DAC|FDCAN|USB|DFSDM|QUADSPI|FMC|MCO|ETH|OTG|SPDIF|DCMI|LCD|EVENT|SWPMI|TRACE|NJTRST|D\dPWREN)/)||[,'Other'])[1].replace(/^USART|^UART|^LPUART/,'UART').replace(/^I2S/,'SPI / I2S').replace(/^SPI$/,'SPI / I2S');
+function show(p,e){
+  const style=document.querySelector('[name=pop]:checked').value, owned=document.getElementById('owned').checked;
+  const all=[...p.alt1,...p.alt2];
+  const chip=(f,c='')=>`<span class="chip ${c}${owned&&OWN[p.n]===f?' cur':''}">${f}</span>`;
+  let h=`<h4>Pin ${p.n} · ${p.isGpio?p.names.join(' / '):p.primary} <small>${p.stm||''}</small></h4>`;
+  if(owned&&OWN[p.n]) h+=`<div class="owner">OLED SSD1306 · <b>${OWN[p.n]}</b> (in use)</div>`;
+  if(!p.isGpio){ h+=`<div>${p.primary}${p.n===20||p.n===21?' (analog supply)':''} — fixed, not assignable</div>`; }
+  else if(!all.length){ h+=`<div>${p.primary} only — no alternate functions</div>`; }
+  else if(style==='A'){
+    h+=`<div class="grp"><span>Prim.</span>${chip(p.primary,'p')}</div>`;
+    if(p.alt1.length) h+=`<div class="grp"><span>Alt 1</span>${p.alt1.map(f=>chip(f)).join('')}</div>`;
+    if(p.alt2.length) h+=`<div class="grp"><span>Alt 2</span>${p.alt2.map(f=>chip(f)).join('')}</div>`;
+  } else if(style==='B'){
+    const m={}; for(const f of all)(m[family(f)]??=[]).push(f);
+    h+=`<div class="grp"><span>GPIO</span>${chip(p.names.join(' / '),'p')}</div>`;
+    for(const k of Object.keys(m)) h+=`<div class="grp"><span>${k.slice(0,6)}</span>${m[k].map(f=>chip(f)).join('')}</div>`;
+  } else {
+    h+=`<ul><li>${p.names.join(' / ')} (GPIO)</li>${all.map(f=>`<li>${f}</li>`).join('')}</ul>`;
+  }
+  pop.innerHTML=h; pop.style.display='block';
+  const w=pop.offsetWidth, hgt=pop.offsetHeight;
+  pop.style.left=Math.min(e.clientX+16,innerWidth-w-8)+'px';
+  pop.style.top=Math.min(e.clientY+16,innerHeight-hgt-8)+'px';
+}
+document.querySelectorAll('input').forEach(i=>i.addEventListener('change',()=>{
+  document.body.className=document.querySelector('[name=theme]:checked').value;
+  document.getElementById('stage').className=document.querySelector('[name=bg]:checked').value;
+  draw();
+}));
+draw();
+</script></body></html>

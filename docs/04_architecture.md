@@ -25,4 +25,11 @@
 > **v29 complete** — full v29 architecture in
 > [`docs/v29/04_architecture.md`](v29/04_architecture.md).
 
-*v30 architecture not yet defined.*
+## 4. Architecture (v30)
+
+### Wiring Editor board view (FR-WE-14…16, M99)
+
+- **Orientation — single source.** `scripts/gen-pin-table.ts` assigns each `PinDef` its `side`/`row`; the 180° rotation is done there (left column = pins 21→40, right column = 20→1 top to bottom). `wiring-webview.ts`, bus brackets, drop lanes and `splitPinsBySide` keep consuming `side`/`row` unchanged. Only the static art moves: the USB polygons in `wiring-panel.ts` go to the bottom edge (`#usb-port-group` id and its highlight/drop-target behaviour unchanged), the board label stays centred.
+- **Pin functions data.** New `resources/Seed_pinout.csv` (official Daisy download, LF line endings) is read by `gen-pin-table.ts` alongside the existing `Daisy_Seed_Rev4_Pinout.csv`. The generator adds `functions: { primary, alt1: string[], alt2: string[] }` to `PinDef` (whitespace-trimmed, split on `/`; non-GPIO rows take their fixed function; Daisy-name column ignored for non-GPIO rows to drop the "PG3" error). Rev4 still feeds `canonicalBusSignal` / bus-footprint resolution unchanged (`attachment.ts`). A consistency unit test asserts both CSVs agree on STM32 pin names and D/A numbers and that functions found in only one file are on a reviewed allow-list.
+- **Popover.** A pure module `src/wiring/pin-popover.ts` builds the popover view-model from `PinDef` + the live peripheral owner (no DOM, unit-testable). `wiring-webview.ts` renders it into one `#pin-popover` element (pointer-following, viewport-clamped, `pointer-events: none`), replacing the per-pin `data-tip` tooltip path for pins. The USB-connector tooltip is unchanged. Theme colours via `--ds-*` tokens only (no-hardcoded-colours guard applies).
+- **Frame background.** `#board-frame` loses its `--ds-surface-raised` background and border (`wiring-panel.ts`); `.ds-hc` still adds the contrast border in high-contrast kinds. `board-art.ts` (fixed hardware colours, FR-THM-4) is untouched.

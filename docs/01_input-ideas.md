@@ -91,4 +91,9 @@
 > **v29 complete** — ds-ide 0.27.5–0.27.7 (M96–M98), OLED wiring fix and hardware build parity / out of the box, all ACs green. Full v29 ideas archived in
 > [`docs/v29/01_input-ideas.md`](v29/01_input-ideas.md).
 
-*v30 planning not yet started. Use `/doc-creator-driver:intake` or `/doc-creator-driver:start` to begin.*
+## Wiring Editor board view polish (feature request, 2026-12-06)
+
+- Rotate the Wiring Editor's Daisy Seed drawing 180° to match the documentation pinout image orientation (reference: <https://daisy.nyc3.cdn.digitaloceanspaces.com/products/seed/Seed-pinout-light.svg>).
+- Several pins have more than one possible function (e.g. pin 2 → D1 / SD Data 3 / USART3 Rx): on pin mouse-over show a popover listing the different functions (reference: `./Seed_pinout.csv`).
+- The wiring image background colour in the dark theme does not match the surrounding background — make it match, or transparent.
+- Process: create mockups first to evaluate the result.

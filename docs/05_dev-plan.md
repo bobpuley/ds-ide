@@ -91,7 +91,7 @@
 > **v29 complete** — M96–M98 released (0.27.5–0.27.7), all ACs green.
 > Archived: [`docs/v29/`](v29/).
 
-*v30 milestones not yet planned.*
+*v30: M99 planned (see Milestone Registry).*
 
 ---
 
@@ -252,6 +252,10 @@ Full registry in [`docs/v28/05_dev-plan.md`](v28/05_dev-plan.md).
 M96 OLED Wiring Fix · M97 Hardware Build Parity · M98 Hardware Build Out of the Box.
 Full registry in [`docs/v29/05_dev-plan.md`](v29/05_dev-plan.md).
 
-### v30 — planned
+### v30 (0.28.0) — planned
 
-*(no milestones yet)*
+| ID  | Name                           | Status      | Version | File                                                  |
+|-----|--------------------------------|-------------|---------|-------------------------------------------------------|
+| M99 | Wiring Editor Board View Polish | **planned** | 0.28.0  | [Milestone_M99.md](milestones/v30/Milestone_M99.md)   |
+
+Source: feature intake 2026-12-06 (board orientation, pin-function popover, board background).
