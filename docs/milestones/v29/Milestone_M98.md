@@ -1,7 +1,7 @@
 # M98 — Hardware Build Out of the Box
 
 **Version:** 0.27.7
-**Status:** planned
+**Status:** in progress
 **Source:** feature intake 2026-12-06 — M96 human testing: Build for Hardware stops with "No Makefile in this project" on the bundled examples
 
 ## Goal
