@@ -63,3 +63,9 @@ describe('oledCodegen (FR-DEV-14)', () => {
   });
 });
 
+
+describe('oledCodegen includes (FR-DEV-49)', () => {
+  it('declares the SSD130x driver header libDaisy\'s daisy_seed.h does not include', () => {
+    expect(oledCodegen.includes).toEqual(['"dev/oled_ssd130x.h"']);
+  });
+});

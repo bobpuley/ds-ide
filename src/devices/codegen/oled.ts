@@ -76,6 +76,9 @@ const base = makeSimplePeripheralCodegen({
 
 export const oledCodegen: PeripheralCodegenStrategy = {
   ...base,
+  // FR-DEV-49: libDaisy's daisy_seed.h declares OledDisplay but not the
+  // SSD130x driver types.
+  includes: ['"dev/oled_ssd130x.h"'],
   declLine,
   isDeclLine,
   busOfDeclLine,

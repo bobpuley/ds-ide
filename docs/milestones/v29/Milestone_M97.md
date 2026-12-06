@@ -69,7 +69,7 @@ libDaisy's `RgbLed::Init(r, g, b, invert)` has no default for `invert`; the code
 
 ---
 
-### [ ] fix: Include the OLED header when the OLED is enabled (FR-DEV-49)
+### [x] fix: Include the OLED header when the OLED is enabled (FR-DEV-49)
 
 Real `daisy_seed.h` does not include `dev/oled_ssd130x.h`; the shim's does, so the missing include only fails on hardware.
 

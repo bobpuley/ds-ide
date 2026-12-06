@@ -259,3 +259,23 @@ export function setRgbLedInvertInSource(source: string, id: string, invert: bool
   }
   return source;
 }
+
+// FR-DEV-49: Pure: makes sure each of `includes` (written as after `#include`,
+// e.g. `"dev/oled_ssd130x.h"`) is included, inserting a missing one after the
+// last existing `#include` line (or first, when there is none). A header
+// already included with either delimiter or extra spacing is not repeated.
+export function ensureIncludesInSource(source: string, includes: readonly string[]): string {
+  const lines = source.split('\n');
+  const eol = lines[0]?.endsWith('\r') ? '\r' : '';
+  const INCLUDE_RE = /^\s*#\s*include\s*[<"]([^>"]+)[>"]/;
+  const included = new Set<string>();
+  let lastIdx = -1;
+  lines.forEach((l, i) => {
+    const m = INCLUDE_RE.exec(l);
+    if (m) { included.add(m[1]!); lastIdx = i; }
+  });
+  const missing = includes.filter(inc => !included.has(inc.slice(1, -1)));
+  if (missing.length === 0) return source;
+  lines.splice(lastIdx + 1, 0, ...missing.map(inc => `#include ${inc}${eol}`));
+  return lines.join('\n');
+}
