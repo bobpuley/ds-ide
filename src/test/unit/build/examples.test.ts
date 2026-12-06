@@ -62,3 +62,25 @@ describe('shipped examples (FR-EXM-2, FR-EXM-7)', () => {
     expect(listed).toEqual(exampleNames);
   });
 });
+
+// FR-DEV-46: an example with an OLED uses exactly what the extension
+// generates, and includes the header that declares libDaisy's driver types
+// (daisy_seed.h does not), so it builds unchanged for the real board.
+describe('examples with an OLED (FR-DEV-46)', () => {
+  const withOled = exampleNames.filter(name => {
+    const cpp = effectSource(name);
+    return cpp !== undefined && fs.readFileSync(path.join(examplesDir, name, cpp), 'utf8').includes('ds_ide_oled');
+  });
+
+  it('there is at least one', () => {
+    expect(withOled.length).toBeGreaterThan(0);
+  });
+
+  it.each(withOled)('%s: uses the generated init and includes dev/oled_ssd130x.h', (name) => {
+    const text = fs.readFileSync(path.join(examplesDir, name, effectSource(name)!), 'utf8');
+    expect(text).toContain('#include "dev/oled_ssd130x.h"');
+    expect(text).toContain('\n  ds_ide_oled.Init(decltype(ds_ide_oled)::Config());\n');
+    expect(text).not.toMatch(/ds_ide_oled\.Init\(\s*\)/);
+  });
+});
+

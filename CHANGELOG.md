@@ -3,6 +3,15 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Each entry maps to a sprint milestone.
 
+## 0.27.5 — 2026-12-06
+
+**OLED wiring fix (M96)** — the OLED is wired and initialised like real libDaisy on both buses.
+
+- **SPI1 footprint (FR-DEV-46):** an OLED on SPI1 now occupies the pins of libDaisy's 4-wire SPI driver: D7 CS, D8 SCK, D9 DC, D10 MOSI and D30 RESET. D9 was shown as MISO, which the display does not use, and D30 was missing, so its conflicts went undetected. An SPI OLED and MIDI USB on the external USB pins now conflict on D30, as on hardware. In the Wiring Editor, the OLED's bracket and drop lane cover both sides of the board.
+- **I2C1 by default (FR-DEV-46):** a newly placed OLED goes on I2C1 (D11 SCL, D12 SDA), which suits most 4-pin SSD1306 modules. An OLED already declared with the SPI driver keeps SPI1.
+- **Hardware-compatible setup (FR-DEV-46):** the generated init is now `ds_ide_oled.Init(decltype(ds_ide_oled)::Config());`, which compiles against real libDaisy. The emulator's `OledDisplay::Init` no longer accepts a call without a config, so code that would fail on hardware fails in the emulator too. Projects written by an earlier version keep building once the OLED is toggled or its bus is switched, which replaces the old `Init();` line. A `dev/oled_ssd130x.h` header is now available in the emulator, so effect code can include it as on hardware.
+- **Examples:** `midi-synth-oled` is now two examples, `midi-synth-oled-i2c` and `midi-synth-oled-spi`, identical apart from the display bus. Their source compiles for the real board. The AI agent guide shows the I2C default and lists the OLED pins for both buses.
+
 ## 0.27.4 — 2026-11-23
 
 **Real-time concurrency fixes (M95)** — last batch of HIGH fixes from the 2026-11-21 code review.

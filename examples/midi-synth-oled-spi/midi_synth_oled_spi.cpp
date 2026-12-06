@@ -1,5 +1,5 @@
-// MIDI synth with an OLED — the midi-synth example plus a 128x64 display that
-// draws the selected waveform. See README.md.
+// MIDI synth with an SPI OLED — the midi-synth example plus a 128x64 display on
+// 4-wire SPI1 that draws the selected waveform. See README.md.
 //
 //   Note On / Note Off   play and release a note (last note wins)
 //   Control Change #1    selects the waveform (see WaveformFromCc below)
@@ -10,6 +10,7 @@
 // no text or fonts, so the waveform is drawn as a shape rather than named.
 
 #include "daisy_seed.h"
+#include "dev/oled_ssd130x.h"
 #include "daisysp.h"
 #include <algorithm>
 #include <cmath>
@@ -98,7 +99,7 @@ static void Draw()
     ds_ide_oled.Update();
 }
 
-static void HandleMidi(const MidiEvent& msg)
+static void HandleMidi(MidiEvent msg)
 {
     switch (msg.type)
     {
@@ -171,7 +172,7 @@ int main(void)
   MidiUsbHandler::Config ds_ide_midi_usb_cfg;
   ds_ide_midi_usb_cfg.transport_config.periph = MidiUsbTransport::Config::INTERNAL;
   ds_ide_midi_usb.Init(ds_ide_midi_usb_cfg);
-  ds_ide_oled.Init();
+  ds_ide_oled.Init(decltype(ds_ide_oled)::Config());
 // ds-ide:peripherals:init:end
 
     osc.Init(sr);

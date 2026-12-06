@@ -53,7 +53,8 @@ This project's own code (`src/`, `emulator/`) and current docs (`docs/00`–`07`
 5. Mark uncertain content with `> ⚠️ ASSUMPTION:` blockquotes
 6. When a document is updated, state explicitly what changed and why
 7. Sprint-close protocol: after all sprint tasks pass automated tests, collect human-driven test feedback before merging. 
-   If green: merge → inspect existing tags → propose next semver tag → update CHANGELOG.md **and bump `package.json` `version` to the new tag** + commit (`package-metadata.test.ts` requires `package.json` to match the top CHANGELOG entry) → run `npm test` on that release commit → create annotated tag → push commit and tag. Never tag before the unit suite passes on the release commit: moving a pushed tag needs a force-push.
+   `main` is protected by a GitHub ruleset (no direct push, no force push, no deletion, no bypass): every change reaches `main` through a pull request whose required checks are green (`unit (macos)`, `unit (windows)`, `emulator (macos)`, `emulator (windows)`).
+   If green: inspect existing tags → propose next semver tag → on a `release/<semver>` branch (from the feature branch or `main`), update CHANGELOG.md **and bump `package.json` `version` to the new tag** + commit (`package-metadata.test.ts` requires `package.json` to match the top CHANGELOG entry) → run `npm test` locally → push the branch and open a PR to `main` → merge the PR once the required checks are green → pull `main` → create the annotated tag **on the merge commit** → push the tag (tags are not covered by the ruleset). Never tag before the PR is merged and green: moving a pushed tag needs a force-push. Never push to `main` directly; the push is rejected.
 
 ## Archived docs protocol
 `docs/v[n]/` and `docs/raw/v[n]/` directories are read-only archives. All current project knowledge should be in `docs/00_`–`docs/05_`.

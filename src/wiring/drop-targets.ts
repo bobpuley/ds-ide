@@ -5,7 +5,7 @@
 // previewed footprint is exactly the one the host writes.
 import type { PinDef } from '../devices/pin-table.gen';
 import { REGISTRY } from '../devices/registry';
-import { resolveBusFootprint } from '../devices/attachment';
+import { resolveDeviceBusFootprint } from '../devices/attachment';
 import { parseControlsConvention } from '../controllers/controls-convention-parser';
 import type { WiredPin } from './wiring-panel';
 import type { PeripheralDisplayState } from './peripheral-state';
@@ -112,7 +112,7 @@ export function computeDropTargets(
   return candidateBusesFor(deviceId)
     .filter(bus => bus !== current?.bus)
     .map(bus => {
-      const pins = resolveBusFootprint(bus, pinDefs).map(rp => rp.pin);
+      const pins = resolveDeviceBusFootprint(deviceId, bus, pinDefs).map(rp => rp.pin);
       const onLane = new Set(pins);
       const conflicts: DropConflict[] = [];
       for (const wp of controls) {

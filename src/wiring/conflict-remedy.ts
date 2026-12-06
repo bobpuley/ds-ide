@@ -121,7 +121,7 @@ export function checkConflict(
     const currentBus = b.occupant.attachment.kind === 'bus' ? b.occupant.attachment.bus : null;
     for (const bus of candidateBusesFor(b.occupant.id)) {
       if (bus === currentBus) continue;
-      const moved: Attachment = { kind: 'bus', bus };
+      const moved: Attachment = { kind: 'bus', bus, device: b.occupant.id };
       if (!collides(moved, b.occupant.id, existing, candidateAttachment, pinDefs)) {
         remedies.push({
           description: `Move ${b.occupant.label} to ${bus} instead`,
@@ -191,7 +191,7 @@ export function buildOccupants(source: string, excludingPeripheralId?: string): 
       id: p.id,
       label: p.label,
       kind: 'peripheral',
-      attachment: { kind: 'bus', bus: p.bus! },
+      attachment: { kind: 'bus', bus: p.bus!, device: p.id },
     }));
 
   return [...controlOccupants, ...peripheralOccupants];

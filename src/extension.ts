@@ -799,7 +799,7 @@ function createWiringProvider(context: vscode.ExtensionContext, deps: WiringProv
         const bus = requestedBus ?? currentBusOf(oldText, peripheralId);
         if (enabled && bus) {
           const occupants = buildOccupants(baseText, peripheralId);
-          const rejection = checkConflict({ kind: 'bus', bus }, occupants, PIN_DEFS, candidateBusesFor);
+          const rejection = checkConflict({ kind: 'bus', bus, device: peripheralId }, occupants, PIN_DEFS, candidateBusesFor);
           if (rejection) {
             void vscode.window.showErrorMessage(formatRejection(REGISTRY[peripheralId]!.label, rejection));
             return null;

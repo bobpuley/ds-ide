@@ -79,11 +79,24 @@ The IDE writes the `Init` calls for the declared controls between these markers 
 SD card, OLED and MIDI are declared in a separate block, and the IDE generates their setup as well:
 
 ```cpp
+#include "daisy_seed.h"
+#include "dev/oled_ssd130x.h"  // OLED driver types; daisy_seed.h does not include them
+
 // ds-ide:peripherals:begin
   MidiUsbHandler ds_ide_midi_usb;
-  OledDisplay<SSD130x4WireSpi128x64Driver> ds_ide_oled;
+  OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;
 // ds-ide:peripherals:end
+
+// in main(), generated as well:
+// ds-ide:peripherals:init:begin
+  MidiUsbHandler::Config ds_ide_midi_usb_cfg;
+  ds_ide_midi_usb_cfg.transport_config.periph = MidiUsbTransport::Config::INTERNAL;
+  ds_ide_midi_usb.Init(ds_ide_midi_usb_cfg);
+  ds_ide_oled.Init(decltype(ds_ide_oled)::Config());
+// ds-ide:peripherals:init:end
 ```
+
+- OLED wiring follows libDaisy's defaults. I2C1 (the default): D11 SCL, D12 SDA, address 0x3C. SPI1 (`SSD130x4WireSpi128x64Driver`): D7 CS, D8 SCK, D9 DC, D10 MOSI, D30 RESET.
 
 - Supported: `MidiUsbHandler`, `MidiUartHandler` (TRS), `OledDisplay` (128x64 SSD130x), `SdmmcHandler` with `FatFSInterface` and the FatFs file functions.
 - MIDI: `Listen()`, then `while (midi.HasEvents()) { auto e = midi.PopEvent(); ... }`; `AsNoteOn()`, `AsNoteOff()`, `AsControlChange()`, `AsProgramChange()`.

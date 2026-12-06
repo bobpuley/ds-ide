@@ -2,10 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { oledCodegen } from '../../../devices/codegen/oled';
 
 describe('oledCodegen (FR-DEV-14)', () => {
-  it('emits a declaration line templated on the SPI1 driver by default', () => {
-    const decl = oledCodegen.declLine();
-    expect(decl).toContain('OledDisplay<');
-    expect(decl).toContain('Spi');
+  // FR-DEV-46: a new OLED defaults to I2C1 (most SSD1306 modules are 4-pin I2C).
+  it('emits a declaration line templated on the I2C1 driver by default', () => {
+    expect(oledCodegen.declLine()).toBe('  OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;');
+  });
+
+  it('uses libDaisy\'s exact driver type names for both buses', () => {
+    expect(oledCodegen.declLine('SPI1')).toBe('  OledDisplay<SSD130x4WireSpi128x64Driver> ds_ide_oled;');
+    expect(oledCodegen.declLine('I2C1')).toBe('  OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;');
   });
 
   it('emits a different declaration line per selected bus', () => {
@@ -47,4 +51,15 @@ describe('oledCodegen (FR-DEV-14)', () => {
   it('declLine throws a descriptive error for an unrecognized bus', () => {
     expect(() => oledCodegen.declLine('SPI9')).toThrow(/SPI9/);
   });
+
+  // FR-DEV-46: libDaisy's OledDisplay::Init(Config) has no default argument;
+  // a default-constructed Config calls the transport's Defaults().
+  it('emits an init line that compiles against real libDaisy', () => {
+    expect(oledCodegen.initLines()).toEqual(['  ds_ide_oled.Init(decltype(ds_ide_oled)::Config());']);
+  });
+
+  it('isInitLine still recognises the legacy argument-less init line', () => {
+    expect(oledCodegen.isInitLine('  ds_ide_oled.Init();')).toBe(true);
+  });
 });
+

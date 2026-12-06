@@ -122,6 +122,23 @@ describe('AI agent guide stays true to the product (FR-AIG-2)', () => {
   });
 });
 
+// FR-DEV-46: the OLED snippet is what the extension generates by default
+// (I2C1), and the guide states the pins for both buses.
+describe('AI agent guide OLED wiring (FR-DEV-46)', () => {
+  it('shows the I2C1 default declaration and the libDaisy-compatible init', () => {
+    const cpp = codeBlocks(guide, 'cpp').join('\n');
+    expect(cpp).toContain('OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;');
+    expect(cpp).toContain('ds_ide_oled.Init(decltype(ds_ide_oled)::Config());');
+    expect(cpp).toContain('#include "dev/oled_ssd130x.h"');
+    expect(guide).not.toMatch(/ds_ide_oled\.Init\(\s*\)/);
+  });
+
+  it('states the OLED pins for both buses', () => {
+    expect(guide).toMatch(/I2C1[^\n]*D11[^\n]*D12/);
+    expect(guide).toMatch(/SPI1[^\n]*D7[^\n]*D8[^\n]*D9[^\n]*D10[^\n]*D30/);
+  });
+});
+
 describe('AI agent guide ships in the package (FR-AIG-2)', () => {
   it('is not excluded by .vscodeignore', () => {
     const lines = read('.vscodeignore')

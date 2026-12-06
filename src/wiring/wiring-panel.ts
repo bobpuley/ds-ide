@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { PIN_DEFS } from '../devices/pin-table.gen';
 import type { PinDef } from '../devices/pin-table.gen';
 import { REGISTRY, wiredControlIds, accentVar } from '../devices/registry';
-import { resolveBusFootprint } from '../devices/attachment';
+import { resolveDeviceBusFootprint } from '../devices/attachment';
 import { peripheralIds } from './peripheral-state';
 import { candidateBusesFor } from './conflict-remedy';
 import { escapeHtml } from '../webview/html-safe';
@@ -69,7 +69,7 @@ export function paletteRequirement(id: string): string {
     return `${d.pinCount ?? 1} pins${slots}`;
   }
   return candidateBusesFor(id)
-    .map(bus => (resolveBusFootprint(bus).length === 0 ? 'USB port' : bus))
+    .map(bus => (resolveDeviceBusFootprint(id, bus).length === 0 ? 'USB port' : bus))
     .join(' / ');
 }
 

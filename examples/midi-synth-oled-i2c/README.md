@@ -1,6 +1,6 @@
-# MIDI synth with an OLED
+# MIDI synth with an I2C OLED
 
-The [`midi-synth`](../midi-synth) example plus a 128 by 64 OLED display that draws the selected waveform. Read that example's README first; this one only describes what is new.
+The [`midi-synth`](../midi-synth) example plus a 128 by 64 OLED display on the I2C bus that draws the selected waveform. [`midi-synth-oled-spi`](../midi-synth-oled-spi) is the same example with a 4-wire SPI display. Read that example's README first; this one only describes what is new.
 
 ## What you will learn
 
@@ -12,7 +12,7 @@ The [`midi-synth`](../midi-synth) example plus a 128 by 64 OLED display that dra
 ## How to play it
 
 1. Open this folder in VS Code (`File > Open Folder`) and **trust the folder** when asked.
-2. Open `midi_synth_oled.cpp` and click the play button at the top right of the editor, or run **Daisy IDE: Run Daisy Effect**.
+2. Open `midi_synth_oled_i2c.cpp` and click the play button at the top right of the editor, or run **Daisy IDE: Run Daisy Effect**.
 3. Run **Daisy IDE: Show OLED Display** and **Daisy IDE: Show MIDI Panel** from the Command Palette (`Cmd+Shift+P`) if the panels are not already open.
 4. In the MIDI Panel, click keys to play and send **Control Change #1** values to change the waveform. The values are the same as in `midi-synth`: 0 to 25 sine, 26 to 51 triangle, 52 to 76 saw, 77 to 102 ramp, 103 to 127 square.
 
@@ -31,10 +31,10 @@ The [`midi-synth`](../midi-synth) example plus a 128 by 64 OLED display that dra
 ## Limits to know about
 
 - The emulator's OLED has no text, no fonts and no line or rectangle helpers, only single pixels. Code that uses `WriteString()` or `DrawLine()` from the real libDaisy will not build here yet.
-- The example uses the SPI display bus. Pins D7 to D10 are used by it, so avoid them for other controls.
+- The example uses the I2C1 display bus: D11 SCL and D12 SDA (a 4-pin SSD1306 module: VCC, GND, SCL, SDA). Avoid those pins for other controls. To use a 4-wire SPI module instead, switch the bus to SPI1 in the Wiring Editor: D7 CS, D8 SCK, D9 DC, D10 MOSI, D30 RESET.
 
 ## Files
 
-- `midi_synth_oled.cpp`: the synth and the display code, including the `ds-ide:controls` and `ds-ide:peripherals` blocks.
+- `midi_synth_oled_i2c.cpp`: the synth and the display code, including the `ds-ide:controls` and `ds-ide:peripherals` blocks.
 - `controllers.yaml`: label and range of the Volume pot.
 - `CMakeLists.txt`: lets the extension recognise the folder as a project. The emulator build uses its own CMake file.

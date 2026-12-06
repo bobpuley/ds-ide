@@ -7,8 +7,13 @@
 // No IPC socket or audio thread. Plain asserts; exit 0 on success. Provides
 // its own g_state definition (normally in main.cpp).
 
-#include "daisy/oled_display.h"
+// FR-DEV-46: included the way effect code includes it on hardware —
+// libDaisy declares the SSD130x driver types in dev/oled_ssd130x.h.
+#include "dev/oled_ssd130x.h"
 #include "emulator_state.h"
+
+#include <type_traits>
+#include <utility>
 
 #include <atomic>
 #include <cstdio>
@@ -18,6 +23,18 @@
 namespace daisy_emu {
 EmulatorState g_state;  // single global, as defined in runtime/main.cpp
 }
+
+// FR-DEV-46: OledDisplay::Init has libDaisy's signature — a Config is
+// required, so the legacy argument-less `Init()` must not compile.
+template <typename T, typename = void>
+struct has_argless_init : std::false_type {};
+template <typename T>
+struct has_argless_init<T, std::void_t<decltype(std::declval<T&>().Init())>> : std::true_type {};
+
+static_assert(!has_argless_init<daisy::OledDisplay<daisy::SSD130xI2c128x64Driver>>::value,
+              "OledDisplay::Init() must require a Config, as in libDaisy");
+static_assert(!has_argless_init<daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver>>::value,
+              "OledDisplay::Init() must require a Config, as in libDaisy");
 
 static int failures = 0;
 #define CHECK(cond, msg) do { \
@@ -35,7 +52,7 @@ static void test_buffer_size_is_1024_for_128x64x1bpp() {
 static void test_init_clears_the_buffer() {
     daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver> oled;
     oled.Fill(true);
-    oled.Init();
+    oled.Init(decltype(oled)::Config());
     // Fill(false) would also clear it; verify via DrawPixel readback isn't
     // exposed on the real API, so we confirm indirectly: after Init(),
     // filling and then clearing round-trips through Update() without stale
@@ -49,7 +66,7 @@ static void test_init_clears_the_buffer() {
 // (the next page, since width=128).
 static void test_draw_pixel_uses_ssd1306_page_layout() {
     daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver> oled;
-    oled.Init();
+    oled.Init(decltype(oled)::Config());
     oled.DrawPixel(0, 0, true);
     oled.DrawPixel(0, 7, true);
     oled.DrawPixel(0, 8, true);
@@ -64,7 +81,7 @@ static void test_draw_pixel_uses_ssd1306_page_layout() {
 
 static void test_draw_pixel_off_clears_the_bit() {
     daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver> oled;
-    oled.Init();
+    oled.Init(decltype(oled)::Config());
     oled.DrawPixel(0, 0, true);
     oled.DrawPixel(0, 0, false);
     CHECK((oled.RawBuffer()[0] & 0x01) == 0, "drawing a pixel off clears its bit");
@@ -72,7 +89,7 @@ static void test_draw_pixel_off_clears_the_bit() {
 
 static void test_draw_pixel_out_of_range_is_ignored_not_ub() {
     daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver> oled;
-    oled.Init();
+    oled.Init(decltype(oled)::Config());
     oled.DrawPixel(200, 0, true);   // x out of range
     oled.DrawPixel(0, 200, true);   // y out of range
     CHECK(true, "out-of-range DrawPixel does not crash or corrupt memory");
@@ -80,7 +97,7 @@ static void test_draw_pixel_out_of_range_is_ignored_not_ub() {
 
 static void test_fill_sets_every_byte() {
     daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver> oled;
-    oled.Init();
+    oled.Init(decltype(oled)::Config());
     oled.Fill(true);
     const uint8_t* buf = oled.RawBuffer();
     bool all_on = true;
@@ -104,7 +121,7 @@ static void test_update_emits_into_oled_queue_not_ipc_queue() {
     // No other test touches oled_queue/ipc_queue, and SpscIpcQueue holds
     // atomics (non-copyable/assignable) — nothing to reset here.
     daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver> oled;
-    oled.Init();
+    oled.Init(decltype(oled)::Config());
     oled.Fill(true);
     oled.Update();
 
@@ -123,7 +140,7 @@ static void test_update_emits_into_oled_queue_not_ipc_queue() {
 // (codegen/oled.ts) to compile against a real template parameter.
 static void test_both_driver_variants_compile_and_behave_the_same() {
     daisy::OledDisplay<daisy::SSD130xI2c128x64Driver> oled_i2c;
-    oled_i2c.Init();
+    oled_i2c.Init(decltype(oled_i2c)::Config());
     oled_i2c.DrawPixel(0, 0, true);
     CHECK((oled_i2c.RawBuffer()[0] & 0x01) != 0, "I2C driver variant behaves identically to the SPI variant");
 }
@@ -160,7 +177,7 @@ static void test_sustained_concurrent_producer_consumer_no_corruption() {
     });
 
     daisy::OledDisplay<daisy::SSD130x4WireSpi128x64Driver> oled;
-    oled.Init();
+    oled.Init(decltype(oled)::Config());
     for (int i = 0; i < kFrameCount; ++i) {
         oled.DrawPixel(static_cast<uint8_t>(i % 128), static_cast<uint8_t>(i % 64), (i % 2) == 0);
         oled.Update();
