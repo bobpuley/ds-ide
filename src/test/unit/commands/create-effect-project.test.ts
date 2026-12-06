@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createEffectProject } from '../../../commands/create-effect-project';
 import { parseControllerConfig } from '../../../controllers/controller-config';
+import { projectMakefile } from '../../../hardware/project-makefile';
 import * as vscode from 'vscode';
 import * as path from 'path';
 
@@ -60,7 +61,7 @@ describe('createEffectProject', () => {
     await createEffectProject(EXTENSION_PATH);
 
     expect(fsCreateDir).toHaveBeenCalledTimes(2);
-    expect(fsWriteFile).toHaveBeenCalledTimes(7);
+    expect(fsWriteFile).toHaveBeenCalledTimes(9);
 
     const paths = (fsWriteFile.mock.calls as [{ fsPath: string }, unknown][]).map(c => c[0].fsPath);
     expect(paths.some(p => p.endsWith('.cpp'))).toBe(true);
@@ -70,6 +71,8 @@ describe('createEffectProject', () => {
     expect(paths.some(p => p.endsWith('.vscode/settings.json'))).toBe(true);
     expect(paths.some(p => p.endsWith('/DAISY_IDE_AI_GUIDE.md'))).toBe(true);
     expect(paths.some(p => p.endsWith('/AGENTS.md'))).toBe(true);
+    expect(paths.some(p => p.endsWith('/Makefile'))).toBe(true);
+    expect(paths.some(p => p.endsWith('/.gitignore'))).toBe(true);
 
     expect(execCmd).toHaveBeenCalledWith(
       'vscode.openFolder',
@@ -100,6 +103,16 @@ describe('createEffectProject', () => {
     expect(cmakeCall).toBeDefined();
     const content = Buffer.from(cmakeCall![1]).toString('utf8');
     expect(content).toContain('project(myEffect)');
+  });
+
+  it('writes the libDaisy-style Makefile for the effect source and a .gitignore (FR-HW-8)', async () => {
+    setupHappyPath();
+    await createEffectProject(EXTENSION_PATH);
+
+    const calls = fsWriteFile.mock.calls as [{ fsPath: string }, Uint8Array][];
+    const text = (suffix: string): string => Buffer.from(calls.find(c => c[0].fsPath.endsWith(suffix))![1]).toString('utf8');
+    expect(text('/myEffect/Makefile')).toBe(projectMakefile({ target: 'myEffect', source: 'myEffect.cpp' }));
+    expect(text('/myEffect/.gitignore').split('\n')).toEqual(expect.arrayContaining(['.ds-ide/', 'build/']));
   });
 
   it('controllers.yaml uses the `controllers:` key the parser reads (FR-QA-EXT-4)', async () => {

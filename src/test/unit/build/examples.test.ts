@@ -5,6 +5,7 @@ import { parseControlsConvention } from '../../../controllers/controls-conventio
 import { REGISTRY } from '../../../devices/registry';
 import { rgbLedInitLineRe } from '../../../devices/codegen/rgbled';
 import { isPeripheralEnabled, currentBusOf, peripheralIds } from '../../../wiring/peripheral-state';
+import { makeTargetName, projectMakefile } from '../../../hardware/project-makefile';
 
 // FR-EXM-2/7: everything under examples/ ships in the .vsix, so every example
 // must be a complete, standalone, meaningfully named project that the editors
@@ -32,6 +33,13 @@ describe('shipped examples (FR-EXM-2, FR-EXM-7)', () => {
     for (const file of ['README.md', 'CMakeLists.txt', 'controllers.yaml']) {
       expect(fs.existsSync(path.join(examplesDir, name, file)), `${name}/${file}`).toBe(true);
     }
+  });
+
+  // FR-HW-8: every example builds for the board with Build for Hardware.
+  it.each(exampleNames)('%s: ships the generated libDaisy-style Makefile for its effect source', (name) => {
+    const makefile = path.join(examplesDir, name, 'Makefile');
+    expect(fs.existsSync(makefile), `${name}/Makefile`).toBe(true);
+    expect(fs.readFileSync(makefile, 'utf8')).toBe(projectMakefile({ target: makeTargetName(name), source: effectSource(name)! }));
   });
 
   it.each(exampleNames)('%s: has an effect source with a ds-ide:controls block', (name) => {

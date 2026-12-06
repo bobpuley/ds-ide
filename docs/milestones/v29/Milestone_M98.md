@@ -50,7 +50,7 @@ libDaisy's GitHub tag archive lacks its five submodules, so the extension needs 
 
 ---
 
-### [ ] feat: Generate the project Makefile in the wizard and for every example (FR-HW-8)
+### [x] feat: Generate the project Makefile in the wizard and for every example (FR-HW-8)
 
 **Affected files:** `src/hardware/project-makefile.ts`, `src/commands/create-effect-project.ts`, `examples/*/Makefile`, `README.md`, `examples/README.md`, `src/test/unit/hardware/project-makefile.test.ts`, `src/test/unit/build/examples.test.ts`, `src/test/unit/commands/create-effect-project.test.ts`
 
