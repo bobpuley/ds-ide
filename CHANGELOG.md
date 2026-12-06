@@ -3,6 +3,17 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Each entry maps to a sprint milestone.
 
+## 0.27.7 — 2026-12-06
+
+**Hardware build out of the box (M98)** — every bundled example and every new project builds for the real Daisy Seed straight from the IDE, with nothing to install beyond the ARM toolchain.
+
+- **libDaisy and DaisySP come with Daisy IDE (FR-HW-7):** the first **Build for Hardware** downloads a pinned bundle, libDaisy v8.1.0 (the version the emulator matches) and DaisySP, about 9 MB, checks its SHA-256 and builds both libraries once in the extension's storage, under a progress notification you can cancel. Every project and every later build reuses them; uninstalling the extension removes them. A cancelled, failed or offline attempt leaves nothing behind and says what to do: **Retry**, or **Set ds-ide.libDaisyPath…**. A missing ARM toolchain or `make` is reported before anything is downloaded.
+- **Project link (FR-HW-7):** a project reaches the libraries through `.ds-ide/libs/libDaisy` and `.ds-ide/libs/DaisySP` (symlinks on macOS, directory junctions on Windows), created or corrected before each build. `make` only ever sees those relative paths, so projects and storage paths with spaces build.
+- **Your own libDaisy (FR-HW-7):** the new setting `ds-ide.libDaisyPath` points the build at your own built libDaisy checkout; DaisySP still comes from Daisy IDE. A path without `core/Makefile` or `build/libdaisy.a` is reported, with an **Open Setting** button.
+- **Makefiles everywhere (FR-HW-8):** every example and every project made with **Create New Effect Project** has a libDaisy-style `Makefile` (with `LIBDAISY_DIR ?=` / `DAISYSP_DIR ?=` defaults, so the folder also builds outside the IDE). New projects also get a `.gitignore` for `.ds-ide/` and `build/`. The README no longer lists hardware builds of examples and new projects as a limitation.
+- **Add Makefile (FR-HW-9):** when Build for Hardware finds no Makefile, the error offers **Add Makefile**, which writes one for the project's effect source (never overwriting an existing file) and builds.
+- **CI (FR-HW-6/8):** the `hardware-build (macos)` check now downloads and verifies the same published bundle the extension uses, and builds each example with the Makefile it ships. `scripts/make-daisy-libs-bundle.mjs` rebuilds the bundle; `docs/toolchain-mirror.md` documents it.
+
 ## 0.27.6 — 2026-12-06
 
 **Hardware build parity (M97)** — everything the extension generates, and every bundled example, now builds unchanged for the real Daisy Seed, and the emulator rejects the same code libDaisy rejects.
