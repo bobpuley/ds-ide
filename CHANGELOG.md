@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to ds-ide are documented here.
-Versions follow [Semantic Versioning](https://semver.org/). Each entry maps to a sprint milestone.
+Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
 ## 0.28.1 — 2026-12-07
 

@@ -10,7 +10,7 @@ Make `CHANGELOG.md` a release-notes file for end users: what each version adds o
 
 ## Sprint Tasks
 
-### [ ] chore: Add the changelog rules and a guard test (FR-REL-1)
+### [x] chore: Add the changelog rules and a guard test (FR-REL-1)
 
 Nothing stops an internal ID from entering the changelog, and the release protocol does not say what an entry should contain.
 

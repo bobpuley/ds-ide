@@ -50,7 +50,7 @@ CI: the `Test` workflow (`.github/workflows/test.yml`) runs on every pull reques
 
 ## Project documents
 
-The design lives in `docs/`: requirements in `03_requirements.md`, architecture in `04_architecture.md`, and the milestone plan in `05_dev-plan.md`. `CHANGELOG.md` records every release.
+The design lives in `docs/`: requirements in `03_requirements.md`, architecture in `04_architecture.md`, and the milestone plan in `05_dev-plan.md`. `CHANGELOG.md` records every release for end users in plain language, without requirement or milestone IDs.
 
 ## Licence of contributions
 
