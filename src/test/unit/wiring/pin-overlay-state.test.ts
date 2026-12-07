@@ -49,7 +49,34 @@ describe('computePinOverlayStates (FR-DEV-11/12 regression)', () => {
     const states = computePinOverlayStates(PIN_DEFS, wiredPins, [SDCARD_ENABLED]);
     const d5 = states.find(s => s.pin === 5)!;
     expect(d5.className).toBe('pin-led');
-    expect(d5.owner).toBeNull();
+    expect(d5.owner).toEqual({ signal: 'GPIO', owner: 'LED' });
+  });
+
+  describe('hand-wired owner line (FR-WE-17)', () => {
+    const owner = (wp: WiredPin, pin = wp.pinNumber) =>
+      computePinOverlayStates(PIN_DEFS, [wp], []).find(s => s.pin === pin)!.owner;
+
+    it('a pot on an ADC pin owns it as its ADC function + registry label (not the instance id)', () => {
+      expect(owner({ pinNumber: 15, deviceType: 'pot', id: 'knob1' }))
+        .toEqual({ signal: 'ADC0', owner: 'Pot' });
+    });
+
+    it.each([
+      ['button', 'Button'], ['led', 'LED'], ['toggle', 'Toggle'], ['rgbled', 'RGB LED'], ['encoder', 'Encoder'],
+    ] as const)('a %s pin shows GPIO · %s', (deviceType, label) => {
+      expect(owner({ pinNumber: 16, deviceType, id: 'x1' })).toEqual({ signal: 'GPIO', owner: label });
+    });
+
+    it('a pot on a pin with no ADC function falls back to GPIO without throwing', () => {
+      const noAdc = PIN_DEFS.find(d => d.pin !== null && !d.functions.alt1.concat(d.functions.alt2).some(f => /^ADC\d/.test(f)))!;
+      expect(owner({ pinNumber: noAdc.pin!, deviceType: 'pot', id: 'p' })).toEqual({ signal: 'GPIO', owner: 'Pot' });
+    });
+
+    it('keeps the wired className and leaves bus-peripheral owners unchanged', () => {
+      const s = computePinOverlayStates(PIN_DEFS, [{ pinNumber: 15, deviceType: 'pot', id: 'k' }], [SDCARD_ENABLED]);
+      expect(s.find(x => x.pin === 15)!.className).toBe('pin-pot');
+      expect(s.find(x => x.pin === 5)!.owner).toEqual({ signal: 'SDMMC1_CMD', owner: 'SD Card' });
+    });
   });
 
   it('every assignable pin is present exactly once', () => {

@@ -13,12 +13,22 @@ import type { PeripheralDisplayState } from './peripheral-state';
 import { computePinDisplayStates, type PinDisplayClass } from './wired-pin-state';
 import { computeBusBrackets } from './bus-bracket';
 import type { PinOwner } from './pin-popover';
+import { REGISTRY } from '../devices/registry';
+
+/** FR-WE-17: the role a hand-wired control uses on its pin — a pot's ADC function, otherwise GPIO. */
+function wiredRole(wp: WiredPin, def: PinDef | undefined): string {
+  if (wp.deviceType === 'pot' && def) {
+    const adc = [...def.functions.alt1, ...def.functions.alt2].find(fn => /^ADC\d+$/.test(fn));
+    if (adc) return adc;
+  }
+  return 'GPIO';
+}
 
 export interface PinOverlayState {
   pin: number;
   className: PinDisplayClass | 'pin-bus';
   assignedId: string | null;
-  /** The owning peripheral's signal + label (FR-WE-15 popover) — set only for a pin-bus pin. */
+  /** The owner's role + registry label (FR-WE-15/17 popover) — set for any wired control or bus-peripheral pin. */
   owner: PinOwner | null;
 }
 
@@ -27,15 +37,21 @@ export function computePinOverlayStates(
   wiredPins: WiredPin[],
   peripherals: PeripheralDisplayState[],
 ): PinOverlayState[] {
-  const wiredPinNumbers = new Set(wiredPins.map(wp => wp.pinNumber));
+  const wiredByPin = new Map(wiredPins.map(wp => [wp.pinNumber, wp] as const));
+  const defByPin = new Map(pinDefs.filter(d => d.pin !== null).map(d => [d.pin as number, d] as const));
   const owned = new Map<number, { signal: string | null; owner: string }>();
   for (const b of computeBusBrackets(peripherals, pinDefs)) {
     for (const rp of b.pins) owned.set(rp.pin, { signal: rp.signal, owner: b.label });
   }
 
   return computePinDisplayStates(pinDefs, wiredPins).map(ws => {
-    if (wiredPinNumbers.has(ws.pin)) {
-      return { pin: ws.pin, className: ws.className, assignedId: ws.assignedId, owner: null };
+    const wp = wiredByPin.get(ws.pin);
+    if (wp) {
+      const label = REGISTRY[wp.deviceType]?.label ?? wp.deviceType;
+      return {
+        pin: ws.pin, className: ws.className, assignedId: ws.assignedId,
+        owner: { signal: wiredRole(wp, defByPin.get(ws.pin)), owner: label },
+      };
     }
     const info = owned.get(ws.pin);
     if (!info) {
