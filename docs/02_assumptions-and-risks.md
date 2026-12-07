@@ -38,3 +38,16 @@
 - **Risk — row/side geometry is relied on in several places** (bus brackets, drop lanes, `splitPinsBySide`, hit-testing). A 180° rotation done only in the SVG would desynchronise them. *Mitigation:* rotate at the single source (the generated `PinDef` side/row), not per consumer; existing wiring unit tests must pass unchanged apart from the flipped fixtures.
 - **Risk — the popover replaces today's live bus-pin tooltip** (FR-DEV-12 behaviour). *Mitigation:* the live "signal · owner" line is preserved inside the popover; the existing tooltip tests are migrated, not deleted.
 - **Risk — transparent frame in high-contrast themes.** *Mitigation:* the frame keeps no border in normal themes (decision 2026-12-06) but the existing `.ds-hc` contrast border still applies in high-contrast kinds.
+
+### Pin popover homogeneous owner line (M100)
+
+> ⚠️ ASSUMPTION: The registry records no per-pin role for multi-pin controls (RGB LED R/G/B, encoder A/B/Click, toggle's two pins). Until it does, each such pin shows `GPIO · <device type>` with its GPIO chip highlighted — correct but less specific than the single-pin controls.
+
+- **Risk — a control's pin function is not always its GPIO chip.** A pot must highlight the pin's ADC function, which is only listed on pins that have one; wiring a pot to a non-ADC pin is already rejected (FR-DEV-13 pin requirements), so the lookup can assume an `ADC` chip exists, but must fall back to the GPIO chip rather than throw. *Mitigation:* unit test for the fallback.
+
+### CHANGELOG for end users (M101)
+
+> ⚠️ ASSUMPTION: The version → milestone / requirement link is already kept in the `05_dev-plan.md` registries (current and archived `docs/vN/`). Checked 2026-12-07: 102 of the 106 changelog versions appear in one. The four that do not are patch releases without a milestone row — `0.8.1`, `0.20.5`, `0.27.0`, `0.27.1` — and their internal IDs (`FR-EMU-1`, `FR-EMU-11`, `M77–M84`) stay recoverable from `CHANGELOG.md`'s git history (the commit before the rewrite).
+
+- **Risk — losing information while rewriting 106 entries.** *Mitigation:* the rewrite changes wording, not facts: every user-visible change in an entry survives; internal-only content (test counts, CI jobs, file paths of tests/scripts, refactors) is dropped, but a user-visible consequence of it is kept. Done in batches, each reviewed.
+- **Risk — the package-metadata test and release flow read `CHANGELOG.md`.** `package-metadata.test.ts` takes the first `## <version>` heading, so headings keep their `## <version> — <date>` form.

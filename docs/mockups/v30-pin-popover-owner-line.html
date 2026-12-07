@@ -1,0 +1,29 @@
+<!doctype html><meta charset=utf-8><title>Pin popover — unified owner line</title>
+<style>
+body{background:#1e1e1e;color:#ccc;font:13px ui-monospace,Menlo,monospace;display:flex;flex-wrap:wrap;gap:24px;padding:24px}
+.pop{width:330px;background:#252526;border:1px solid #454545;border-radius:4px;padding:10px 12px}
+h4{margin:0 0 8px;font-weight:600;color:#ddd}h4 small{color:#777;font-weight:400}
+.own{background:#3a3000;border-left:3px solid #d4a000;color:#ffd866;padding:3px 8px;margin-bottom:8px}
+.row{display:flex;gap:10px;margin:4px 0}.row b{width:70px;color:#777;font-weight:400}
+.chip{border:1px solid #444;border-radius:10px;padding:0 8px;margin:0 4px 3px 0;display:inline-block}
+.use{border-color:#d4a000;color:#ffd866;background:#3a3000}
+.cap{width:100%;color:#888;margin:0}
+</style>
+<p class=cap>Rule: owner line = &lt;role&gt; · &lt;device type&gt;; the chip for that role is highlighted.</p>
+
+<div class=pop><h4>Pin 11 · D10 <small>PB5</small></h4><div class=own>SPI1_MOSI · OLED</div>
+<div class=row><b>GPIO</b><span class=chip>D10</span></div>
+<div class=row><b>SPI / I2S</b><span><span class="chip use">SPI1_MOSI</span><span class=chip>I2S1_SDO</span><span class=chip>SPI3_MOSI</span></span></div></div>
+
+<div class=pop><h4>Pin 10 · D9 <small>PB4</small></h4><div class=own>OLED_DC · OLED</div>
+<div class=row><b>GPIO</b><span class="chip use">D9</span></div>
+<div class=row><b>SPI / I2S</b><span><span class=chip>SPI1_MISO</span><span class=chip>I2S1_SDI</span></span></div></div>
+
+<div class=pop><h4>Pin 22 · A0 / D15 <small>PC0</small></h4><div class=own>ADC0 · Pot</div>
+<div class=row><b>GPIO</b><span class=chip>A0 / D15</span></div>
+<div class=row><b>ADC</b><span class="chip use">ADC0</span></div>
+<div class=row><b>SAI</b><span class=chip>SAI2_FS_B</span></div></div>
+
+<div class=pop><h4>Pin 23 · D16 <small>PA6</small></h4><div class=own>GPIO · Button</div>
+<div class=row><b>GPIO</b><span class="chip use">D16</span></div>
+<div class=row><b>ADC</b><span class=chip>ADC1</span></div></div>

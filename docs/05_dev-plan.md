@@ -91,7 +91,7 @@
 > **v29 complete** — M96–M98 released (0.27.5–0.27.7), all ACs green.
 > Archived: [`docs/v29/`](v29/).
 
-*v30: M99 planned (see Milestone Registry).*
+*v30: M99 released; M100, M101 planned (see Milestone Registry).*
 
 ---
 
@@ -252,10 +252,12 @@ Full registry in [`docs/v28/05_dev-plan.md`](v28/05_dev-plan.md).
 M96 OLED Wiring Fix · M97 Hardware Build Parity · M98 Hardware Build Out of the Box.
 Full registry in [`docs/v29/05_dev-plan.md`](v29/05_dev-plan.md).
 
-### v30 (0.28.0) — released
+### v30 (0.28.0–0.28.1) — planned
 
 | ID  | Name                           | Status      | Version | File                                                  |
 |-----|--------------------------------|-------------|---------|-------------------------------------------------------|
 | M99 | Wiring Editor Board View Polish | **released** | 0.28.0  | [Milestone_M99.md](milestones/v30/Milestone_M99.md)   |
+| M100 | Pin Popover Owner Line | **planned** | 0.28.1  | [Milestone_M100.md](milestones/v30/Milestone_M100.md) |
+| M101 | User-Facing Changelog | **planned** | 0.28.2  | [Milestone_M101.md](milestones/v30/Milestone_M101.md) |
 
-Source: feature intake 2026-12-06 (board orientation, pin-function popover, board background).
+Source: feature intake 2026-12-06 (board orientation, pin-function popover, board background); feature intake 2026-12-07 (homogeneous popover owner line, M100); feature intake 2026-12-07 (user-facing changelog, M101).

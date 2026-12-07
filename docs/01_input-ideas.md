@@ -97,3 +97,14 @@
 - Several pins have more than one possible function (e.g. pin 2 → D1 / SD Data 3 / USART3 Rx): on pin mouse-over show a popover listing the different functions (reference: `./Seed_pinout.csv`).
 - The wiring image background colour in the dark theme does not match the surrounding background — make it match, or transparent.
 - Process: create mockups first to evaluate the result.
+
+## Pin popover — homogeneous owner line (feature request, 2026-12-07)
+
+- In the pin-hover popover (FR-WE-15) three pins follow three different standards: D10 shows `SPI1_MOSI · OLED` with `SPI1_MOSI` highlighted in its SPI / I2S row; D9 shows `OLED_DC · OLED` with the GPIO chip `D9` highlighted; D15 with a pot wired shows **no** owner line and no highlight.
+- Wanted: one standard for every wired item — owner line `<role> · <device type>` (e.g. `ADC0 · Pot`), the id (`volumePot`) is omitted because the board already labels the pin with it — and the chip for the role highlighted.
+- Process: mockup first (done: `docs/mockups/v30-pin-popover-owner-line.html`, agreed 2026-12-07).
+
+## CHANGELOG for end users only (feature request, 2026-12-07)
+
+- `CHANGELOG.md` is for users: it should say which features and main bug fixes each version brings. References to requirement IDs (`FR-…`) and milestone names/IDs (`M99`, …) are not useful to them and can confuse; remove them from the whole history.
+- The link between releases and internal documentation codes matters to the team only. A separate registry document was proposed "if it is not present elsewhere" — checked 2026-12-07: it is present elsewhere (version column of the `05_dev-plan.md` milestone registry, archived per version in `docs/vN/05_dev-plan.md`), so **no new registry document**. Decided with the user 2026-12-07.
