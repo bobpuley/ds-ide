@@ -10,7 +10,7 @@ Make `CHANGELOG.md` a release-notes file for end users: what each version adds o
 
 ## Sprint Tasks
 
-### [ ] chore: Add the changelog rules and a guard test (FR-REL-1)
+### [x] chore: Add the changelog rules and a guard test (FR-REL-1)
 
 Nothing stops an internal ID from entering the changelog, and the release protocol does not say what an entry should contain.
 
@@ -24,7 +24,7 @@ Nothing stops an internal ID from entering the changelog, and the release protoc
 
 ---
 
-### [ ] docs: Rewrite changelog entries 0.28.0–0.25.1 for end users (FR-REL-1)
+### [x] docs: Rewrite changelog entries 0.28.0–0.25.1 for end users (FR-REL-1)
 
 Entries cite IDs and mix in CI, test and file-path detail.
 
@@ -37,7 +37,7 @@ Entries cite IDs and mix in CI, test and file-path detail.
 
 ---
 
-### [ ] docs: Rewrite changelog entries 0.25.0-win.8 – 0.17.0 for end users (FR-REL-1)
+### [x] docs: Rewrite changelog entries 0.25.0-win.8 – 0.17.0 for end users (FR-REL-1)
 
 **Affected files:** `CHANGELOG.md`
 
@@ -47,7 +47,7 @@ Entries cite IDs and mix in CI, test and file-path detail.
 
 ---
 
-### [ ] docs: Rewrite changelog entries 0.16.0 – 0.1.0 for end users (FR-REL-1)
+### [x] docs: Rewrite changelog entries 0.16.0 – 0.1.0 for end users (FR-REL-1)
 
 **Affected files:** `CHANGELOG.md`
 

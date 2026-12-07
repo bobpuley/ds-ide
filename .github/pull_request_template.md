@@ -5,4 +5,4 @@
 - [ ] Manual check (if UI/emulator behaviour changed)
 
 ## Docs
-- [ ] Docs / CHANGELOG updated if needed
+- [ ] Docs / CHANGELOG updated if needed (CHANGELOG is for end users: plain language, no requirement or milestone IDs)

@@ -258,6 +258,6 @@ Full registry in [`docs/v29/05_dev-plan.md`](v29/05_dev-plan.md).
 |-----|--------------------------------|-------------|---------|-------------------------------------------------------|
 | M99 | Wiring Editor Board View Polish | **released** | 0.28.0  | [Milestone_M99.md](milestones/v30/Milestone_M99.md)   |
 | M100 | Pin Popover Owner Line | **released** | 0.28.1  | [Milestone_M100.md](milestones/v30/Milestone_M100.md) |
-| M101 | User-Facing Changelog | **planned** | 0.28.2  | [Milestone_M101.md](milestones/v30/Milestone_M101.md) |
+| M101 | User-Facing Changelog | **released** | 0.28.2  | [Milestone_M101.md](milestones/v30/Milestone_M101.md) |
 
 Source: feature intake 2026-12-06 (board orientation, pin-function popover, board background); feature intake 2026-12-07 (homogeneous popover owner line, M100); feature intake 2026-12-07 (user-facing changelog, M101).
