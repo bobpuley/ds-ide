@@ -9,70 +9,66 @@ Hovering a pin on the Wiring Editor board now describes every wired item the sam
 
 ## 0.28.0 — 2026-12-06
 
-**Wiring Editor board view polish (M99)** — the board drawing matches the official Daisy pinout image, every pin explains itself on hover, and the board sits on the editor background in every theme.
+**Wiring Editor board view polish** — the board drawing matches the official Daisy pinout image, every pin explains itself on hover, and the board sits on the editor background in every theme.
 
-- **Board rotated 180° (FR-WE-14):** the micro-USB connector is now at the bottom, pin 1 (D0) bottom-right and pin 21 top-left, as in the Daisy documentation. Bus brackets, drop lanes, drag and drop and the USB-connector highlight work as before.
-- **Pin-function popover (FR-WE-15):** hovering any pin shows `Pin <n> · <names>`, its STM32 pin, the owning peripheral's "signal · owner" line when there is one, and its functions grouped by peripheral (GPIO, UART, SPI / I2S, I2C, SDMMC, TIM, …) with the function in use highlighted. Power, ground and audio pins show their fixed function. It replaces the old text tooltip on pins; the popover that opens when you click a wired pin is unchanged and the hover popover stays hidden while it is open or while you drag.
-- **Official pin data, cross-checked (FR-WE-15):** the functions come from the official Daisy `Seed_pinout.csv` (now in `resources/`) through the pin-table generator; unit tests verify its STM32 names and D/A numbers against the Rev4 schematic CSV and require every function the schematic does not corroborate to be on a reviewed allow-list.
-- **Transparent, borderless board frame (FR-WE-16):** the drawing no longer sits in a mismatched box in dark themes; high-contrast themes keep their contrast border.
+- **Board rotated 180°:** the micro-USB connector is now at the bottom, pin 1 (D0) bottom-right and pin 21 top-left, as in the Daisy documentation. Bus brackets, drop lanes, drag and drop and the USB-connector highlight work as before.
+- **Pin-function popover:** hovering any pin shows its number and names, its STM32 pin, the owning peripheral's "signal · owner" line when there is one, and its functions grouped by peripheral (GPIO, UART, SPI / I2S, I2C, SDMMC, TIM, …) with the function in use highlighted. Power, ground and audio pins show their fixed function. It replaces the old text tooltip on pins; the popover that opens when you click a wired pin is unchanged, and the hover popover stays hidden while it is open or while you drag.
+- **Accurate pin data:** the functions come from the official Daisy pinout and are cross-checked against the board schematic.
+- **Transparent, borderless board frame:** the drawing no longer sits in a mismatched box in dark themes; high-contrast themes keep their contrast border.
 
 ## 0.27.7 — 2026-12-06
 
-**Hardware build out of the box (M98)** — every bundled example and every new project builds for the real Daisy Seed straight from the IDE, with nothing to install beyond the ARM toolchain.
+**Hardware build out of the box** — every bundled example and every new project builds for the real Daisy Seed straight from the IDE, with nothing to install beyond the ARM toolchain.
 
-- **libDaisy and DaisySP come with Daisy IDE (FR-HW-7):** the first **Build for Hardware** downloads a pinned bundle, libDaisy v8.1.0 (the version the emulator matches) and DaisySP, about 9 MB, checks its SHA-256 and builds both libraries once in the extension's storage, under a progress notification you can cancel. Every project and every later build reuses them; uninstalling the extension removes them. A cancelled, failed or offline attempt leaves nothing behind and says what to do: **Retry**, or **Set ds-ide.libDaisyPath…**. A missing ARM toolchain or `make` is reported before anything is downloaded.
-- **Project link (FR-HW-7):** a project reaches the libraries through `.ds-ide/libs/libDaisy` and `.ds-ide/libs/DaisySP` (symlinks on macOS, directory junctions on Windows), created or corrected before each build. `make` only ever sees those relative paths, so projects and storage paths with spaces build.
-- **Your own libDaisy (FR-HW-7):** the new setting `ds-ide.libDaisyPath` points the build at your own built libDaisy checkout; DaisySP still comes from Daisy IDE. A path without `core/Makefile` or `build/libdaisy.a` is reported, with an **Open Setting** button.
-- **Makefiles everywhere (FR-HW-8):** every example and every project made with **Create New Effect Project** has a libDaisy-style `Makefile` (with `LIBDAISY_DIR ?=` / `DAISYSP_DIR ?=` defaults, so the folder also builds outside the IDE). New projects also get a `.gitignore` for `.ds-ide/` and `build/`. The README no longer lists hardware builds of examples and new projects as a limitation.
-- **Add Makefile (FR-HW-9):** when Build for Hardware finds no Makefile, the error offers **Add Makefile**, which writes one for the project's effect source (never overwriting an existing file) and builds.
-- **CI (FR-HW-6/8):** the `hardware-build (macos)` check now downloads and verifies the same published bundle the extension uses, and builds each example with the Makefile it ships. `scripts/make-daisy-libs-bundle.mjs` rebuilds the bundle; `docs/toolchain-mirror.md` documents it.
+- **libDaisy and DaisySP come with Daisy IDE:** the first **Build for Hardware** downloads a pinned bundle (libDaisy v8.1.0, the version the emulator matches, plus DaisySP; about 9 MB), verifies it and builds both libraries once in the extension's storage, under a progress notification you can cancel. Every project and every later build reuses them; uninstalling the extension removes them. A cancelled, failed or offline attempt leaves nothing behind and says what to do: **Retry**, or **Set ds-ide.libDaisyPath…**. A missing ARM toolchain or `make` is reported before anything is downloaded.
+- **Project link:** a project reaches the libraries through `.ds-ide/libs/libDaisy` and `.ds-ide/libs/DaisySP` (symlinks on macOS, directory junctions on Windows), created or corrected before each build. Projects and storage paths with spaces build.
+- **Your own libDaisy:** the new setting `ds-ide.libDaisyPath` points the build at your own built libDaisy checkout; DaisySP still comes from Daisy IDE. A path that doesn't contain a built libDaisy is reported, with an **Open Setting** button.
+- **Makefiles everywhere:** every example and every project made with **Create New Effect Project** has a libDaisy-style `Makefile`, so the folder also builds outside the IDE. New projects also get a `.gitignore` for `.ds-ide/` and `build/`. The README no longer lists hardware builds of examples and new projects as a limitation.
+- **Add Makefile:** when Build for Hardware finds no Makefile, the error offers **Add Makefile**, which writes one for the project's effect source (never overwriting an existing file) and builds.
 
 ## 0.27.6 — 2026-12-06
 
-**Hardware build parity (M97)** — everything the extension generates, and every bundled example, now builds unchanged for the real Daisy Seed, and the emulator rejects the same code libDaisy rejects.
+**Hardware build parity** — everything the extension generates, and every bundled example, now builds unchanged for the real Daisy Seed, and the emulator rejects the same code libDaisy rejects.
 
-- **Toggle (FR-DEV-47):** the toggle is now an on-off-on switch on two pins, A and B, as libDaisy's `Switch3::Init(pina, pinb)` needs; its middle terminal goes to GND. Placing one claims two pins and writes `Init(D<a>, D<b>)`. The Wiring Editor labels the pins `A=… B=…` and says where the middle terminal goes. A toggle written by an earlier version, with one pin, is flagged as needing a second pin; moving it re-places it with both. The emulator's `Switch3` has libDaisy's API: `Read()` returns `POS_CENTER`, `POS_UP` or `POS_DOWN`, and there is no `Debounce()`.
-- **RGB LED polarity (FR-DEV-48):** click a placed RGB LED to choose **Common cathode** (common leg to GND, the default) or **Common anode** (common leg to 3V3). The choice is the fourth argument of its `Init` call, which libDaisy requires; it is read back from the source, and an older three-argument line gets it on the next change. Moving an RGB LED keeps its polarity. Both polarities look the same in the emulator.
-- **SD card and MIDI TRS (FR-DEV-49):** the generated setup now uses libDaisy's calls: `SdmmcHandler::Config` with `Defaults()`, `ds_ide_sd.Init(cfg)` and `ds_ide_fatfs.Init(FatFSInterface::Config::MEDIA_SD)`, and `ds_ide_midi_trs.Init(MidiUartHandler::Config())`. Turning the peripheral off and on replaces the old argument-less lines.
-- **OLED header (FR-DEV-49):** enabling the OLED adds `#include "dev/oled_ssd130x.h"` after your last `#include` if it is missing, and leaves it when the OLED is turned off. As on hardware, the emulator's `daisy_seed.h` no longer declares the OLED driver types.
-- **Stricter emulator (FR-DEV-49):** `RgbLed::Init`, `SdmmcHandler::Init`, `FatFSInterface::Init` and `MidiUartHandler::Init` no longer have default arguments, and `MidiEvent::As*()` are no longer `const`, matching libDaisy v8.1.0. A project that relied on the old shortcuts now gets the same compile error in the emulator that it would get for the board.
-- **Examples and AI guide:** `controls-tour`, `controls-sd-logger` and `midi-synth` now use the libDaisy API (the mode toggle is on D27 and D29). All six examples build for the board. The AI agent guide shows the two-pin toggle, the RGB LED polarity, and the SD card and MIDI TRS setup.
-- **Hardware-build check (FR-HW-6):** a new CI job, `hardware-build (macos)`, builds every example and two generated probe effects, covering every Wiring Editor device in every bus and mode, with `arm-none-eabi-gcc` against libDaisy v8.1.0. Run it locally with `npm run test:hardware-build`.
+- **Toggle:** the toggle is now an on-off-on switch on two pins, A and B, as libDaisy's `Switch3::Init(pina, pinb)` needs; its middle terminal goes to GND. Placing one claims two pins and writes `Init(D<a>, D<b>)`. The Wiring Editor labels the pins `A=… B=…` and says where the middle terminal goes. A toggle written by an earlier version, with one pin, is flagged as needing a second pin; moving it re-places it with both. The emulator's `Switch3` has libDaisy's API: `Read()` returns `POS_CENTER`, `POS_UP` or `POS_DOWN`, and there is no `Debounce()`.
+- **RGB LED polarity:** click a placed RGB LED to choose **Common cathode** (common leg to GND, the default) or **Common anode** (common leg to 3V3). The choice is the fourth argument of its `Init` call, which libDaisy requires; it is read back from the source, and an older three-argument line gets it on the next change. Moving an RGB LED keeps its polarity. Both polarities look the same in the emulator.
+- **SD card and MIDI TRS:** the generated setup now uses libDaisy's calls: `SdmmcHandler::Config` with `Defaults()`, `ds_ide_sd.Init(cfg)` and `ds_ide_fatfs.Init(FatFSInterface::Config::MEDIA_SD)`, and `ds_ide_midi_trs.Init(MidiUartHandler::Config())`. Turning the peripheral off and on replaces the old argument-less lines.
+- **OLED header:** enabling the OLED adds `#include "dev/oled_ssd130x.h"` after your last `#include` if it is missing, and leaves it when the OLED is turned off. As on hardware, the emulator's `daisy_seed.h` no longer declares the OLED driver types.
+- **Stricter emulator:** `RgbLed::Init`, `SdmmcHandler::Init`, `FatFSInterface::Init` and `MidiUartHandler::Init` no longer have default arguments, and `MidiEvent::As*()` are no longer `const`, matching libDaisy v8.1.0. A project that relied on the old shortcuts now gets the same compile error in the emulator that it would get for the board.
+- **Examples and AI agent guide:** `controls-tour`, `controls-sd-logger` and `midi-synth` now use the libDaisy API (the mode toggle is on D27 and D29). All six examples build for the board. The AI agent guide shows the two-pin toggle, the RGB LED polarity, and the SD card and MIDI TRS setup.
 
 ## 0.27.5 — 2026-12-06
 
-**OLED wiring fix (M96)** — the OLED is wired and initialised like real libDaisy on both buses.
+**OLED wiring fix** — the OLED is wired and initialised like real libDaisy on both buses.
 
-- **SPI1 footprint (FR-DEV-46):** an OLED on SPI1 now occupies the pins of libDaisy's 4-wire SPI driver: D7 CS, D8 SCK, D9 DC, D10 MOSI and D30 RESET. D9 was shown as MISO, which the display does not use, and D30 was missing, so its conflicts went undetected. An SPI OLED and MIDI USB on the external USB pins now conflict on D30, as on hardware. In the Wiring Editor, the OLED's bracket and drop lane cover both sides of the board.
-- **I2C1 by default (FR-DEV-46):** a newly placed OLED goes on I2C1 (D11 SCL, D12 SDA), which suits most 4-pin SSD1306 modules. An OLED already declared with the SPI driver keeps SPI1.
-- **Hardware-compatible setup (FR-DEV-46):** the generated init is now `ds_ide_oled.Init(decltype(ds_ide_oled)::Config());`, which compiles against real libDaisy. The emulator's `OledDisplay::Init` no longer accepts a call without a config, so code that would fail on hardware fails in the emulator too. Projects written by an earlier version keep building once the OLED is toggled or its bus is switched, which replaces the old `Init();` line. A `dev/oled_ssd130x.h` header is now available in the emulator, so effect code can include it as on hardware.
+- **SPI1 pins:** an OLED on SPI1 now occupies the pins of libDaisy's 4-wire SPI driver: D7 CS, D8 SCK, D9 DC, D10 MOSI and D30 RESET. D9 was shown as MISO, which the display does not use, and D30 was missing, so its conflicts went undetected. An SPI OLED and MIDI USB on the external USB pins now conflict on D30, as on hardware. In the Wiring Editor, the OLED's bracket and drop lane cover both sides of the board.
+- **I2C1 by default:** a newly placed OLED goes on I2C1 (D11 SCL, D12 SDA), which suits most 4-pin SSD1306 modules. An OLED already declared with the SPI driver keeps SPI1.
+- **Hardware-compatible setup:** the generated init is now `ds_ide_oled.Init(decltype(ds_ide_oled)::Config());`, which compiles against real libDaisy. The emulator's `OledDisplay::Init` no longer accepts a call without a config, so code that would fail on hardware fails in the emulator too. Projects written by an earlier version keep building once the OLED is toggled or its bus is switched, which replaces the old `Init();` line. A `dev/oled_ssd130x.h` header is now available in the emulator, so effect code can include it as on hardware.
 - **Examples:** `midi-synth-oled` is now two examples, `midi-synth-oled-i2c` and `midi-synth-oled-spi`, identical apart from the display bus. Their source compiles for the real board. The AI agent guide shows the I2C default and lists the OLED pins for both buses.
 
 ## 0.27.4 — 2026-11-23
 
-**Real-time concurrency fixes (M95)** — last batch of HIGH fixes from the 2026-11-21 code review.
+**Real-time concurrency fixes** — the last batch of high-priority fixes from the code review.
 
-- **WAV input (FR-RTS-6):** loading a different WAV file, or switching away from WAV input, while a WAV is playing can no longer free the audio data while the audio thread is still reading it, which could crash the emulator or play garbage. A buffer still in use is now kept until it is safe to free, never freed after a timeout.
-- **Replay restart (FR-RTS-7):** pressing Replay while a replay is running, or stopping it, now waits for the audio thread to finish the current block before the recording is closed and reopened. The restarted replay plays from the beginning, with nothing left over from the previous one.
-- **Audio settings and stopping (FR-RTS-8):** a change of sample rate or buffer size now always takes effect, including while live audio is running and when it arrives together with an input-mode change; previously it depended on timing, and the effect could compute for a different rate than the device used. Stopping the emulator can no longer hang waiting for the audio thread.
-- **Tests:** new ThreadSanitizer/AddressSanitizer stress tests for WAV swapping and replay restart, and a test that drives the real IPC handlers against the audio engine for device changes and shutdown.
+- **WAV input:** loading a different WAV file, or switching away from WAV input, while a WAV is playing can no longer free the audio data while the audio thread is still reading it, which could crash the emulator or play garbage.
+- **Replay restart:** pressing Replay while a replay is running, or stopping it, now waits for the audio thread to finish the current block before the recording is closed and reopened. The restarted replay plays from the beginning, with nothing left over from the previous one.
+- **Audio settings and stopping:** a change of sample rate or buffer size now always takes effect, including while live audio is running and when it arrives together with an input-mode change; previously it depended on timing, and the effect could compute for a different rate than the device used. Stopping the emulator can no longer hang waiting for the audio thread.
 
 ## 0.27.3 — 2026-11-23
 
-**Daily-use correctness fixes (M94)** — second batch of fixes from the 2026-11-21 code review.
+**Daily-use correctness fixes** — second batch of fixes from the code review.
 
-- **Wiring Editor edits (FR-WE-13):** wiring, unwiring, moving controls and enabling peripherals now run one at a time and always apply to the effect source as it is now. Quick successive actions, or a change made meanwhile by you, git or a coding agent, can no longer corrupt the source; if the file keeps changing, the edit is refused with a message. The file is saved after an edit only if it had no unsaved changes, so your own pending edits are no longer saved for you.
-- **Audio block size (FR-EMU-12):** the effect's audio callback now always receives exactly the block size set with `SetAudioBlockSize()` (48 by default, 4 in the bundled examples), as on the Daisy Seed, whatever buffer size the computer's audio device uses. Anything timed per callback (LFOs, envelopes, `Metro`, debounce) now runs at the hardware rate, and buffers sized from the block size can no longer overflow. Output is delayed by at most one block (under 1 ms at 48 frames).
-- **LEDs and MIDI out from the audio callback (FR-EMU-13):** `SetLed`, `Led::Update`, `RgbLed::Update` and MIDI `SendMessage` are now safe to call from the audio callback and the main loop at the same time. LEDs always show the latest value; MIDI messages arrive intact and in order, and any dropped because the queue was full are counted.
-- **Tests:** a new end-to-end test builds a real effect that reports its callback sizes and sends MIDI and LED updates from both threads; a ThreadSanitizer stress test covers the LED and MIDI paths.
+- **Wiring Editor edits:** wiring, unwiring, moving controls and enabling peripherals now run one at a time and always apply to the effect source as it is now. Quick successive actions, or a change made meanwhile by you, git or a coding agent, can no longer corrupt the source; if the file keeps changing, the edit is refused with a message. The file is saved after an edit only if it had no unsaved changes, so your own pending edits are no longer saved for you.
+- **Audio block size:** the effect's audio callback now always receives exactly the block size set with `SetAudioBlockSize()` (48 by default, 4 in the bundled examples), as on the Daisy Seed, whatever buffer size the computer's audio device uses. Anything timed per callback (LFOs, envelopes, `Metro`, debounce) now runs at the hardware rate, and buffers sized from the block size can no longer overflow. Output is delayed by at most one block (under 1 ms at 48 frames).
+- **LEDs and MIDI out from the audio callback:** `SetLed`, `Led::Update`, `RgbLed::Update` and MIDI `SendMessage` are now safe to call from the audio callback and the main loop at the same time. LEDs always show the latest value; MIDI messages arrive intact and in order, and any dropped because the queue was full are counted.
 
 ## 0.27.2 — 2026-11-23
 
-**Robustness fixes (M93)** — first batch of fixes from the 2026-11-21 code review.
+**Robustness fixes** — first batch of fixes from the code review.
 
-- **IPC whitelist (FR-IPC-8):** a message from the emulator whose `type` names a built-in object key (`constructor`, `__proto__`, `toString`, …) is now rejected instead of passing as valid or throwing. If handling one line fails, that line is counted as malformed and the rest of the data is still processed.
-- **Debugger crash (FR-DBG-1):** if `lldb-dap` crashes or is killed during F5 debugging, the session now ends cleanly: the emulator stops, the debug toolbar goes away, and the Debug Console says why. Previously this could raise an error in the Extension Host and leave the toolbar running. Stop and Restart behave as before.
-- **Failed launch (FR-DBG-2):** if the rebuild on Restart, or attaching the debugger, fails, the session now ends with an error instead of staying in "launching".
+- **Malformed emulator messages:** a message from the emulator whose type names a built-in object key (`constructor`, `__proto__`, `toString`, …) is now rejected instead of passing as valid or throwing. If handling one line fails, that line is counted as malformed and the rest of the data is still processed.
+- **Debugger crash:** if `lldb-dap` crashes or is killed during F5 debugging, the session now ends cleanly: the emulator stops, the debug toolbar goes away, and the Debug Console says why. Previously this could raise an error in the Extension Host and leave the toolbar running. Stop and Restart behave as before.
+- **Failed debug launch:** if the rebuild on Restart, or attaching the debugger, fails, the session now ends with an error instead of staying in "launching".
 
 ## 0.27.1 — 2026-11-21
 
@@ -80,34 +76,32 @@ Hovering a pin on the Wiring Editor board now describes every wired item the sam
 
 - **README:** no longer says the extension is macOS-only. Requirements, installation (one package per platform, `Ctrl+Shift+P` on Windows), the Debugging and Limitations sections, and the feedback checklist now cover Windows, and a new **Windows** section explains the audio and debugging setup, the toolchain download (what it fetches, its size, where it goes, how to install it later or from local archives), hardware tools and the WinUSB driver (Zadig) for flashing, and what is not verified yet on Windows.
 - **Third-party notices (`LICENSES.md`):** RtAudio, which ships inside the package, is now listed with its licence; the managed Windows toolchain (llvm-mingw, CMake, Ninja) is described as downloaded, not bundled; the `lldb-dap` entry now covers Windows.
-- The bug report form asks for the operating system instead of the macOS version and gives the Windows log location; `examples/README.md` and `CONTRIBUTING.md` explain the Windows setup (including building the native `midi` addon, or skipping it with `--ignore-scripts`).
-- Includes a test fix made after 0.27.0: the CMake-resolution test pins its platform so it cannot time out on the Windows runner.
+- The bug report form asks for the operating system instead of the macOS version and gives the Windows log location; the examples README and `CONTRIBUTING.md` explain the Windows setup (including building the native `midi` addon, or skipping it with `--ignore-scripts`).
 
 ## 0.27.0 — 2026-11-20
 
-**Windows support** *(M77–M84, developed as pre-releases `0.25.0-win.1` … `0.25.0-win.8`, whose entries are kept below)*
+**Windows support** *(developed as the pre-releases `0.25.0-win.1` … `0.25.0-win.8`, whose entries are kept below)*
 
 - **Windows 10/11 x64** is now supported: the emulator builds with clang/MinGW, talks to the extension over TCP loopback, and plays audio through WASAPI (RtAudio). Measured on Windows: 0 xruns, shared-mode latency about 12–16 ms.
 - **Managed toolchain:** on first use the extension can download llvm-mingw (with `lldb-dap`), CMake and Ninja, verified by SHA-256, with consent, progress and recovery; a toolchain you installed yourself always wins.
 - **Debugging on Windows:** F5 attaches `lldb-dap` to the emulator; DWARF breakpoints and variables work; audio switches to the simulated clock while stopped.
 - **Host MIDI bridge** works on Windows (WinMM); the native rebuild is a Node script (`scripts/rebuild-midi-native.mjs`), and the extension is packaged as one VSIX per platform: `darwin-arm64` and `win32-x64`.
-- Fixes: the run session no longer causes an unhandled `forEach` error in VS Code on every F5; LF line endings are enforced on every checkout (`.gitattributes`).
+- Fixes: the run session no longer causes an unhandled `forEach` error in VS Code on every F5; LF line endings are enforced on every checkout.
 - Not verified on hardware: Build & Flash with `dfu-util`/WinUSB on Windows, the MIDI bridge with a physical controller, and ASIO.
-- macOS behaviour is unchanged; no test was removed or weakened (two host-bridge tests that asserted the macOS-only gate were replaced by platform-neutral and Windows tests).
+- macOS behaviour is unchanged.
 
 ## 0.25.1 — 2026-11-17
 
-**AI agent guide** *(M92)*
+**AI agent guide**
 
 - New `DAISY_IDE_AI_GUIDE.md`, shipped with the extension and written for coding agents (Claude Code, Copilot, Codex, Cursor and others): the `ds-ide:` code conventions, `controllers.yaml`, what the emulator supports, and a checklist for adapting an existing effect.
 - **Create New Effect Project** now adds the guide and an `AGENTS.md` that points to it.
 - New command **Daisy IDE: Add AI Guide to Project**: copies the guide into the current project and, for the agent files it finds (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`), appends a one-line pointer to the ones you choose. It never rewrites existing content and a second run changes nothing.
-- A test keeps the guide in step with the product (markers, control kinds, `controllers.yaml` fields and ranges), and the package check fails if the guide is missing from the VSIX.
 - Fix: the Controls and Wiring editors now refresh when the effect source or `controllers.yaml` changes on disk outside the VS Code editor (a coding agent, git, a terminal), instead of keeping the old state until a window reload.
 
 ## 0.25.0 — 2026-11-14
 
-**First public preview** *(M85 to M91)*
+**First public preview**
 
 Daisy IDE lets you write, run and debug Daisy Seed audio effects in VS Code without a board: your effect is compiled for your Mac and runs in an emulator with a scope, virtual pots, buttons, toggles, LEDs and encoders, a MIDI keyboard and monitor, an OLED viewer and a virtual SD card. Building for the real Daisy Seed and flashing it over DFU is there too.
 
@@ -120,69 +114,63 @@ This is a **preview**: it is published as a Marketplace pre-release, runs on **m
 
 ## 0.24.9 — 2026-11-14
 
-**Marketplace readiness** *(FR-MKT-1 to FR-MKT-5, M90)*
+**Marketplace readiness**
 
-- **FR-MKT-1** — The package is flagged as a preview, with a one-sentence description, categories, Daisy-specific keywords (Electro-Smith, libDaisy, DaisySP, MIDI and more) and a dark gallery banner; tests keep the icon at 128 x 128 or larger and the version free of a pre-release suffix.
-- **FR-MKT-2** — Issue forms for bug reports (versions, steps, output, the `crashed with code` lines) and feature requests; `config.yml` points questions to the README.
-- **FR-MKT-3** — `npm run check:published-links` requests, anonymously, every URL the published README contains (the screenshots and relative links as vsce rewrites them) and fails on any that does not answer 200.
-- **FR-MKT-5** — The committed `.pyc` files are untracked and the root clutter is gone.
-- **FR-MKT-4** — The repository is public; its history was scanned and no secrets were found, and the published links all resolve.
+- The package is flagged as a preview, with a one-sentence description, categories, Daisy-specific keywords (Electro-Smith, libDaisy, DaisySP, MIDI and more) and a dark gallery banner.
+- Issue forms for bug reports (versions, steps, output, the `crashed with code` lines) and feature requests; questions are pointed to the README.
+- The repository is public; its history was scanned and no secrets were found, and every link in the published README resolves.
 
 ## 0.24.8 — 2026-11-14
 
-**First-run polish II** *(FR-PRE-1 to FR-PRE-5, M89)*
+**First-run polish II**
 
-- **FR-PRE-1** — Without the Xcode Command Line Tools the emulator build stops with "Xcode Command Line Tools not found. Run `xcode-select --install` and try again." (notification and output channel, no empty Show Problems button). The `lldb-dap` message names the same command.
-- **FR-PRE-2** — The missing Arm toolchain and missing `dfu-util` hints now also appear in the output channel, not only in a notification.
-- **FR-PRE-3** — **Build for Hardware** checks for a `Makefile` first and says "No Makefile in this project. Build for Hardware needs a libDaisy-style project; see Limitations in the README." instead of letting `make` fail.
-- **FR-PRE-4** — **Deploy to Emulator** in a fresh window uses the project's existing build, or says "Nothing built yet. Run Daisy IDE: Run Daisy Effect, or Build for Emulator first." The Scope and Controls Editor now open only after a successful deploy.
-- **FR-PRE-5** — `engines.vscode` is `^1.140.0` (the version the native MIDI addon was built and tested for), matching the README; a test keeps them equal. With the addon unable to load, the on-screen MIDI keyboard keeps working (now covered by a test).
+- Without the Xcode Command Line Tools the emulator build stops with "Xcode Command Line Tools not found. Run `xcode-select --install` and try again." (notification and output channel, no empty Show Problems button). The `lldb-dap` message names the same command.
+- The missing Arm toolchain and missing `dfu-util` hints now also appear in the output channel, not only in a notification.
+- **Build for Hardware** checks for a `Makefile` first and says "No Makefile in this project. Build for Hardware needs a libDaisy-style project; see Limitations in the README." instead of letting `make` fail.
+- **Deploy to Emulator** in a fresh window uses the project's existing build, or says "Nothing built yet. Run Daisy IDE: Run Daisy Effect, or Build for Emulator first." The Scope and Controls Editor now open only after a successful deploy.
+- The extension now requires VS Code 1.140 or later (the version the native MIDI addon was built and tested for), matching the README. With the addon unable to load, the on-screen MIDI keyboard keeps working.
 
 ## 0.24.7 — 2026-11-14
 
-**Licensing** *(FR-LIC-1 to FR-LIC-6, M88)*
+**Licensing**
 
-- **FR-LIC-1** — Daisy IDE is now licensed under the PolyForm Shield License 1.0.0 everywhere: `LICENSE` (the official text plus a `Required Notice:` line), `package.json` and `LICENSES.md`. Before, `LICENSE` said GPL-3.0 while the metadata said MIT.
-- **FR-LIC-2** — A test keeps `LICENSE`, `package.json`, `LICENSES.md`, the README and `CONTRIBUTING.md` in agreement.
-- **FR-LIC-3** — The README's License section says in plain words: use it for anything, what you build is yours, competing with the IDE needs a commercial agreement.
-- **FR-LIC-4** — A "Commercial licence enquiry" issue template is the route for such agreements.
-- **FR-LIC-5** — `CONTRIBUTING.md` sets the terms for contributions.
-- **FR-LIC-6** — The one outside contribution (PR #1, test-only) was settled by the owner's decision; see the M88 milestone note.
+- Daisy IDE is now licensed under the PolyForm Shield License 1.0.0 everywhere: the `LICENSE` file, the package metadata and `LICENSES.md`. Before, `LICENSE` said GPL-3.0 while the metadata said MIT.
+- The README's License section says in plain words: use it for anything, what you build is yours, competing with the IDE needs a commercial agreement.
+- A "Commercial licence enquiry" issue template is the route for such agreements.
+- `CONTRIBUTING.md` sets the terms for contributions.
 
 ## 0.24.6 — 2026-11-13
 
-**README polish** *(FR-DOC-1 to FR-DOC-7, M87)*
+**README polish**
 
-- **FR-DOC-1** — The README opens with what Daisy IDE is, a visible preview notice and the platform scope (macOS, Apple Silicon only).
-- **FR-DOC-2** — Real requirements, split into what the emulator needs (CMake 3.20 or later, Xcode Command Line Tools) and what only hardware needs (Arm toolchain, dfu-util, a board); installation shows the Marketplace pre-release route first. The README said CMake 3.19 while the build needs 3.20; a test now keeps them equal.
-- **FR-DOC-3** — The quick start is built on the examples and **Run Daisy Effect**, with a second path through **Create New Effect Project**; the old Build, Deploy, Start Audio sequence is a note.
-- **FR-DOC-4** — Features and editor sections describe what shipped: Scope and spectrum, input generators, record and replay, the full device set, MIDI, OLED and SD card panels, debugging with **Debug Daisy Effect**, hardware build and flash, and the three settings. A new Examples section links the five examples. The doc-command lint now accepts command titles containing `&`.
-- **FR-DOC-5** — Known issues (the intermittent window close after opening a folder, with what to send; Deploy needing a build from the same session) and Limitations (Apple Silicon only, not cycle-accurate, hardware build needs a `Makefile`, OLED pixels only, encoder click).
-- **FR-DOC-6** — A unit test fails when a README link or image points at a missing file, an image is not under `media/`, or an in-page anchor has no heading. The three README screenshots are refreshed.
-- **FR-DOC-7** — Developer content moved to a new `CONTRIBUTING.md`; the README has a Feedback section pointing at the GitHub issues page and saying what to include.
-- **Chore** — An example's emulated SD card (`examples/**/sdcard/`) is ignored by git and left out of the package.
+- The README opens with what Daisy IDE is, a visible preview notice and the platform scope (macOS, Apple Silicon only).
+- Real requirements, split into what the emulator needs (CMake 3.20 or later, Xcode Command Line Tools) and what only hardware needs (Arm toolchain, dfu-util, a board); installation shows the Marketplace pre-release route first. The README said CMake 3.19 while the build needs 3.20.
+- The quick start is built on the examples and **Run Daisy Effect**, with a second path through **Create New Effect Project**.
+- Features and editor sections describe what shipped: Scope and spectrum, input generators, record and replay, the full device set, MIDI, OLED and SD card panels, debugging with **Debug Daisy Effect**, hardware build and flash, and the three settings. A new Examples section links the five examples.
+- Known issues (the intermittent window close after opening a folder, with what to send; Deploy needing a build from the same session) and Limitations (Apple Silicon only, not cycle-accurate, hardware build needs a `Makefile`, OLED pixels only, encoder click).
+- Developer content moved to a new `CONTRIBUTING.md`; the README has a Feedback section pointing at the GitHub issues page and saying what to include. The three README screenshots are refreshed.
+- An example's emulated SD card (`examples/**/sdcard/`) is ignored by git and left out of the package.
 
 ## 0.24.5 — 2026-11-13
 
-**Example curation** *(FR-EXM-1 to FR-EXM-9, M86)*
+**Example curation**
 
-- **FR-EXM-1** — A project with no DaisySP of its own now builds against the extension's bundled `vendor/DaisySP`; a project's own copy still wins. A plain copy of a DaisySP example no longer fails with `'daisysp.h' file not found`.
-- **FR-EXM-2** — The milestone-named demos are gone. `examples/` holds five meaningfully named, standalone examples, each with a README (what it shows, how to run it, what to try, what you learn): `tremolo-filter` (now also documents breakpoint debugging), `controls-tour`, `midi-synth`, `midi-synth-oled`, `controls-sd-logger`.
-- **FR-EXM-3** — `controls-tour`: pot, button, toggle, LED, RGB LED and encoder in plain libDaisy, each wired to something you can hear or see.
-- **FR-EXM-4 / FR-EXM-5** — `midi-synth` plays a DaisySP oscillator from the MIDI panel's keyboard with Control Change #1 selecting the waveform; `midi-synth-oled` adds an OLED that draws the selected waveform as a pixel shape.
-- **FR-EXM-6** — `controls-sd-logger` logs every control action to `actions.txt` on the SD card, through a lock-free queue so the audio callback never touches the card. The FatFs host shim gains `f_sync`.
-- **FR-EXM-7** — `examples/README.md` lists the examples in learning order, and a unit test fails when an example lacks a README, `CMakeLists.txt`, `controllers.yaml` or a `ds-ide:controls` block, has a milestone-style name, or is missing from the index.
-- **FR-EXM-8** *(fix)* — The emulator now starts in the project folder, so its virtual SD card is `<project>/sdcard/` whichever way VS Code was launched. Before, the card landed in VS Code's working directory (or failed to mount when that was `/`), and the SD viewer, which reads `<project>/sdcard/`, never saw it.
-- **FR-EXM-9** *(fix)* — The SD viewer follows the card: it refreshes about once a second while the card is enabled, re-reads an expanded file whose size changed, always re-reads on Refresh, and a long preview scrolls. Before, a preview was cached on first open and never updated.
+- A project with no DaisySP of its own now builds against the extension's bundled DaisySP; a project's own copy still wins. A plain copy of a DaisySP example no longer fails with `'daisysp.h' file not found`.
+- The milestone-named demos are gone. `examples/` holds five meaningfully named, standalone examples, each with a README (what it shows, how to run it, what to try, what you learn): `tremolo-filter` (now also documents breakpoint debugging), `controls-tour`, `midi-synth`, `midi-synth-oled`, `controls-sd-logger`. An index in `examples/README.md` lists them in learning order.
+- `controls-tour`: pot, button, toggle, LED, RGB LED and encoder in plain libDaisy, each wired to something you can hear or see.
+- `midi-synth` plays a DaisySP oscillator from the MIDI panel's keyboard with Control Change #1 selecting the waveform; `midi-synth-oled` adds an OLED that draws the selected waveform as a pixel shape.
+- `controls-sd-logger` logs every control action to `actions.txt` on the SD card, through a lock-free queue so the audio callback never touches the card. The FatFs host shim gains `f_sync`.
+- Fix: the emulator now starts in the project folder, so its virtual SD card is `<project>/sdcard/` whichever way VS Code was launched. Before, the card landed in VS Code's working directory (or failed to mount when that was `/`), and the SD viewer, which reads `<project>/sdcard/`, never saw it.
+- Fix: the SD viewer follows the card: it refreshes about once a second while the card is enabled, re-reads an expanded file whose size changed, always re-reads on Refresh, and a long preview scrolls. Before, a preview was cached on first open and never updated.
 
 ## 0.24.4 — 2026-11-12
 
-**First-run experience fixes** *(FR-REL-1 to FR-REL-3, M85)*
+**First-run experience fixes**
 
-- **FR-REL-1** — The extension declares `capabilities.untrustedWorkspaces` (`supported: false`) with an explanation, so Restricted Mode shows why Daisy IDE is disabled instead of silently hiding the Controls/Wiring icons. The README quick start tells users to trust the folder.
-- **FR-REL-2** — A missing CMake is detected (`which`, then `/opt/homebrew/bin` and `/usr/local/bin`) and reported as "CMake not found. Install it (brew install cmake) and try again." in the notification and the build output, instead of a bare "Build failed" with an empty Problems list.
-- **FR-REL-3** — The extension activates when a folder containing a Daisy project (`*.cpp`, `src/*.cpp`, `source/*.cpp`) is opened, so Run Daisy Effect and the editor play button are available without first using another Daisy command.
-- Packaging: `darwin-arm64` target, trimmed `.vscodeignore`, third-party notices for node-midi/RtMidi, repository and bugs URLs, Electron pin 43.7.3.
+- The extension declares that it does not support untrusted workspaces, with an explanation, so Restricted Mode shows why Daisy IDE is disabled instead of silently hiding the Controls/Wiring icons. The README quick start tells users to trust the folder.
+- A missing CMake is detected and reported as "CMake not found. Install it (brew install cmake) and try again." in the notification and the build output, instead of a bare "Build failed" with an empty Problems list.
+- The extension activates when a folder containing a Daisy project (`*.cpp`, `src/*.cpp`, `source/*.cpp`) is opened, so Run Daisy Effect and the editor play button are available without first using another Daisy command.
+- Packaging: `darwin-arm64` target, trimmed package contents, third-party notices for node-midi/RtMidi, repository and bugs URLs.
 
 ## 0.25.0-win.8 — 2026-11-20
 

@@ -24,7 +24,7 @@ Nothing stops an internal ID from entering the changelog, and the release protoc
 
 ---
 
-### [ ] docs: Rewrite changelog entries 0.28.0–0.25.1 for end users (FR-REL-1)
+### [x] docs: Rewrite changelog entries 0.28.0–0.25.1 for end users (FR-REL-1)
 
 Entries cite IDs and mix in CI, test and file-path detail.
 
