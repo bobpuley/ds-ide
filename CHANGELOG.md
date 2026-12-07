@@ -3,6 +3,10 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.28.2 — 2026-12-07
+
+The release notes in this file are rewritten for end users: every version now describes what you can notice, in plain language, without internal requirement or milestone codes.
+
 ## 0.28.1 — 2026-12-07
 
 Hovering a pin on the Wiring Editor board now describes every wired item the same way. A pot on D15 shows `ADC0 · Pot` with the ADC0 function highlighted, and buttons, LEDs, toggles, RGB LEDs and encoders show `GPIO · <device type>` with the GPIO function highlighted. OLED pins are unchanged.
