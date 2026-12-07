@@ -3,6 +3,10 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Each entry maps to a sprint milestone.
 
+## 0.28.1 — 2026-12-07
+
+Hovering a pin on the Wiring Editor board now describes every wired item the same way. A pot on D15 shows `ADC0 · Pot` with the ADC0 function highlighted, and buttons, LEDs, toggles, RGB LEDs and encoders show `GPIO · <device type>` with the GPIO function highlighted. OLED pins are unchanged.
+
 ## 0.28.0 — 2026-12-06
 
 **Wiring Editor board view polish (M99)** — the board drawing matches the official Daisy pinout image, every pin explains itself on hover, and the board sits on the editor background in every theme.

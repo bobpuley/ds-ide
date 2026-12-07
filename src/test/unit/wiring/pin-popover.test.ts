@@ -73,6 +73,22 @@ describe('buildPinPopoverModel (FR-WE-15, grouped by peripheral)', () => {
   });
 });
 
+describe('buildPinPopoverModel owner line for hand-wired controls (FR-WE-17)', () => {
+  const d15 = PIN_DEFS.find(d => d.pin === 15)!;
+  it('highlights the ADC chip for a pot', () => {
+    const m = buildPinPopoverModel(d15, { signal: 'ADC0', owner: 'Pot' });
+    expect(m.ownerLine).toBe('ADC0 · Pot');
+    const inUse = m.groups.flatMap(g => g.functions).filter(f => f.inUse).map(f => f.name);
+    expect(inUse).toEqual(['ADC0']);
+  });
+  it('highlights the GPIO chip for a plain GPIO control', () => {
+    const m = buildPinPopoverModel(d15, { signal: 'GPIO', owner: 'Button' });
+    expect(m.ownerLine).toBe('GPIO · Button');
+    const inUse = m.groups.flatMap(g => g.functions).filter(f => f.inUse).map(f => f.name);
+    expect(inUse).toEqual([m.groups[0]!.functions[0]!.name]);
+  });
+});
+
 describe('functionFamily', () => {
   it.each([
     ['USART3_RX', 'UART'], ['UART5_CTS', 'UART'], ['LPUART1_TX', 'UART'],
