@@ -37,7 +37,7 @@ Entries cite IDs and mix in CI, test and file-path detail.
 
 ---
 
-### [ ] docs: Rewrite changelog entries 0.25.0-win.8 – 0.17.0 for end users (FR-REL-1)
+### [x] docs: Rewrite changelog entries 0.25.0-win.8 – 0.17.0 for end users (FR-REL-1)
 
 **Affected files:** `CHANGELOG.md`
 
