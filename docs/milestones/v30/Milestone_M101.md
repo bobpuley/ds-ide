@@ -47,7 +47,7 @@ Entries cite IDs and mix in CI, test and file-path detail.
 
 ---
 
-### [ ] docs: Rewrite changelog entries 0.16.0 – 0.1.0 for end users (FR-REL-1)
+### [x] docs: Rewrite changelog entries 0.16.0 – 0.1.0 for end users (FR-REL-1)
 
 **Affected files:** `CHANGELOG.md`
 

@@ -11,7 +11,7 @@ const changelog = fs.readFileSync(path.join(__dirname, '../../../../CHANGELOG.md
  * `FIRST_UNREWRITTEN` heading is guarded. Set it to null once the whole file is
  * rewritten so the guard covers everything.
  */
-const FIRST_UNREWRITTEN: string | null = '0.16.0';
+const FIRST_UNREWRITTEN: string | null = null;
 
 function internalIds(text: string): string[] {
   return [...text.matchAll(/\b(?:N?FR-[A-Z0-9-]+|M\d+)\b/g)].map(m => m[0]);

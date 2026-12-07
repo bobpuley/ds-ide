@@ -473,718 +473,497 @@ This is a **preview**: it is published as a Marketplace pre-release, runs on **m
 
 ## 0.16.0 — 2026-07-25
 
-**M51 — Host MIDI Bridge Native-Addon ABI Fix** *(FR-DEV-19 — DoD green)*
+**MIDI addon fix for VS Code updates**
 
-- **FR-DEV-19** — Fixes a bug where an ordinary VS Code update (bumping its bundled Electron/Node.js version) silently broke the host MIDI bridge with a `NODE_MODULE_VERSION` mismatch, since `midi`'s native addon (`node_modules/midi/build/Release/midi.node`) was compiled against whatever plain Node.js ran `npm install`, never against Electron's actual ABI. `midi` uses NAN, not N-API, so this can't be fixed by a dependency swap — it needs rebuilding per Electron ABI. Adds `@electron/rebuild` as a devDependency, a `postinstall` step (`scripts/rebuild-midi-native.sh`, macOS-only, never blocks `npm install` on failure) that rebuilds the addon against a pinned target Electron version (`scripts/electron-target-version.txt`, currently `42.0.0` — the version needed for the reported `NODE_MODULE_VERSION 146`), and the same rebuild wired into `npm run package` (hard-fails on a bad rebuild, unlike the lenient postinstall path). `scripts/verify-vsix.sh`'s packaged-addon check is upgraded from "loads under system Node" (a misleading pass — the addon can load fine under system Node while still being wrong for Electron) to `scripts/check-native-abi.js`, which parses the exact `NODE_MODULE_VERSION` a mismatched addon reports and asserts it matches the pinned target's expected ABI. **Known limitation, not fully fixed here:** there is no supported way to auto-detect VS Code's exact bundled Electron version at install time (confirmed via `microsoft/vscode-discussions#768`) — the pinned target version must be bumped manually whenever VS Code's bundled Electron major version changes; `host-bridge.ts`'s existing try/catch degradation (no crash, just "bridge unavailable") remains the fallback if a rebuild is ever skipped, fails, or the pin goes stale.
-
----
+- Fix: an ordinary VS Code update (which bumps its bundled Electron) silently broke the host MIDI bridge with a `NODE_MODULE_VERSION` mismatch. The native `midi` addon is now rebuilt against a pinned Electron version at install and when packaging, and the packaged addon is checked for the right ABI.
+- Known limitation: there is no supported way to detect VS Code's exact Electron version at install time, so the pinned version has to be bumped when VS Code moves to a new Electron major version. If the addon cannot load, the bridge is reported as unavailable instead of crashing.
 
 ## 0.15.2 — 2026-07-25
 
-**M50 — Persist Editor Positions for Encoder, Toggle, and RGB LED** *(FR-CE-3 — DoD green)*
+**Controls Editor remembers encoder, toggle and RGB LED positions**
 
-- **FR-CE-3** — `controllers.yaml` gains three new position-only sections — `encoders:`, `toggles:`, `rgbleds:` — each entry carrying just `id` + an optional `editor_pos`, mirroring the `editor_pos` field/round-trip convention `ControllerDef`/`ButtonDef`/`LedDef` already use for pot/button/led (these three device kinds have no other YAML-configurable fields; their pin/behavior comes entirely from the code annotation convention). `buildControlsConfig()`'s `placements` array now includes all three kinds, and the webview's convention-mode Save handler gained parallel `updatedEncoders`/`updatedToggles`/`updatedRgbLeds` branches. Dragging an encoder, toggle, or RGB LED in the Controls Editor now sticks across saves and panel-visibility round-trips, closing the gap discovered during M48/FR-CE-1 manual testing.
-
----
+- Dragging an encoder, toggle or RGB LED in the Controls Editor now sticks across saves and panel hide/show. Their positions are stored in `controllers.yaml` as `encoders:`, `toggles:` and `rgbleds:` sections, next to the existing pot, button and LED entries. Before, they re-arranged themselves on every render.
 
 ## 0.15.1 — 2026-07-25
 
-**M49 — Controls Editor as Preview Surface (OLED Embedding)** *(FR-CE-2 — DoD green)*
+**OLED preview inside the Controls Editor**
 
-- **FR-CE-2** — The Controls Editor now docks the OLED live view directly above the layout canvas when the `oled` peripheral is enabled, rather than requiring the separate standalone OLED panel to be opened first — both stay visible at once (mockup Variant B, `docs/mockups/m49-oled-embed.html`), instead of a tabbed Layout/Preview split that would hide one behind the other. `EmulatorManager`'s `oledFrame` message is now dual-subscribed: `OledPanel`'s own listener is unchanged, and a second forward in `extension.ts`'s central dispatcher feeds `ControlsViewProvider`. A "↗ Pop out" action in the strip opens today's unchanged standalone `OledPanel` via a shared `showOledPanel()` helper, now also reused by the Wiring Editor's existing View button. Disabling `oled` collapses the strip back to today's exact full-height layout — no command IDs, contribution labels, or panel naming changed.
-
----
+- When the OLED peripheral is enabled, the Controls Editor shows its live view directly above the layout canvas, so both are visible at once. A **↗ Pop out** action opens the standalone OLED panel as before, and the Wiring Editor's View button uses the same panel. Disabling the OLED collapses the strip and the editor returns to its full-height layout.
 
 ## 0.15.0 — 2026-07-25
 
-**M48 — Controls Editor Fix & I/O Monitor UIs** *(FR-CE-1, FR-SD-1, FR-MIDI-1 — all DoD green)*
+**Controls Editor fix, SD card viewer and MIDI send**
 
-- **FR-CE-1** — Fixed the Controls Editor's layout-persistence bug: `onEditorSave` wrote `controllers.yaml` straight to disk via `fs.promises.writeFile`, bypassing VS Code's document model, so `ControlsViewProvider`'s cached `lastEditorCfg`/`lastControlsConfig` never refreshed — the next panel-visibility flush re-sent the stale pre-save snapshot and clobbered the just-saved positions. Manual testing surfaced two further, deeper issues past the original cache-sync fix: `editorLoad()` unconditionally re-rendered via the legacy YAML-editor path even in convention mode, momentarily (and, once the cache-sync fix started firing it right after every save, visibly) stomping the correctly-rendered canvas — canvas rendering now belongs solely to `applyControlsConfig()`, which knows the authoritative `missingBlock` state. And `buildControlsConfig()` was independently called and pushed from six separate, unsequenced triggers (activation, layout save, wirePin/unwirePin, any yaml/cpp save, deploy), so a slower-but-earlier-started refresh could resolve after a faster-but-later one and silently revert a just-saved layout — consolidated into one `computeControlsConfig()`/`refreshControlsView()` path guarded by a monotonic request id.
-- **FR-SD-1** — Adds a read-only SD card content viewer to the Controls Editor: an inline-accordion section below the canvas (mirroring the Wiring Editor's Peripherals section) showing `./sdcard/`'s root-level entries (name, size) when the `sdcard` peripheral is enabled. Refreshes on webview focus and an explicit Refresh action; clicking a `.txt` row lazily requests a size-capped, host-read preview (non-UTF-8 or non-`.txt` files show "preview not available"). Host-side filesystem access stays in `extension.ts`, matching the existing convention that `ControlsViewProvider` only routes messages and never touches the filesystem itself.
-- **FR-MIDI-1** — Adds `MidiUsbHandler::SendMessage()`/`MidiUartHandler::SendMessage()` to the emulator shim: an effect calling either now enqueues a `midiTx` message onto the existing `midi_queue` (M47) alongside inbound `midiRx` telemetry, rather than a second queue. Extends `MidiPanel` with a Program Change selector and Control Change sender alongside the existing virtual keyboard, and unifies the monitor into one bounded-history list showing both Rx and Tx traffic with a direction label/color.
-- Discovered a gap during FR-CE-1's manual testing, deliberately deferred rather than folded in: encoder/toggle/rgbled canvas positions have no persistence mechanism at all (no `editor_pos`-equivalent field anywhere), so they always auto-layout fresh on every render independent of dragging or saving — pot/button/led positions round-trip correctly. Filed as M50.
-- Fixed a pre-existing, unrelated gap surfaced while adding FR-MIDI-1's shim tests: `tests/emulator-safety/run_tests.sh` was missing `midi_event.cpp` from its link sources since M47, so the harness failed to build at all — now also compiles the MIDI shim sources.
-
----
+- Fix: Controls Editor layout changes were lost. A save was followed by a refresh from stale data that overwrote the just-saved positions; the editor also briefly redrew itself from the legacy YAML path after each save. Layout refreshes now run through one ordered path, so the latest save always wins.
+- **SD card viewer:** the Controls Editor has a read-only accordion section below the canvas that lists the root of `./sdcard/` (name and size) when the SD card peripheral is enabled. It refreshes when the view gains focus and on **Refresh**. Clicking a `.txt` file shows a size-capped preview; other files show "preview not available".
+- **MIDI out:** an effect calling `MidiUsbHandler::SendMessage()` or `MidiUartHandler::SendMessage()` now sends messages that appear in the MIDI panel. The panel has a Program Change selector and a Control Change sender next to the virtual keyboard, and one monitor lists both received and sent messages with a direction label and colour.
 
 ## 0.14.4 — 2026-07-22
 
-**M47 — MIDI: TRS & USB** *(FR-DEV-16, FR-DEV-17, FR-DEV-18 — all DoD green)*
+**MIDI over TRS and USB**
 
-- **FR-DEV-16** — `MidiUartHandler` (MIDI TRS) lands as the first peripheral whose runtime data is an *inbound* event stream rather than outbound telemetry — a note played on the virtual keyboard or a host controller must travel extension → emulator → effect. Fixed to USART1 (D13–D14). Introduces the shared MIDI plumbing: a byte-triplet `midiEvent` wire message, a shared `MidiEvent` parser (NoteOn/NoteOff/ControlChange), a mutex-guarded `midi_in_queue` FIFO, and a dedicated `midi_queue` emitting `midiRx` telemetry for the monitor. Also fixed a latent gap this surfaced: `daisy_seed.h` never included `switch3.h`/`rgb_led.h`/`encoder.h`/`fatfs_host.h`/`oled_display.h`, so a real generated project using any of those M44–M46 devices failed to compile despite each shim's own isolated unit tests passing — fixed for all five.
-- **FR-DEV-17** — `MidiUsbHandler` (MIDI USB) lands with mode-dependent footprint resolution: `INTERNAL` (the micro USB connector, modeled as a zero-pin pseudo-bus) and `USB_HS_D` (D29–D30, a real bus — `canonicalBusSignal` extended to recognize the `USB_HS_D_-`/`USB_HS_D_+` schematic names, carefully excluding the unrelated `USB_HS_ID` signal on D0). Unlike OLED, the declared C++ type is mode-invariant; the mode selection lives in the init line instead, so `PeripheralCodegenStrategy.initLines` gained an optional bus/mode parameter.
-- **FR-DEV-18** — A new `MidiPanel` combines an on-screen keyboard (sends notes into the emulator) and a message monitor (renders every `midiRx` event the shim confirms it parsed). `HostMidiBridge` forwards a real controller's messages into the same pipeline, macOS-only, with the native `midi` binding loaded lazily and defensively — a missing/broken addon degrades to inert rather than crashing activation. Generalized the OLED-only "View" button/auto-open trigger into a registry-driven `hasLiveView` flag now that three peripherals use it.
-- Fixed a packaging gap FR-DEV-18's own dependency exposed: `midi` is a native addon esbuild can't inline, but the package script used `vsce package --no-dependencies` and `.vscodeignore` blanket-excluded `node_modules` — together these would have shipped a `.vsix` where the host bridge silently failed to load. Fixed by carving the specific runtime files `midi` needs back into `.vscodeignore` and extending `verify-vsix.sh` to actually `require()` the module from the packaged layout.
-- Fixed two gaps found in manual testing: the Peripherals section rendered a blank pins column for `midiUsb`'s `INTERNAL` mode (zero pins is correct, but indistinguishable from "not connected"), and the board/schematic SVG showed nothing near the micro USB connector at all. Both fixed — the list row falls back to the bus/mode label, and the board's USB port graphic now highlights (with a hover tooltip) whenever a peripheral is enabled with `bus === 'INTERNAL'`.
-
----
+- **MIDI TRS** (`MidiUartHandler`, fixed to USART1 on D13–D14): notes played on the on-screen keyboard or a host controller reach your effect as NoteOn, NoteOff and ControlChange events, and the MIDI monitor shows every message.
+- **MIDI USB** (`MidiUsbHandler`): choose `INTERNAL` (the micro USB connector, which uses no pins) or `USB_HS_D` (D29–D30).
+- **MIDI panel:** an on-screen keyboard that sends notes into the emulator, and a monitor of every message the emulator parsed. A real MIDI controller connected to your Mac is forwarded the same way (macOS only). If the native MIDI addon is missing or broken, the bridge turns itself off instead of crashing, and the on-screen keyboard still works.
+- Fix: a generated project using the toggle, RGB LED, encoder, SD card or OLED failed to compile because `daisy_seed.h` did not include their headers.
+- Fix: the packaged extension would have shipped without the native `midi` addon, so the host bridge would silently fail to load. The addon's runtime files are now included and the package check loads it.
+- Fix: the Peripherals section showed a blank pins column for MIDI USB on `INTERNAL` (it now shows the bus/mode label), and the board drawing showed nothing near the micro USB connector (it is now highlighted with a hover tooltip when a peripheral uses it).
 
 ## 0.14.3 — 2026-07-22
 
-**M46 — OLED Display** *(FR-DEV-14, FR-DEV-15 — all DoD green)*
+**OLED display**
 
-- **FR-DEV-14** — `OledDisplay` (SSD1306) lands as the first bus-attached peripheral with more than one candidate bus (SPI1 or I2C1) and the first whose runtime data is a framebuffer rather than a scalar. The registry's single-bus `bus?: string` field gains a `busChoices?: string[]` sibling; the currently-selected bus is read back from which `declLine()` variant is present in source, the same "source is the source of truth" convention every other peripheral uses. The shim implements pixel primitives only (`Fill`/`DrawPixel`/`Update`) — no `WriteString`/font support, a confirmed scope decision. `Update()` runs on the effect's own thread (not the audio engine's RT callback), so the framebuffer rides a second, dedicated `SpscIpcQueue` rather than the existing one — a 10,000-frame concurrent producer/consumer stress test (plain build + ThreadSanitizer) confirms this ships without perturbing the RT thread.
-- **FR-DEV-15** — A new OLED viewer webview panel renders the captured framebuffer at native 128×64, reporting live frame rate and the peripheral's current bus. Auto-opens on deploy only when OLED is actually enabled (unlike the always-shown Scope panel). The Peripherals section gained a "View" action. Bus-choice *switching* from the UI is deliberately deferred to a follow-up — the underlying capability is built and tested, but the switch action itself is a distinct piece of work.
-- Fixed a latent bug this surfaced: `resolveBusFootprint` scanned every alternate-function mux option a pin's CSV column lists, not just its canonical board-dedicated signal, so a bus's resolved footprint could silently include pins nothing has actually wired to it (I2C1 would have falsely included D13/D14, MIDI TRS's pins per M47).
-- Fixed a gap found in manual testing: wiring a control (e.g. a button) onto a pin an enabled bus peripheral occupies silently succeeded with no warning — FR-DEV-13's reject-with-remedy check only ever ran on the "enable a peripheral" path. `onWirePin` now runs the same conflict check.
-
----
+- The OLED (SSD1306) is the first peripheral that can sit on more than one bus (SPI1 or I2C1); the bus in use is read back from your source. The emulator supports pixel drawing (`Fill`, `DrawPixel`, `Update`); fonts and `WriteString` are not supported.
+- A new OLED viewer panel shows the framebuffer at native 128×64 with the live frame rate and the current bus. It opens on deploy only when the OLED is enabled, and the Peripherals section has a **View** action. Switching the bus from the UI is not available yet.
+- Fix: a bus's pin footprint could include pins nothing is actually wired to it (I2C1 falsely included D13 and D14, the MIDI TRS pins).
+- Fix: wiring a control (for example a button) onto a pin an enabled peripheral occupies used to succeed silently. It is now checked and refused, as when enabling a peripheral.
 
 ## 0.14.2 — 2026-07-22
 
-**M45 — MicroSD & Bus-Peripheral UI** *(FR-DEV-10, FR-DEV-11, FR-DEV-12, FR-DEV-13 — all DoD green)*
+**microSD and bus-peripheral UI**
 
-- **FR-DEV-10** — `sdcard` lands as the first bus-attached, non-instanced device: a registry entry with a `peripheralCodegen` strategy (enabled/disabled, not N-instance like pot's shared array) and an emulator-side FatFS shim (`emulator/shim/src/fatfs_host.cpp`) mapping `f_mount`/`f_open`/`f_read`/`f_write`/`f_lseek`/`f_close` onto a workspace-relative host directory instead of real SD hardware, with path-escape rejection.
-- **FR-DEV-11** — The Wiring Editor gained a dedicated Peripherals section: bus peripherals are enabled/disabled from a checkbox list rather than by clicking a pin. Enabled state persists the same way wired-control topology already does — presence of the peripheral's declaration in the effect source — via a new `peripheral-state.ts`/`peripheral-config.ts` pair living in their own `ds-ide:peripherals:*` marker block, independent of the existing controls block.
-- **FR-DEV-12** — Enabled bus peripherals draw as one collapsed bracket spanning their resolved pins, via a new pure `bus-bracket.ts` reducer — never one label per pin. Hovering a bracket's pin shows a tooltip (pin · signal · owner); clicking the bracket opens a structured popover with the full pin map and a disable action.
-- **FR-DEV-13** — Enabling a peripheral is now checked against every existing occupant (wired controls and other enabled peripherals) before any source edit is made — a colliding action is refused outright, never applied-and-flagged, naming every blocking pin/signal/owner. A colliding peripheral occupant gets a one-click "move to bus X" remedy when a collision-free alternative exists; a hand-wired control blocker never does.
-- Fixed a regression (found in manual testing) where disabling a peripheral left its pins permanently marked as occupied — the DOM class-toggling logic only ever added the "connected" style and never restored the default, replaced with a pure `pin-overlay-state.ts` that recomputes each pin's full desired state from scratch on every update.
-
----
+- **SD card:** an enabled/disabled peripheral with an emulated FatFS (`f_mount`, `f_open`, `f_read`, `f_write`, `f_lseek`, `f_close`) that maps onto a folder in your workspace instead of real hardware. Paths that try to escape that folder are rejected.
+- The Wiring Editor has a **Peripherals** section: enable or disable bus peripherals from a checkbox list instead of clicking a pin. The state is stored in the effect source, in its own peripherals marker block.
+- An enabled peripheral draws as one bracket over its pins instead of a label per pin. Hover a pin for "pin · signal · owner"; click the bracket for the full pin map and a disable action.
+- Enabling a peripheral is checked against every existing occupant (wired controls and other peripherals) before anything is edited. A collision is refused, naming every blocking pin, signal and owner. A colliding peripheral gets a one-click "move to bus X" remedy when a free alternative exists; a hand-wired control blocker never does.
+- Fix: disabling a peripheral left its pins marked as occupied forever.
 
 ## 0.14.1 — 2026-07-21
 
-**M44 — Cheap Trio: Toggle, RGB LED, Encoder** *(FR-DEV-7, FR-DEV-8, FR-DEV-9 — all DoD green)*
+**Toggle, RGB LED and Encoder**
 
-- **FR-DEV-7** — `Switch3` toggle switch: a single-pin, multi-position (0/1/2) digital input — the first device to exercise the registry's `multi-position` primitive. Reports position over the generalised `controlValue` (`tgl<pin>` ids); `ToggleStore` persists it across redeploys like `ButtonStore`.
-- **FR-DEV-8** — `RgbLed`: three PWM channels addressed as one named instance — the first registry entry owning multiple pins. The annotation convention gained an optional `pins=p0,p1,p2` field alongside the always-present primary `pin=`; the Wiring Editor auto-claims the two additional free pins after the one clicked, refusing the action if not enough remain. Colour renders in the Controls Editor as a live colored-dot indicator via a new `rgbLed` IPC message.
-- **FR-DEV-9** — `Encoder`: A/B quadrature pins plus a click pin (click reuses the existing virtual button state directly). Confirms the M43 assumption that delta semantics fit `controlValue {id, value}` without a new message kind — the wire carries an accumulated, wrapped position, and the shim derives each callback's delta by diffing, including across the wraparound boundary. The Controls Editor gained a rotary drag affordance with detents.
-- Fixed a hardcoded `pot|button|led` device-kind whitelist in `wiring-editor-panel.ts` (predating the registry) that silently dropped every new device kind's wiring message; fixed a related bug where a multi-pin device's Wiring Editor display collapsed back to one highlighted pin immediately after being wired, by unifying three drifted inline pin-mapping copies in `extension.ts` into one shared `expandToWiredPins()`.
-
----
+- **Toggle:** a three-position switch (0/1/2) on one pin. Its position survives redeploys.
+- **RGB LED:** three PWM channels addressed as one named instance. The Wiring Editor claims the two extra free pins after the one you clicked, and refuses the action if not enough remain. Its colour shows as a live dot in the Controls Editor.
+- **Encoder:** A/B quadrature pins plus a click pin (the click behaves like a virtual button). The Controls Editor has a rotary drag control with detents; your effect gets the change in position per callback, including across wraparound.
+- Fix: the Wiring Editor silently dropped the wiring of any new device kind because of an old pot/button/LED-only filter.
+- Fix: a multi-pin device collapsed back to one highlighted pin right after being wired.
 
 ## 0.14.0 — 2026-07-21
 
-**M43 — Device Registry & Protocol Foundation** *(FR-DEV-1, FR-DEV-2, FR-DEV-3, FR-DEV-4, FR-DEV-5, FR-DEV-6 — all DoD green)*
+**Device registry and pin table**
 
-- **FR-DEV-3** — `src/devices/pin-table.gen.ts` is generated by `scripts/gen-pin-table.ts` from a tracked copy of the Rev4 pinout CSV (`resources/Daisy_Seed_Rev4_Pinout.csv`), replacing the hand-maintained `PIN_DEFS` literal in `wiring-panel.ts` that had drifted twice before. Pin number, ADC capability and I2C/UART/SPI/SDMMC signal names are all derived from the CSV.
-- **FR-DEV-1** — `pot`/`potSnapshot`/`button`/`buttonSnapshot` collapse into `controlValue {id, value}` and `controlSnapshot {values}` on the emulator IPC wire; device identity now lives in the `id` field rather than the message kind, so a future device adds no new message kind. Outbound validation (`src/ipc/control-values.ts`) rejects an unknown id or non-finite value before anything is sent.
-- **FR-DEV-6** — Extension and emulator exchange a protocol version as the emulator's very first message on connect; a mismatch (or a stale, pre-handshake emulator) rejects deploy with an explicit, actionable error naming both versions and the remedy, before any control message is exchanged.
-- **FR-DEV-2** — `src/devices/registry.ts` is the single source of truth for pot/button/led, replacing three separately-declared `pot|button|led` unions (`controls-convention-parser.ts`, `controls-writer.ts`, `wiring-panel.ts`) and the hardcoded Wiring Editor/Controls Editor palette, popup buttons and per-device CSS, all now generated by enumerating the registry.
-- **FR-DEV-3** — `src/devices/attachment.ts` models `pin`, `pins[]`, `bus` and `connector` attachment kinds; a bus attachment's footprint is derived from the generated pin table on every read rather than cached, and `findConflicts()` reports every pin (or connector) claimed by more than one device, naming each owner.
-- **FR-DEV-4** — Pot's shared contiguous `AdcChannelConfig` array codegen (FR-CODEGEN-1) moves into `src/devices/codegen/pot.ts` as a registry-driven strategy object, preserved exactly; button/led's per-instance `Init()` call is now driven by registry data (`initArgs`) instead of a literal kind check.
-- **FR-DEV-5** — `src/devices/board-bundle.ts` verifies the registry and attachment model can express a board as a named bundle of fixed-pin device instances plus a faceplate graphic — dormant, not exposed in any UI, proven only by its own test.
-
----
+- Pin data (number, ADC capability, I2C/UART/SPI/SDMMC signals) is generated from the official Daisy Seed Rev4 pinout CSV, replacing a hand-maintained table that had drifted twice before.
+- Device definitions live in one registry, so the Wiring Editor, the Controls Editor, the annotation parser and the code writer all agree on which devices exist. Adding a device no longer needs separate edits in each place.
+- Control values travel between the extension and the emulator as one generic message keyed by control id, so new devices need no new message kinds. A value for an unknown id, or a non-finite number, is rejected before it is sent.
+- The emulator announces a protocol version first thing on connect. A mismatch, or a stale emulator from before the handshake, makes deploy fail with a clear message naming both versions and the remedy.
+- The model can describe single pins, pin groups, buses and connectors, and reports every pin or connector claimed by more than one device, naming each owner.
+- Pot code generation (one contiguous `AdcChannelConfig` array) is unchanged.
 
 ## 0.13.4 — 2026-07-05
 
-**M42 — Extension/Tooling Polish** *(FR-QA-EXT-1 through FR-QA-EXT-9 — all DoD green)*
+**Extension and tooling polish**
 
-- **FR-QA-EXT-1** — `esbuild.js` splits into two build configs — extension (`platform: 'node'`, `format: 'cjs'`, `external: ['vscode']`) and webviews (`platform: 'browser'`, `format: 'iife'`) — so the first import added to a webview script no longer risks a Node-platform bundle misresolving it.
-- **FR-QA-EXT-2** — `IpcClient` emits a counted `warning` event on dropped sends and malformed/schema-invalid lines instead of silently no-op'ing; receive-buffer overflow now resynchronizes to the next newline instead of discarding a trailing valid message.
-- **FR-QA-EXT-3** — `runDfuUtil`'s non-zero-exit success path now only fires for dfu-util's known exit-74-after-`:leave` quirk, and only when the success string also confirms it — an arbitrary non-zero exit no longer masquerades as success.
-- **FR-QA-EXT-4** — Unrecognized top-level YAML keys and other unparseable lines now produce a parse error instead of being silently skipped; the scaffolded `controllers.yaml` uses the `controllers:` key the parser actually reads (was `controls: []`).
-- **FR-QA-EXT-5** — `@types/node` pinned to `^18` to match esbuild's `node18` target; `which`/`xcrun` detection switched from `cp.exec` to `cp.execFile`; the knob SVG size/center constants are shared between `knob-math.ts` and `controls-webview.ts` instead of duplicated as literals.
-- **FR-QA-EXT-6** — `package.json` version synced to the CHANGELOG; a marketplace icon asset was added; the unused controls/wiring editor `-light.svg` icon variants (dead — `viewsContainers` only supports one themed icon) were deleted; `ds-ide.*` keybindings are gated behind a new `ds-ide.isDaisyProject` context key.
-- **FR-QA-EXT-7** — `EmulatorManager.build()`/`deploy()` use `fs.promises.mkdir` instead of `mkdirSync`; `dfu-flash`'s `findHardwareBin()` uses `fs.promises.readdir`/`stat`; `ScopePanel.show()` on an already-open panel no longer reassigns `webview.html` (which wiped scope/spectrum trace history) — it reveals the panel and posts the last known status instead.
-- **FR-QA-EXT-8** — `armToolchainPath` is now `"scope": "machine-overridable"` so Settings Sync can't carry one machine's toolchain path onto another; both `armToolchainPath` and `effectSource` gain a `markdownDescription`.
-- **FR-QA-EXT-9** — `daisy-debug`'s label now reads as internal/attach-only; `resolveDebugConfiguration()`'s build+deploy step reports progress via `vscode.window.withProgress`; lldb-dap discovery extends to `which lldb-dap` and versioned Debian/Ubuntu binary names on PATH.
-
----
+- Webview scripts and extension code now build separately, so a new import in a webview can no longer be resolved for the wrong platform.
+- Dropped sends and malformed or invalid emulator messages are counted and reported instead of ignored. An overflowing receive buffer resynchronises at the next newline instead of discarding a trailing valid message.
+- Fix: any non-zero exit of `dfu-util` used to look like a successful flash. Only the known exit-74-after-`:leave` case counts, and only when the success text also appears.
+- Fix: unrecognised top-level keys and unparseable lines in `controllers.yaml` now give an error instead of being skipped. New projects use the `controllers:` key the parser reads (the template had `controls: []`).
+- Fix: re-showing an open Scope panel no longer wipes the scope and spectrum history.
+- Marketplace basics: package version in step with the changelog, an icon, keybindings only inside Daisy projects, and unused icon variants removed.
+- `armToolchainPath` is machine-overridable so Settings Sync cannot carry one machine's path onto another, and both `armToolchainPath` and `effectSource` have descriptions in Settings.
+- The debug configuration is labelled as internal, F5 shows build and deploy progress, and `lldb-dap` is also found via `which` and versioned Debian/Ubuntu names.
+- Build and flash helpers no longer block the extension host on file-system calls.
 
 ## 0.13.3 — 2026-07-05
 
-**M41 — Emulator Code Quality & Hygiene** *(FR-QA-EMU-1 through FR-QA-EMU-8 — all DoD green)*
+**Emulator code quality**
 
-- **FR-QA-EMU-1** — `lastLatencyMs()`'s IPC field is renamed from `measuredMs` to `estimatedMs` (extension host, webview, and narrowing table updated to match) since the reported value is `budget_ms * 2.0`, a synthetic estimate rather than an actual measurement.
-- **FR-QA-EMU-2** — `CoreAudioDevice::Impl` is now owned via `std::unique_ptr<Impl>` instead of a raw `Impl*`; copy constructor/assignment are explicitly deleted, closing a latent double-free-on-copy risk.
-- **FR-QA-EMU-3** — Each `DaisySeed::StartAudio()` overload now nulls the other overload's callback pointer; both pointers are `std::atomic` and re-read once per audio block instead of latching a single overload for the process lifetime; a repeated `StartAudio()` call emits a `start_audio_repeated` warning event.
-- **FR-QA-EMU-4** — `System::Delay(ms)` now computes an absolute deadline up front and sleeps to `min(deadline, now + 1ms)` per iteration, instead of a fixed 1ms-per-iteration loop whose per-call scheduler overshoot compounded once per iteration (measured ~25% drift over a 200ms delay on this machine).
-- **FR-QA-EMU-5** — The `pot`/`potSnapshot` IPC handlers now clamp to `[0, 1]` and reject non-finite (`NaN`/`Inf`) values via a shared `clamp_pot_value()` helper, matching `outputVolume`'s existing clamp behavior.
-- **FR-QA-EMU-6** — `json_get()`'s string-value scanner now translates the standard JSON escape set (`\n \t \r \b \f \" \\ \/`) and decodes `\uXXXX` to UTF-8 (rejecting a malformed escape), instead of dropping the backslash and keeping the literal character that followed it.
-- **FR-QA-EMU-7** — `DaisySeed::PrintLine`'s declaration gains `__attribute__((format(printf, 2, 3)))` so a mismatched format/argument pair is caught at compile time; output now emits `\r\n` to match hardware's UART/USB-CDC logger.
-- **FR-QA-EMU-8** — Shim + runtime sources moved into their own `runtime_shim_obj` CMake object library built at `-O2 -g` (the effect object stays at `-O0 -g` for fast iteration); `-Wextra -Wshadow` added to both targets, with no warnings surfacing across the example effect corpus.
-
----
+- The audio latency value is now reported as an estimate (it is the buffer time doubled), not as a measurement.
+- Fix: copying the CoreAudio device wrapper could free its state twice.
+- Fix: `StartAudio()` with the other callback form, or called more than once, now behaves sensibly: the previous callback is cleared and a repeated call raises a `start_audio_repeated` warning.
+- Fix: `System::Delay(ms)` drifted long (about 25% over a 200 ms delay); it now sleeps to an absolute deadline.
+- Fix: pot values are clamped to [0, 1] and NaN/Inf are rejected, like the output volume.
+- Fix: the emulator's JSON reader now decodes standard escapes and `\uXXXX` instead of dropping the backslash.
+- `PrintLine` format strings are checked at compile time and output ends in `\r\n`, like the hardware logger.
+- The runtime is built at `-O2 -g` while your effect stays at `-O0 -g` for fast iteration; compiler warnings (`-Wextra -Wshadow`) are on with none in the examples.
 
 ## 0.13.2 — 2026-07-05
 
-**M40 — Extension UX & Workspace Safety** *(FR-UX-1 through FR-UX-5 — all DoD green)*
+**Extension UX and workspace safety**
 
-- **FR-UX-1** — `flashToHardware` and `buildForHardware` now require an `OutputChannel` created once in `activate()` and registered in `context.subscriptions`, instead of `flashToHardware` creating a new `"Daisy IDE Flash"` channel (and never disposing it) on every invocation.
-- **FR-UX-2** — `controllers.yaml` validation errors are aggregated into a single warning and deduplicated across saves with an unchanged error set, instead of one toast per error from six-plus call sites. `EmulatorManager.isConnected` (backed by a new `IpcClient.connected` getter that reflects the live socket, not just a retained reference) lets transport commands warn instead of showing a false "started"/"stopped" toast when no emulator is connected. Routine build/deploy success now relies on the status bar (`setStatusBarMessage` for build) instead of an additional toast.
-- **FR-UX-3** — `findEffectSource` rejects a configured `ds-ide.effectSource` path that resolves outside the workspace folder (`EffectSourceOutsideWorkspaceError`), surfaced as an actionable error instead of silently redirecting wiring edits. `makeBlockEdit` now edits each marker pair independently — an already-established block's range is never touched just because a different block is missing — and appending marker blocks to a file that has none now requires a one-time modal confirmation instead of a silent full-file replace.
-- **FR-UX-4** — Every workspace-dependent operation previously hardcoded `workspaceFolders[0]`; a new `src/workspace/active-folder.ts` centralizes project-root resolution (`resolveActiveFolder`, `promptSelectActiveFolder`), and a new `ds-ide.selectActiveFolder` command lets the user choose which folder ds-ide operates on in a multi-root workspace, persisted in `workspaceState`. The save-listener's "in workspace" check now uses `vscode.workspace.getWorkspaceFolder(doc.uri)` instead of a raw `startsWith`, so a sibling directory sharing a path prefix with the active folder no longer false-positives.
-- **FR-UX-5** — Dragging a Controls-webview knob posted a `pot` message per mousemove (~60–120Hz), each one triggering a full `workspaceState` read-modify-write. `PotStore` now keeps a live in-memory cache (so `getSnapshot()` replay always sees the latest value) and debounces the persisted write to ~250ms after the last drag update. A new `src/webview/raf-coalesce.ts` helper coalesces the webview's mousemove handling to at most one DOM update + IPC send per animation frame.
-
----
+- Flashing no longer creates a new, never-disposed output channel on every run.
+- `controllers.yaml` errors are shown as one warning and not repeated while unchanged, instead of one toast per error. Transport commands warn when no emulator is connected instead of showing a false "started" or "stopped". Routine build and deploy success uses the status bar instead of an extra toast.
+- A `ds-ide.effectSource` path that resolves outside the workspace is rejected with an actionable error instead of silently redirecting wiring edits. Each marker block is edited independently, and appending marker blocks to a file that has none now asks for a one-time confirmation instead of replacing the whole file.
+- **Multi-root workspaces:** new command **Select Active Folder** (`ds-ide.selectActiveFolder`) chooses which folder Daisy IDE operates on; the choice is remembered. The save listener's "is this file in the workspace" check no longer matches a sibling folder that shares a path prefix.
+- Dragging a knob no longer writes workspace state on every mouse move (about 60–120 times a second): writes are debounced to about 250 ms after the last update, the live value is always current, and the view updates at most once per animation frame.
 
 ## 0.13.1 — 2026-07-04
 
-**M39 — IPC & Data Validation Hardening** *(FR-IPC-1 through FR-IPC-7 — all DoD green)*
+**IPC and data validation hardening**
 
-- **FR-IPC-1** — `IpcClient.connect()` now carries its own 5s timeout via a guarded `setTimeout`/`clearTimeout`, so an emulator that announces its socket but never accepts the connection causes `deploy()` to reject within a bounded time instead of hanging forever and wedging the deploy lock for the rest of the session.
-- **FR-IPC-2** — IPC messages are now validated against a per-type narrowing table (`src/ipc/narrow.ts`'s `parseIpcMessage`) at the point they're parsed off the socket; malformed or unrecognized messages are logged and dropped rather than forwarded. `scope-panel.ts` and `controls-editor-panel.ts` no longer spread the raw emulator message into webview `postMessage` calls — only whitelisted, type-checked fields are forwarded. The scope webview's status line is now built via DOM APIs (`textContent`/`createElement`) instead of `innerHTML`, and `.toUpperCase()` on an event `kind` is guarded with a `typeof` check.
-- **FR-IPC-3** — `editorSave`'s webview payload is now processed inside a try/catch so a grossly malformed `cfg` (e.g. `{ pots: [{}] }`) surfaces a warning instead of throwing inside the extension host's message handler; serialized `id` fields for pots/buttons/LEDs now pass through `yamlQuote` (previously only labels were quoted), so an id containing `:` or `#` round-trips intact instead of corrupting the YAML.
-- **FR-IPC-4** — `loadControllerConfig()` now distinguishes `ENOENT` (legitimately no config yet) from any other read error (`EACCES`, `EMFILE`, encoding failures): the latter surfaces a warning and marks the session `controllerConfigUnreadable`, and the Controls Editor's save path refuses to write while that flag is set — a transient read glitch can no longer result in silently overwriting the user's real `controllers.yaml` with an empty one.
-- **FR-IPC-5** — The Wiring Editor's wire/unwire handlers now check `vscode.workspace.applyEdit`'s boolean result and surface a visible error without touching either view when it's `false`; a successful edit is followed by `doc.save()` so the Controls view's disk read reflects the same content the Wiring view already shows, instead of disagreeing until a manual save. `makeBlockEdit`'s marker search now treats a duplicated `begin`/`end` marker line as "not found" (falling back to a full-file replacement) instead of silently pairing the wrong range.
-- **FR-IPC-6** — `@ts-nocheck` removed from all three webview scripts; they type-check under a new `tsconfig.webview.json` (`lib: ["ES2022", "DOM"]`) without leaking DOM globals into the Node-side extension host compilation. Knob geometry (`webview/knob-math.ts`), wiring id allocation/validation (`wiring/id-validation.ts`), and wired-pin display-state (`wiring/wired-pin-state.ts`) are now pure, unit-tested modules instead of inline webview logic. Added a shared discriminated-union message protocol (`webview/messages.ts`) imported by both the extension host and webview bundles. `tsc --noEmit` now covers `src/test` (previously excluded), and the ~95 pre-existing type errors that surfaced across unrelated test files were fixed.
-- **FR-IPC-7** — Extracted a `DeployCoordinator` (owning `performDeploy`, `sendPostDeployState`, and status-bar transitions) and a `SessionState` object (owning `sineState`/`audioSourceState`/`activeRecordPath` persistence) out of `activate()`. `ds-ide.buildAndDeploy`, `ds-ide.deploy`, and `ds-ide.debug` now all call `performDeploy({ build, debug })` on the same coordinator instead of each re-implementing the post-deploy state replay sequence, closing the divergence risk between them.
-
----
+- Fix: an emulator that announced its socket but never accepted the connection could hang the deploy forever and block later deploys. Connecting now times out after 5 seconds.
+- Messages from the emulator are checked against a per-type schema; malformed or unknown ones are logged and dropped, and only whitelisted fields reach the webviews. The scope status line is built with DOM APIs instead of `innerHTML`.
+- Fix: a grossly malformed save from the Controls Editor now shows a warning instead of throwing. Ids containing `:` or `#` are now quoted and round-trip through `controllers.yaml` intact.
+- Fix: a read error on `controllers.yaml` other than "no file yet" now warns and blocks saving, so a transient glitch can no longer overwrite your real file with an empty one.
+- Fix: a failed Wiring Editor edit now shows an error and leaves both views untouched, and a successful edit is saved so the Controls Editor sees the same content. A duplicated marker line is treated as "not found" instead of pairing the wrong range.
+- The webview scripts are now type-checked, with shared message types between the extension and the webviews, and geometry, id and pin-state logic moved into tested modules.
+- `ds-ide.buildAndDeploy`, `ds-ide.deploy` and `ds-ide.debug` all share one deploy path, so the post-deploy state replay can no longer diverge between them.
 
 ## 0.13.0 — 2026-07-04
 
-**M38 — Emulator Correctness & Robustness** *(FR-EMU-1 through FR-EMU-8 — all DoD green)*
+**Emulator correctness and robustness**
 
-- **FR-EMU-1** — `SessionPlayer::popBlock()` zero-fills the unread tail when a recorded block is shorter than the requested frame count, instead of leaving stale samples from a previous call in the buffer; `replayStart` now emits a `replay_rate_mismatch` event when the header's `sample_rate`/`block_size` diverge from the engine's current config. Replay of the same `.dsrec` is now bit-for-bit deterministic across runs.
-- **FR-EMU-2** — The scope/spectrum sample budget (`ScopeState::SCOPE_SAMPLES_MAX`) is now derived from `SpscIpcQueue::MAX_MSG` instead of a fixed constant sized for one `rt_buffer_size`; the decimation step scales up with the hardware frame count so message size stays bounded regardless of buffer size. `SpscIpcQueue::push()` truncates (rather than reallocates) any message that still exceeds `MAX_MSG`, counting it via a new `oversize_drops` counter, with a debug assert catching any future regression at the source.
-- **FR-EMU-3** — Every CoreAudio setup `OSStatus` (`EnableIO`, stream format, device selection, buffer-size set) is now checked, failing `start()`/`start_output_only()` cleanly instead of continuing with a half-configured `AudioUnit`. `AudioUnitRender` failures increment an atomic counter surfaced as a `render_error` IPC event alongside xrun reporting; the input hardware's queried sample rate is compared against the engine's configured rate, emitting `sample_rate_mismatch` on divergence.
-- **FR-EMU-4** — `SessionRecorder` write failures (ENOSPC, EIO, ...) now set a `write_error_` flag, stop draining, and are reported via a `record_error` IPC event and `recordStop`'s `record_stopped` status reply, instead of silently producing a truncated `.dsrec` that looks complete.
-- **FR-EMU-5** — `load_wav_file` validates the RIFF/WAVE magic from just the first 12 bytes and enforces a 256 MB size ceiling (via a checked `fstat`) before buffering the rest of the file, so a non-WAV multi-GB file fails immediately with bounded memory use instead of a multi-GB transient allocation.
-- **FR-EMU-6** — `json_get()` now walks the JSON structure instead of substring-searching for `"key":`, so a key literal appearing inside an unrelated field's string value (e.g. a `path` containing `"type":`) can no longer be mistaken for the real key; a new `json_escape()` helper is applied to interpolated output (e.g. exception text) so quotes/backslashes in dynamic content never produce malformed outbound JSON.
-- **FR-EMU-7** — `sample_rate`/`block_size` are now re-read from `g_state` at the top of each outer engine loop iteration; the `config` IPC handler bumps a `config_generation` counter and notifies `mode_cv` (matching `audioDevice`'s existing pattern) so the active mode loop restarts with fresh values — a mid-session `config` update now changes WAV playback rate and FFT bin labeling without requiring a mode toggle.
-- **FR-EMU-8** — `SessionRecorder` gains a destructor that calls `stop()` (so a joinable `drain_thread_` is always joined, never `std::terminate()`s); `main.cpp` installs SIGTERM/SIGINT handlers (an async-signal-safe atomic store) and a dedicated shutdown-watcher thread that flushes/closes any active recording before exiting the process — since the effect's `while(1)` loop is not expected to ever return on its own, this is the only reliable point an IDE-initiated stop (SIGTERM, escalating to SIGKILL) has to finalize an in-progress recording with a clean `END` marker.
-
----
+- Fix: replay of a recording is bit-for-bit deterministic across runs. A short recorded block no longer leaves stale samples, and a `replay_rate_mismatch` event is raised when the recording's sample rate or block size differ from the engine's.
+- Fix: scope and spectrum messages stay within the queue's size limit whatever the buffer size, by scaling the decimation; an oversized message is truncated and counted rather than reallocated.
+- Fix: every CoreAudio setup step is checked, so a failure stops audio cleanly instead of continuing with a half-configured device. Render failures are reported as a `render_error` event, and a mismatch between the hardware and configured sample rate as `sample_rate_mismatch`.
+- Fix: a recording that fails to write (disk full, I/O error) is reported with a `record_error` event and the `record_stopped` status, instead of leaving a truncated file that looks complete.
+- Fix: loading a non-WAV or huge file fails immediately with bounded memory (the header is checked first and there is a 256 MB limit).
+- Fix: the emulator's JSON reader no longer mistakes a key name inside another field's text for the real key, and outgoing messages escape quotes and backslashes in dynamic text.
+- Fix: a mid-session sample-rate or block-size change now takes effect for WAV playback and spectrum labels without toggling the mode.
+- Fix: stopping the emulator (SIGTERM or Ctrl+C) now finalizes an in-progress recording with a proper end marker, and the recorder no longer terminates the process on destruction.
 
 ## 0.12.1 — 2026-07-03
 
-**M37 — Extension/IPC Critical Reliability & Packaging** *(FR-EXT-1, FR-EXT-2, FR-PKG-1, FR-CODEGEN-1 — all DoD green)*
+**Reliability and packaging**
 
-- **FR-EXT-1** — `EmulatorManager.deploy()`'s lock-cleanup promise rejection is now observed, so a failed deploy (missing build, emulator crash, socket timeout) never leaks an `unhandledRejection`; added a project-wide vitest `unhandledRejection` guard (`src/test/setup.ts`).
-- **FR-EXT-2** — `killStalePid` verifies the target PID is actually an `effect_emu` process (via `ps -p <pid> -o comm=`) before signaling, and sends SIGTERM with a short escalation to SIGKILL instead of an immediate SIGKILL; sockets and the pid file live under a per-workspace directory (`os.tmpdir()/ds-ide-<hash>`, keyed by buildDir, with a randomized filename) instead of predictable global `/tmp`; activation cleanup is scoped to that directory only, never a global `/tmp` sweep.
-- **FR-PKG-1** — `emulator/**` sources are now included in the packaged `.vsix` (only `emulator/**/build/**` output is excluded); removed the `images/icon.png` reference from `package.json` since no marketplace icon asset exists yet. Also fixed a packaging-hygiene bug found while verifying this milestone: `vsce` wasn't honoring `.gitignore`, so gitignored directories (`.ds-ide/` build cache, `.idea/`, `mockup/`, etc.) were being bundled into the `.vsix` — added the missing `.vscodeignore` exclusions and `scripts/verify-vsix.sh` as a repeatable packaging smoke test.
-- **FR-CODEGEN-1** — The Wiring Editor now generates the canonical libDaisy pattern (`AdcChannelConfig ds_ide_adc_cfg[N]`, indexed `.InitSingle()` calls, `hardware.adc.Init(ds_ide_adc_cfg, N)`) instead of the non-portable variadic call shape; removed the emulator shim's variadic `Init(Args...)` overload that only existed to make the old generated code compile.
-
----
+- Fix: a failed deploy (missing build, emulator crash, socket timeout) could leak an unhandled promise rejection.
+- Fix: stale-emulator cleanup now checks that the target process really is `effect_emu` before signalling it, and asks it to terminate before force-killing. Sockets and the PID file live in a per-workspace folder with a randomized name instead of predictable global `/tmp` paths, and cleanup only touches that folder.
+- Fix: the packaged extension includes the emulator sources, and build output and local folders (`.ds-ide/`, `.idea/`, `mockup/`) are no longer bundled. A packaging smoke test checks this. The `package.json` no longer points at an icon file that did not exist.
+- The Wiring Editor now generates the canonical libDaisy pattern (`AdcChannelConfig ds_ide_adc_cfg[N]`, indexed `.InitSingle()` calls, `hardware.adc.Init(ds_ide_adc_cfg, N)`) instead of a variadic call that only compiled in the emulator.
 
 ## 0.12.0 — 2026-07-03
 
-**M36 — Emulator RT & Memory Safety Critical Fixes** *(FR-RTS-1 through FR-RTS-5 — all DoD green)*
+**Emulator real-time and memory safety**
 
-- **FR-RTS-1** — `inputBufList` is now sized from the hardware's queried maximum deliverable frame count (`kAudioDevicePropertyBufferFrameSizeRange`), not the requested `bufferSize`; the render callback clamps writes to the allocated capacity as a defense-in-depth backstop.
-- **FR-RTS-2** — RT-callback-visible buffers (`in_interleaved`, `out_interleaved`, `silentInput`, `workOut`) are sized before `AudioOutputUnitStart()` is called instead of being resized afterward while the render callback may already be running.
-- **FR-RTS-3** — Replay audio moved off the RT thread: a dedicated reader thread performs all `.dsrec` file I/O and event parsing into a lock-free SPSC ring; the RT thread only pops pre-decoded blocks via `SessionPlayer::popBlock()` (no syscalls, no mutex, no allocation). WAV playback's `wav_mutex` + `shared_ptr` copy replaced with an atomic pointer swap (`wav_data_ptr` / `wav_data_in_use`), retired only after the engine confirms it has moved on.
-- **FR-RTS-4** — `SessionRecorder::enqueueBlock()` now loads `active_` with `memory_order_acquire`, correctly pairing with `start()`'s release store; ring-buffer slots are pre-allocated once in the constructor instead of being resized in `start()`; an `in_flight_` counter closes the stop/start overlap window so no in-flight block can be silently dropped or misfiled at a session boundary.
-- **FR-RTS-5** — `SessionRecorder::start()` rejects re-entrant calls while already active instead of crashing via a joinable-`std::thread` reassignment; the IPC `recordStart` handler now replies with a `record_error` event on rejection.
-
----
+- Fix: the CoreAudio input buffer is sized from the hardware's real maximum frame count (not the requested buffer size), and the render callback clamps writes to it as a backstop.
+- Fix: audio work buffers are sized before audio starts instead of after, while the callback may already be running.
+- Replay audio no longer does file I/O on the real-time thread: a reader thread decodes recordings ahead of time and the audio thread only takes ready blocks. WAV playback swaps its data without a lock.
+- Fix: the session recorder's start/stop and ring-buffer handling no longer race, so no block is dropped or misfiled at a session boundary.
+- Fix: starting a recording while one is already active is rejected, with a `record_error` event, instead of crashing.
 
 ## 0.11.0 — 2026-06-30
 
-**M35 — Activity Bar Split: Controls and Wiring as Independent Sidebar Views** *(FR-TWE-1 through FR-TWE-6, FR-ICON-1 through FR-ICON-2 — all DoD green)*
+**Controls and Wiring editors as independent sidebar views**
 
-- Two dedicated Activity Bar icons replace the single DS-IDE launcher: knob SVG (`ds-ide-controls`) for the Controls Editor, DIP chip SVG (`ds-ide-wiring`) for the Wiring Editor.
-- Both editors render as `WebviewView` panels in the Primary Sidebar; no editor-area tabs are created.
-- `ControlsViewProvider` and `WiringViewProvider` implement `vscode.WebviewViewProvider`; registered via `registerWebviewViewProvider` with `retainContextWhenHidden: true`.
-- Controls Editor auto-reveals on Build & Deploy via `executeCommand('workbench.view.extension.ds-ide-controls')`.
-- `onDidChangeVisibility → true` flushes last-known state (pot config, wired pins) to the webview, preserving state across sidebar hide/show and window reload.
-- Removed: `ds-ide-sidebar` view container, `ds-ide.launchView` welcome view, `ds-ide.openControlsEditor` and `ds-ide.openWiringEditor` commands.
-- No mutual-exclusion logic; each editor has its own sidebar slot.
-
----
+- Two Activity Bar icons replace the single DS-IDE launcher: a knob for the Controls Editor and a DIP chip for the Wiring Editor. Each opens in the Primary Sidebar; no editor-area tabs are created.
+- The Controls Editor reveals itself on Build & Deploy. Pot configuration and wired pins survive hiding and showing the sidebar, and a window reload.
+- Removed the old DS-IDE sidebar container, its welcome view and the commands to open the two editors.
 
 ## 0.10.0 — 2026-06-29
 
-**M34 — UI Polish: Independent Editors, Always-Visible Audio Settings, Panel Icons** *(FR-SCOPE-1, FR-TWE-1 through FR-TWE-6, FR-ICON-1 through FR-ICON-2 — all DoD green)*
+**UI polish: independent editors, always-visible audio settings, panel icons**
 
-- **FR-SCOPE-1** — Scope panel Audio Settings section is now always visible; removed collapsible toggle, arrow, and JS collapse logic.
-- **FR-TWE-1/2** — Controls Editor and Wiring Editor promoted from sidebar `WebviewView` panels to independent `WebviewPanel` tool windows (`createWebviewPanel`); users can freely reposition, split, and close them.
-- **FR-TWE-3** — Controls Editor auto-opens (or reveals) when deploying to the emulator (Play / Build & Deploy).
-- **FR-TWE-4** — DS-IDE sidebar now shows a minimal welcome view with "Open Controls Editor" and "Open Wiring Editor" buttons (`ds-ide.openControlsEditor` / `ds-ide.openWiringEditor` commands).
-- **FR-TWE-5** — Deleted `collapseSibling` mutual-exclusion hack, `onDidChangeVisibility` subscriptions, `registerWebviewViewProvider` calls, and `CONTROLS_VIEW_ID` / `WIRING_VIEW_ID` constants.
-- **FR-TWE-6** — Panel state (pot positions, wired pins) is retained by the extension host and pushed to a freshly opened panel on reopen, without requiring a redeploy.
-- **FR-ICON-1** — Controls Editor tab shows a circular knob SVG icon (dark + light variants).
-- **FR-ICON-2** — Wiring Editor tab shows a DIP IC package SVG icon (dark + light variants).
-
----
+- The Scope panel's Audio Settings section is always visible; the collapse toggle is gone.
+- The Controls and Wiring editors became independent editor-area panels you can move, split and close, and the Controls Editor opens on Play / Build & Deploy. The sidebar shows a minimal welcome view with **Open Controls Editor** and **Open Wiring Editor**. Panel state is kept and restored when you reopen a panel, without a redeploy. (0.11.0 later moved these into the sidebar.)
+- The Controls Editor tab shows a knob icon and the Wiring Editor tab a DIP IC package icon, each in dark and light variants.
 
 ## 0.9.2 — 2026-06-29
 
-**M33 — Quality Polish** *(FR-QA-1 through FR-QA-20 — all DoD green)*
+**Quality polish**
 
-- **FR-RTS-2** — Pre-size RT working buffers to hardware-clamped frame count after `AudioOutputUnitStart`; first callback on USB devices with 512-frame minimum no longer produces xruns
-- **FR-QA-1** — SPSC queue capacity raised from 32 to 64; `ipc_send` increments `g_state.ipc_queue_drops` on overflow
-- **FR-QA-2** — Shared `src/ipc/narrow.ts` provides `getString`, `getBoolean`, `getNumber` guards; all `as T` casts on `IpcMessage` field accesses eliminated
-- **FR-QA-3** — `sendPostDeployState()` helper consolidates duplicate post-deploy state blocks in `extension.ts`
-- **FR-QA-4** — `SessionPlayer::countBlocks` checks `lseek` return values; corrupted `.dsrec` files produce partial block count with no crash
-- **FR-QA-5** — IPC receive buffer capped at 1 MB; oversized clients are disconnected with a stderr diagnostic
-- **FR-QA-6** — `ipc_server` validates socket path length before `strncpy`; paths ≥ 104 chars log and return early
-- **FR-QA-7** — `decode_pcm32` uses `std::memcpy` for bit reinterpretation (defined behaviour in C++17)
-- **FR-QA-8** — `truncId` injected via constant into the webview JS; no longer re-implemented as a duplicate string
-- **FR-QA-9** — `detectNonPortableSymbol` returns all undefined symbols (was early-exit on first)
-- **FR-QA-10** — Magic numbers replaced with named constants: `SOCKET_TIMEOUT_MS`, `IPC_MAX_BUFFER`, `DAP_TERMINATE_DELAY_MS`, CPU-count parallel jobs
-- **FR-QA-11** — `DsIdeTerminatingAdapter.dispose()` clears the 50 ms terminate timer before disposing the emitter
-- **FR-QA-12** — Pot channel/value, output volume, and audio-source enum validated before `manager.send*` calls
-- **FR-QA-13** — `outputChannel` made required in `debugDeploy`; fallback `createOutputChannel` path removed
-- **FR-QA-14** — Redundant `activationEvents` removed from `package.json`; VS Code ≥ 1.74 infers them from `contributes`
-- **FR-QA-15** — CSP nonce regenerated on each `ScopePanel.show()` call instead of reusing the constructor value
-- **FR-QA-16** — Wire/unwire `WorkspaceEdit` targets only the modified line ranges instead of replacing the entire file
-- **FR-QA-17** — Info message shown once per session when operating on first folder of a multi-root workspace
-- **FR-QA-18** — Single async `findEffectSource()` in `src/commands/find-effect-source.ts` replaces dual sync/async implementations
-- **FR-QA-19** — `s_mach_ns_per_tick` stored in `Impl` struct and set before `AudioOutputUnitStart` (natural publication barrier)
-- **FR-QA-20** — Webview JS extracted to typed TypeScript entry points (`controls-webview.ts`, `scope-webview.ts`, `wiring-webview.ts`); esbuild compiles them as separate bundles; extension injects URIs via `asWebviewUri`
-
----
+- Fix: on USB audio devices with a 512-frame minimum, the first callback no longer produces xruns.
+- The queue between the audio thread and the extension is larger (32 → 64) and counts what it drops on overflow.
+- Fix: a corrupted `.dsrec` recording yields a partial block count instead of crashing; an IPC client that sends more than 1 MB without a newline is disconnected with a diagnostic; a socket path that is too long is logged instead of overflowing a buffer.
+- Fix: WAV decoding of 32-bit PCM is well-defined behaviour in C++17.
+- A build now reports all undefined symbols, not just the first.
+- Pot channel and value, output volume and audio source are validated before being sent to the emulator.
+- Fix: the Scope panel regenerates its security nonce each time it is shown.
+- Wire and unwire now edit only the affected lines, not the whole file.
+- When you work on the first folder of a multi-root workspace, an info message says so once per session.
+- Webview scripts are now typed TypeScript bundles instead of inline code.
+- Fix: a timing value used by the xrun counter is set before audio starts.
+- `activationEvents` that VS Code infers anyway were removed from the manifest.
+- Debug-session helpers no longer need a fallback output channel.
+- A shutdown timer is cleared before its emitter is disposed.
 
 ## 0.9.1 — 2026-06-29
 
-**M32 — Extension & Emulator Correctness** *(FR-PIN-1, FR-EXT-1/2/3/4/5, FR-PKG-1, FR-EMU-1/2/3 — all DoD green)*
+**Extension and emulator correctness**
 
-- **FR-PIN-1** — Fixed `analogIndex` for D28: now correctly returns 11 (`daisy::seed::A11`); extracted `pinToAdcChannel()` as single source of truth in `controls-writer.ts` and the webview JS
-- **FR-EXT-1** — Replaced all synchronous `fs.*Sync` / `cp.execSync` extension-host calls with `fs.promises.*` / promisified `cp.exec` equivalents across `toolchain.ts`, `debug-adapter.ts`, `build.ts`, `manager.ts`, and `extension.ts`
-- **FR-EXT-2** — `deploy()` now returns the in-flight promise on concurrent calls instead of bare `undefined`, preventing false-success races on rapid redeploy
-- **FR-EXT-3** — Added `contributes.configuration` to `package.json` so `ds-ide.effectSource` and `ds-ide.armToolchainPath` appear in the VS Code Settings UI
-- **FR-EXT-4** — Webview `onDidReceiveMessage` and `onDidChangeVisibility` disposables are now stored and disposed in `onDidDispose` handlers in `ControlsViewProvider` and `WiringViewProvider`
-- **FR-EXT-5** — Removed accumulating `mousemove`/`mouseup` document listeners in the controls webview; `clearDocListeners()` is called at the start of each render cycle
-- **FR-PKG-1** — Added `@vscode/vsce` to `devDependencies`; `npm ci && npm run package` succeeds without a globally installed `vsce`
-- **FR-EMU-1** — `parse_wav` validates `total_samples ≤ MAX_WAV_SAMPLES` before `resize`; a `try/catch` in `dispatch` converts unexpected exceptions to error IPC events instead of crashing the emulator
-- **FR-EMU-2** — Removed the redundant `::close(client_fd)` from inside the `send_ipc` lambda; the cleanup block is now the single authoritative close site
-- **FR-EMU-3** — `killStalePid` now polls `process.kill(pid, 0)` (up to 200 ms) after `SIGKILL` before spawning a replacement emulator, eliminating socket/audio-device acquisition races on rapid redeploy
-
----
+- Fix: ADC channel for D28 is now 11 (A11); the mapping lives in one place for the code writer and the webview.
+- The extension no longer blocks on synchronous file-system and shell calls in the toolchain, debug, build and emulator code.
+- Fix: a second deploy while one is running now returns the in-flight deploy instead of "success", avoiding false-success races on rapid redeploy.
+- `ds-ide.effectSource` and `ds-ide.armToolchainPath` now appear in the VS Code Settings UI.
+- Fix: listeners in the Controls and Wiring views are disposed when the view closes, and the Controls view no longer accumulates mouse listeners on every render.
+- `@vscode/vsce` is a dev dependency, so `npm ci && npm run package` works without a globally installed `vsce`.
+- Fix: a WAV with an absurd sample count is rejected before allocating, and an unexpected exception while handling an IPC message becomes an error event instead of crashing the emulator.
+- Fix: the emulator's connection close happened in two places; there is now one.
+- Fix: before starting a replacement emulator, the old process is waited for (up to 200 ms) after SIGKILL, removing races over the socket and audio device on rapid redeploy.
 
 ## 0.9.0 — 2026-06-29
 
-**M31 — Emulator RT-thread Safety** *(FR-RTS-1, FR-RTS-2, FR-RTS-3 — all DoD green)*
+**Real-time safety in the emulator**
 
-- **FR-RTS-1** — Session recorder writes moved off the CoreAudio RT thread. `enqueueBlock()` is a lock-free SPSC push; a dedicated drain thread handles all `::write()`, `flushPending()`, END-marker, and `::close()` calls. The RT callback no longer acquires `recorder_mutex`.
-- **FR-RTS-2** — Heap allocation eliminated from the RT audio callback path. `SpscIpcQueue::MAX_MSG` raised from 16 kB to 81920 bytes (≥ maximum scope message size). `push(const char*)` overload avoids constructing temporary `std::string` for string-literal IPC sends. `build_scope_json` and `build_spectrum_json` write into pre-allocated `std::string&` buffers. FFT working buffers (`fft_work`, `mag_in_buf`, `mag_out_buf`) are pre-allocated in `FftState`; `magnitude_spectrum` is refactored to fill caller-owned buffers.
-- **FR-RTS-3** — `emit_led_change` routes LED messages through `ipc_queue.push()` (SPSC, lock-free) instead of acquiring `send_mutex` and calling `send_ipc` directly, eliminating priority-inversion risk when `Led::Update` / `DaisySeed::SetLed` is called from the audio callback.
-- 57 unit-test assertions across `emulator-safety` and `led-shim` suites, all green.
-
----
+- Session recording no longer writes to disk from the audio thread: a lock-free queue hands blocks to a dedicated drain thread, so the callback never takes the recorder lock.
+- The audio callback no longer allocates memory. IPC messages up to 80 kB are held in the queue without temporaries, and the scope and spectrum JSON and the FFT use buffers allocated up front.
+- LED updates from the audio callback go through the same lock-free queue instead of a mutex, removing a priority-inversion risk when `Led::Update` or `DaisySeed::SetLed` is called there.
 
 ## 0.8.4 — 2026-06-21
 
-**M30 — Extension Quality Polish** *(AC-70–AC-81 green)*
+**Extension quality polish**
 
-- **AC-70** — `safeJson` now escapes `&`, `<`, `>` in JSON-in-HTML data islands (XSS hardening)
-- **AC-71** — Build diagnostics regex handles Windows `C:\...` drive-letter paths
-- **AC-72** — `detectEffectSrc` falls back to `src/` and `source/` subdirectories
-- **AC-73** — Removed dead `WiringPanel` class from `wiring-panel.ts`
-- **AC-74/77** — Module-level singletons moved into `activate()`; `!` assertions eliminated; `deactivate()` is now a no-op (VS Code disposes subscriptions automatically)
-- **AC-75** — Added `icon`, `repository`, `keywords`, `homepage`, and `"Debuggers"` category to `package.json`
-- **AC-76** — Removed `retainContextWhenHidden: true` from both sidebar webview view providers
-- **AC-78** — `extension.test.ts` uses dynamic imports for isolation; brittle `toBe(26)` subscription count replaced with targeted per-registration assertions
-- **AC-79** — Confirmed `localResourceRoots: []` on all three webviews; covered by existing tests
-- **AC-80** — Numeric HTML attributes (`freq`, `amplitude`, `bufferSize`, `wavLoop`) coerced before interpolation in `scope-panel.ts`; corrupted workspace state values fall back to defaults
-- **AC-81** — Added prefix-collision test: `removeInitFromSource('vol')` does not delete `volume.Init(...)` line
-
----
+- Hardened the data embedded in webview pages against HTML injection (`&`, `<`, `>` are escaped).
+- Build diagnostics handle Windows `C:\...` drive-letter paths.
+- The effect source is also found in `src/` and `source/` subdirectories.
+- Removed the unused `WiringPanel` class and moved module-level singletons into `activate()`; `deactivate()` does nothing because VS Code disposes subscriptions itself.
+- Marketplace metadata: icon, repository, keywords, homepage and the "Debuggers" category.
+- The sidebar views no longer retain their context when hidden.
+- Numeric values in the scope panel's HTML (frequency, amplitude, buffer size, WAV loop) are coerced before use, and corrupted saved state falls back to defaults.
+- Fix: removing an init line for `vol` no longer deletes the line for `volume`.
 
 ## 0.8.3 — 2026-06-21
 
-**M29 — Extension Runtime Reliability** *(AC-62–AC-69 green)*
+**Extension runtime reliability**
 
-- **IPC buffer overflow protection (FR-EQ-1)** — `IpcClient.onData` now caps `this.partial` at 1 MB; if exceeded, the buffer is cleared and an `'error'` event is emitted, preventing unbounded memory growth from a misbehaving emulator.
-- **Deploy concurrency guard (FR-EQ-2)** — `EmulatorManager.deploy()` holds a `deployLock` promise; a second concurrent call returns early without spawning a second process.
-- **Fail-fast deploy return value (FR-EQ-3)** — `deployToEmulator` returns `Promise<boolean>`; callers skip all post-deploy IPC calls and reset the status bar to "stopped" on failure.
-- **Output channels created once (FR-EQ-4)** — Three named channels (`'Daisy IDE Build'`, `'Daisy IDE Emulator'`, `'Daisy IDE Hardware Build'`) are created during `activate()`, added to `context.subscriptions`, and passed to all command handlers — no more per-invocation channel creation.
-- **Async activation path (FR-EQ-5)** — `findEffectSource`, `loadControllerConfig`, and `buildControlsConfig` now use `fs.promises.*`; `initViewsFromProject` is called fire-and-forget so `activate()` returns synchronously; `onDidSaveTextDocument` performs a synchronous path check before any I/O.
-- **Debug session listener cleanup (FR-EQ-6)** — Disposables from `vscode.debug.onDidStartDebugSession` and `vscode.debug.onDidTerminateDebugSession` are now pushed to `context.subscriptions`.
-- **ScopePanel listener leak fixed (FR-EQ-7)** — Manager `'message'` handler stored as `_onManagerMessage` private field; `dispose()` calls `manager.off('message', this._onManagerMessage)` to prevent listener accumulation.
-- **Controls-writer edge-case tests (FR-EQ-8)** — Four new tests: init-block insertion position when decl block is present but init block absent; multi-control line preservation on remove; 3→2 pot adc.Init regeneration; duplicate-ID annotation cleanup.
-- 22 new unit tests across ipc-client, manager, extension, scope-panel, and controls-writer.
-
----
+- A receive buffer over 1 MB from the emulator is cleared with an error event instead of growing without bound.
+- A second deploy while one is running returns early instead of starting another emulator.
+- A failed deploy skips all post-deploy messages and resets the status bar to "stopped".
+- The three output channels (Build, Emulator, Hardware Build) are created once at activation instead of per command.
+- Activation no longer blocks on file reads; the views are initialised in the background, and saves are filtered by path before any I/O.
+- Debug-session listeners are disposed with the extension, and the Scope panel stops listening to the emulator when it closes.
 
 ## 0.8.2 — 2026-06-21
 
-**M28 — Webview Security Hardening** *(AC-60, AC-61 green)*
+**Webview security hardening**
 
-- **CSP nonce on all three webviews (FR-ES-1)** — `ScopePanel`, `ControlsViewProvider`, and `WiringViewProvider`/`WiringPanel` now generate a per-instance `crypto.randomBytes(16)` nonce; each webview HTML carries a `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline';">` tag and every `<script>` block bears a matching `nonce` attribute. `localResourceRoots: []` is set on all `WebviewPanel`/`WebviewView` options that load no file-system resources.
-- **Host-side message validation (FR-ES-2)** — Incoming webview messages are validated before any side-effecting operation: `wirePin`/`unwirePin` check `pinNumber` (finite integer 0–31), `deviceType` (`'pot' | 'button' | 'led'`), and `id` (regex `^[a-zA-Z_][a-zA-Z0-9_]*$`); `editorSave` round-trips the received `cfg` through `serializeControllerConfig` → `parseControllerConfig` before calling `onEditorSave`; `audioSource` validates `sampleRate` ∈ `[8000, 22050, 44100, 48000]` and `bufferSize` ∈ `[64, 128, 256, 512]`. Invalid messages are dropped silently.
-- 23 new unit tests (FR-ES-1 CSP/nonce/localResourceRoots assertions across all three providers; FR-ES-2 boundary and rejection scenarios)
-
----
+- All three webviews (Scope, Controls, Wiring) use a Content-Security-Policy with a per-instance nonce, and load no local file-system resources.
+- The extension validates messages from the webviews before acting on them: pin number (integer 0–31), device type (pot / button / LED) and id (a C++ identifier) for wire and unwire; the saved Controls config is re-parsed before it is written; audio source sample rate (8000, 22050, 44100, 48000) and buffer size (64, 128, 256, 512). Invalid messages are dropped silently.
 
 ## 0.8.1 — 2026-06-21
 
-**Showcase + bug fixes**
+**Showcase and bug fixes**
 
-- **Tremolo-filter showcase** (`examples/showcases/tremolo-filter/`): new end-to-end showcase effect — sine LFO tremolo + DaisySP `Svf` resonant filter, 4 pots (Rate/Depth/Cutoff/Resonance), toggle bypass button, beat LED that blinks in sync with the LFO; designed to demonstrate the full ds-ide workflow to evaluators
-- **Fix: LED updates not reaching the Controls Editor** — `type: 'led'` IPC messages from the emulator were routed only to the Scope Panel webview; the Controls Editor webview had `applyLed()` wired up but no path to call it; added `postLed()` to `ControlsViewProvider` and wired it in `extension.ts`
-- **Fix: Controls Editor stuck in design mode after stop + start** — `lastKnownRunning` in `EmulatorManager` was a closure-local variable; `sendTransport('stop')` never reset it, so the synthesised `running:true` event was suppressed on the next start; promoted to a class field and reset on `sendTransport('stop')`
-
----
+- New showcase effect `tremolo-filter`: a sine LFO tremolo plus a DaisySP `Svf` resonant filter, with four pots (Rate, Depth, Cutoff, Resonance), a bypass toggle button and a beat LED that blinks with the LFO.
+- Fix: LED updates did not reach the Controls Editor; they were only sent to the Scope panel.
+- Fix: after Stop and Start, the Controls Editor stayed greyed out because the "running" event was suppressed. It now resets when you stop.
 
 ## 0.8.0 — 2026-06-21
 
-**M27 — Controls Editor UI Polish & View Exclusivity** *(AC-58 green; AC-59 best-effort)*
+**Controls Editor polish**
 
-- **Compact convention-mode cards (AC-58/FR-CE-10):** `buildConventionCard()` redesigned — kind badge and pin label removed from handle; handle now shows `title` tooltip with `"Kind · pin N"`; IDs > 15 chars truncated with `…` (full ID in span title); `.ctrl-body` vertically centered; button body is a square raised pad with `box-shadow: 0 3px 0 #111` (pressed state collapses shadow + `translateY(3px)`); LED body reduced to dot only; toggle-mode buttons latch visually after mouseup; convention cards have `minWidth: 90px`
-- **View exclusivity (FR-VW-1):** `onDidChangeVisibility` wired in both providers; when Controls Editor expands and Wiring Editor is open, a three-step command sequence (focus sibling → `workbench.action.collapseSection` → refocus self) attempts to collapse the sibling; symmetric for Wiring Editor; re-entry guard prevents infinite loops. **Known limitation:** VS Code exposes no public API to programmatically collapse a `WebviewView` section — the workaround is best-effort and may not fire reliably in all VS Code builds.
-
----
+- Compact Controls cards: no kind badge or pin label (the handle's tooltip shows "Kind · pin N"), ids over 15 characters are truncated with … (full id on hover), bodies are vertically centred, the button is a square raised pad that presses down, and the LED is just a dot. A toggle-mode button stays visually latched after you release the mouse, and cards have a minimum width of 90 px.
+- When one of the Controls and Wiring views is expanded, the other is asked to collapse. Known limitation: VS Code has no public API to collapse a sidebar section, so this is best-effort and may not fire reliably in every build.
 
 ## 0.7.0 — 2026-06-21
 
-**M26 — View State Initialization & Pinout Accuracy** *(AC-55–AC-57 green)*
+**View initialisation and pinout accuracy**
 
-- **Controls Editor init on project open (AC-55/FR-CE-9):** `activate()` now calls `initViewsFromProject()` immediately — parses `ds-ide:controls` block and `controllers.yaml`, pushes `controlsConfig` to the Controls Editor webview without requiring deployment
-- **Wiring Editor init on project open (AC-56/FR-WE-11):** Same `initViewsFromProject()` call parses the `ds-ide:controls` block and pushes `wiredPins` to the Wiring Editor SVG on extension activation
-- **File-save refresh (AC-55/AC-56):** `onDidSaveTextDocument` watcher registered at activation; saving the effect C++ source or `controllers.yaml` re-parses and pushes updated state to both views within ~1 second
-- **Pinout accuracy (AC-57/FR-WE-12):** `PIN_DEFS` rebuilt to match `Seed_pinout.csv` exactly — left side rows 0–14 = D0→D14 (USB at top), rows 15–19 = NC audio/AGND; right side rows 0–19 = GND, VIN, 3V3D, D30, D29, A11/D28, D27, D26, A10/D25…A0/D15, +3V3A; D28 correctly carries A11/ADC, D26 is non-ADC; `adcChannelFromPin` updated (D15–D25 → ch0–10, D28 → ch11)
-
----
+- The Controls and Wiring editors fill in as soon as you open a project, without deploying. Saving the effect source or `controllers.yaml` refreshes both within about a second.
+- The pinout now matches `Seed_pinout.csv` exactly: D0–D14 down the left (USB at top), D30…D15 and the power pins down the right. D28 correctly carries A11 / ADC and D26 has no ADC; ADC channels follow (D15–D25 → ch0–10, D28 → ch11).
 
 ## 0.6.0 — 2026-06-21
 
-**M25 — Emulator Runtime Safety & Code Quality** *(AC-38–AC-54 green)*
+**Emulator runtime safety and code quality**
 
-- **RT thread safety (AC-38/39/40):** `in_interleaved`/`out_interleaved` promoted to pre-allocated `Impl` members; all audio-engine IPC sends routed through a lock-free SPSC queue drained by a dedicated non-RT thread; `ScopeState::accumulate` hard-capped at 65536 samples to prevent RT heap reallocation
-- **Allocation safety (AC-41):** `CoreAudioDevice::start()` checks each `malloc` return; on null calls `stop()` and returns false before any `AudioUnitRender`
-- **WAV parsing (AC-42/52):** `parse_wav` rejects `bits == 0` before `total_samples` division; `rd_u16`, `decode_pcm24` cast bytes to `uint32_t` before shifting to eliminate integer-promotion UB
-- **IPC reliability (AC-43/44/45):** `sampleRate` validated in `[100, 384000]`, `blockSize` in `[1, 65536]` with IPC error events on rejection; `json_get` adds nesting-depth limit (8) and escaped-quote handling; all `stof`/`stoi` calls wrapped in try/catch with stderr warnings; `::send()` return checked — client fd closed and flagged on error
-- **Session correctness (AC-46/47):** `recorder_mutex` held across `active()` + `enqueuePot/enqueueButton` in `dispatch()` eliminating TOCTOU; `lseek` return checked in `nextBlock` and `open()`; `block_size > 65536` rejected in `open()`
-- **GPIO aliasing (AC-48):** `canonical_gpio_index(port*32+pin)` replaces bare `pin.pin`; `Switch`/`Led` shims updated; `kNumGpioPins` expanded to 64 — A6–A11 no longer alias D0–D5
-- **Build quality (AC-49):** `ASAN` and `TSAN` opt-in CMake options with mutual-exclusivity guard and `message(FATAL_ERROR)` on conflict
-- **Low-severity quality (AC-50–54):** Redundant `delete impl_` removed from destructor; `AudioOutputUnitStop` drain guarantee documented; `mach_timebase_info` return checked with 1.0 fallback; `run_simulated` silent loop subtracts elapsed execution time from sleep
-- **New:** `tests/emulator-safety/` — 50 unit assertions covering all testable ACs (all green)
-
----
+- Audio thread: buffers are allocated up front, and everything the engine sends goes through a lock-free queue drained by a separate thread, so the audio callback can no longer allocate or block on the socket. The scope accumulator is capped at 65536 samples to prevent reallocation on the audio thread.
+- A failed allocation in CoreAudio start stops cleanly before any render call.
+- WAV parsing rejects zero bit depth and no longer relies on integer-promotion behaviour.
+- IPC: sample rate must be within 100–384000 and block size within 1–65536 (errors are sent back); nested JSON is limited to depth 8 and escaped quotes are handled; every number parse is guarded and logged; a failed send closes the client.
+- Recording and replay: no race between checking whether a recording is active and enqueueing pot or button events, `lseek` results are checked, and block sizes above 65536 are rejected.
+- GPIO: A6–A11 no longer alias D0–D5 (the emulator tracks 64 pins).
+- ASan and TSan are opt-in CMake options and cannot be combined.
+- Smaller items: a redundant `delete` removed from the destructor, the drain guarantee of `AudioOutputUnitStop` documented, `mach_timebase_info` checked with a 1.0 fallback, and the silent simulated loop subtracts its own execution time from its sleep.
+- New emulator safety test suite (50 assertions, all green).
 
 ## 0.5.1 — 2026-06-20
 
-**M24 — Init Block Code Generation** *(AC-37 green)*
+**Init-block code generation**
 
-- Wiring Editor now writes and maintains a `// ds-ide:controls:init:begin` … `// ds-ide:controls:init:end` block alongside the declaration block in the effect source
-- Adding a pot inserts `<varname>.InitSingle(daisy::seed::A<n>)` and regenerates the aggregate `hardware.adc.Init(<cfgs>, <count>)` call; pot configs are listed in insertion order to preserve ADC channel mapping
-- Adding a button inserts `<varname>.Init(daisy::seed::D<pin>, hardware.AudioCallbackRate())`
-- Adding an LED inserts `<varname>.Init(daisy::seed::D<pin>, false)`
-- Removing any device deletes its init line; removing a pot regenerates `hardware.adc.Init()` or removes it when no pots remain
-- Init block is created if absent (inserted after `// ds-ide:controls:end`); existing block is never duplicated
-- All writes are VS Code `WorkspaceEdit` (fully undoable)
-- Wiring Editor SVG updates live via `postMessage` after each pin assignment/removal (fix for sidebar `WebviewView` visibility timing)
-- Emulator shim extended: `daisy::seed::D0`–`D30` pin constants added; `DaisySeed::AudioCallbackRate()` added; `AdcHandle::Init` variadic overload added for generated `hardware.adc.Init(cfg1, cfg2, n)` pattern
-
----
+- The Wiring Editor now also writes and maintains a `// ds-ide:controls:init:begin` … `// ds-ide:controls:init:end` block next to the declaration block in your effect source.
+- Adding a pot inserts `<name>.InitSingle(daisy::seed::A<n>)` and rewrites the aggregate `hardware.adc.Init(<cfgs>, <count>)` call; configs are listed in insertion order so ADC channel mapping is preserved. Adding a button inserts `<name>.Init(daisy::seed::D<pin>, hardware.AudioCallbackRate())` and an LED `<name>.Init(daisy::seed::D<pin>, false)`.
+- Removing a device removes its init line; removing a pot regenerates `hardware.adc.Init()`, or removes it when no pots remain. The block is created after `// ds-ide:controls:end` if absent and is never duplicated.
+- All writes are VS Code edits, so they can be undone. The Wiring Editor updates live after every assignment or removal.
+- The emulator gains the `daisy::seed::D0`–`D30` pin constants, `DaisySeed::AudioCallbackRate()` and a variadic `AdcHandle::Init` for the generated pattern.
 
 ## 0.5.0 — 2026-06-20
 
-**M23 — Effect Project Wizard** *(AC-36 green)*
+**Effect project wizard**
 
-- New command `ds-ide: Create New Effect Project` scaffolds a ready-to-use ds-ide effect project from scratch
-- Prompts for a project name (validated as a valid C++ identifier) and a destination folder
-- Writes four files: `<name>.cpp` (with `// ds-ide:controls:begin/end` block and `AudioCallback` skeleton), `CMakeLists.txt` (emulator build placeholder), `controllers.yaml` (empty controls list), and `README.md` (getting-started instructions)
-- Opens the newly created folder in VS Code automatically
-- Invalid names (empty, starting with a digit, containing spaces) are rejected inline before any files are written
-
----
+- New command **Create New Effect Project** scaffolds a ready-to-use project: it asks for a name (validated as a C++ identifier; empty names, names starting with a digit and names with spaces are rejected before anything is written) and a destination folder.
+- It writes `<name>.cpp` (with a `// ds-ide:controls:begin/end` block and an `AudioCallback` skeleton), `CMakeLists.txt`, `controllers.yaml` (empty controls list) and a getting-started `README.md`, then opens the folder in VS Code.
 
 ## 0.4.3 — 2026-06-20
 
-**M22 — Secondary Sidebar Panels** *(AC-34, AC-35 green)*
+**Controls and Wiring editors in the sidebar**
 
-- Controls Editor moved from the floating Daisy Scope `WebviewPanel` into a persistent `WebviewView` in the new **DS-IDE** Activity Bar sidebar (always visible, no command needed)
-- Wiring Editor converted from a floating `WebviewPanel` to a persistent `WebviewView` in the same sidebar; `ds-ide: Open Wiring Editor` now reveals/focuses the view rather than creating a new floating panel
-- Both views use `retainContextWhenHidden: true` so state is preserved across sidebar hide/show cycles
-- Fixed running-state inference: the manager now synthesises a `status:{running:true}` event from the first scope/spectrum message after `running:false`, so the Controls Editor bodies and Scope panel header correctly update to "▶ Running" (the emulator protocol sends audio data without an explicit acknowledgment)
-- Fixed convention-mode save: "Save controllers.yaml" now synthesises yaml entries from the detected source-code controls when `controllers.yaml` is absent or empty, rather than writing empty arrays
-
----
+- The Controls Editor moved out of the Daisy Scope panel into a persistent view in a new **DS-IDE** Activity Bar sidebar, always visible with no command needed. The Wiring Editor became a persistent view in the same sidebar; **Open Wiring Editor** now reveals and focuses it instead of creating a floating panel. Both keep their state when the sidebar is hidden and shown.
+- Fix: the Controls Editor and the Scope header now switch to "▶ Running" correctly, by inferring the running state from the first scope or spectrum message after the emulator was stopped.
+- Fix: **Save controllers.yaml** in convention mode now writes entries derived from the controls found in your source when `controllers.yaml` is missing or empty, instead of writing empty lists.
 
 ## 0.4.2 — 2026-06-20
 
-**M21 — VS Code Run Command Integration** *(AC-32, AC-33 green)*
+**F5 / Ctrl+F5 run commands**
 
-- Pressing **F5** with a `ds-ide` launch configuration now triggers the full build→deploy→attach flow: the emulator is stopped (if running), the effect is built, deployed, and `lldb-dap` attaches — Debug toolbar appears
-- Pressing **Ctrl+F5** (Start Without Debugging) triggers build→deploy without attaching lldb; emulator runs freely, no Debug toolbar
-- Build failure surfaces in the Output panel and aborts deploy/attach (no broken session)
-- Default `launch.json` snippet (`DS-IDE: Build, Deploy & Debug`) is offered automatically when adding a debug configuration for the `ds-ide` type
-- Implemented via `DaisyRunConfigurationProvider` (new `src/debug/run-config-provider.ts`) + `DsIdeDebugAdapterDescriptorFactory` providing an inline terminating adapter so VS Code's descriptor pre-check passes
-- Added explicit `onDebugResolve:ds-ide` activation event to ensure the extension is active before VS Code attempts the descriptor check on first F5 press
-
----
+- **F5** with a `ds-ide` launch configuration builds, deploys and attaches `lldb-dap` (the Debug toolbar appears), stopping a running emulator first. **Ctrl+F5** builds and deploys without attaching. A failed build shows in the Output panel and aborts the deploy and attach.
+- A default `launch.json` snippet (**DS-IDE: Build, Deploy & Debug**) is offered when you add a configuration for the `ds-ide` type, and the extension activates on the first F5.
 
 ## 0.4.1 — 2026-06-20
 
-**M20 — Controls Editor single-mode handle UX** *(AC-24, AC-25 green; AC-18 retired)*
+**Controls Editor single-mode handle UX**
 
-- Controls Editor redesigned from two-mode (Design / Run toggle) to single-mode handle UX (D19): each control card has a **drag handle ⠿** always available for rearrangement, and a **live body** (pot knob, button, LED) gated on emulator audio state (AC-24)
-- Control bodies are grayed-out (`opacity: 0.35`, `pointer-events: none`) when audio is stopped, and become fully interactive when audio is running — no explicit mode switch required
-- CE body state activates optimistically on **Start Audio** click and deactivates on **Stop Audio** click (mirrors T19-2 button behaviour); corrected by emulator `status` message
-- Pot controls rendered as **rotary SVG knobs** (52×52 px, 270° range, teal `#4ec9b0` arc + dot indicator) replacing the previous slider; **vertical drag** (up = increase, down = decrease) at 100 px per unit (AC-25)
-- Knob L&F matches Wiring Editor palette (dark background, teal accent, monospace value readout)
-- `switchTab('editor')` re-applies current emulator state when the Controls Editor tab is opened
-- AC-18 (D18 two-mode panel) explicitly retired; replaced by AC-24
-
----
+- The two-mode Design / Run toggle is gone. Each control card has a drag handle ⠿ for rearranging, always available, and a live body (pot knob, button or LED) that is greyed out and inert while audio is stopped, and active while it runs. State changes on Start Audio / Stop Audio and is corrected by the emulator's status.
+- Pots are rotary SVG knobs (270° range, teal arc and dot) replacing the slider, dragged vertically (up increases), at 100 px per unit. The look matches the Wiring Editor palette.
+- Opening the Controls Editor tab re-applies the current emulator state.
 
 ## 0.4.0 — 2026-06-20
 
-**M19 — UX polish & command improvements** *(AC-26…AC-31 green)*
+**UX polish and command improvements**
 
-- New `ds-ide.buildAndDeploy` command executes build-for-emulator then deploy sequentially; deploy is skipped on build failure (AC-26)
-- Scope view header now has **Start Audio ▶** and **Stop Audio ■** toolbar buttons; state reflects emulator running/stopped; buttons update optimistically on click (AC-27)
-- Session recording button labels simplified to glyph-only `●` / `■` (removed "Record" / "Stop" text) (AC-28)
-- Wiring Editor assigned-pin ID labels repositioned to the connector-zone midpoint (x=126 left, x=434 right, y=cy−7) — no longer overlapping the pin circle (AC-29)
-- Micro USB port trapezoid indicator added to the top of the Daisy Seed SVG diagram for board-orientation reference (AC-30)
-- Duplicate xrun-display elements removed from the Emulator section body; xruns counter shown only in the Scope header status line (AC-31)
-- `buildForEmulator` now returns `Promise<boolean>` for correct chaining
-- TypeScript: early-return paths in `build.ts` now return `false` instead of `undefined`
-
----
+- New command **Build & Deploy** builds for the emulator and then deploys; deploy is skipped when the build fails.
+- The Scope header has **Start Audio ▶** and **Stop Audio ■** buttons that follow the emulator's running state and update immediately on click.
+- Recording buttons are glyph-only (● / ■).
+- Wiring Editor: assigned-pin id labels moved to the middle of the connector zone so they no longer overlap the pin circle, and a micro-USB trapezoid at the top of the board shows its orientation.
+- The duplicate xrun display was removed from the Emulator section; the counter shows only in the Scope header.
 
 ## 0.3.3 — 2026-06-19
 
-**M18 — Wiring Editor: Daisy Seed pinout SVG with click-to-assign** *(AC-19, AC-23 green)*
+**Wiring Editor**
 
-- New `ds-ide.openWiringEditor` command opens a VS Code webview panel showing the full Daisy Seed 40-pin layout
-- Click any unassigned pin to open a device-selection popup (Pot / Button / LED) with a non-ADC warning badge when appropriate
-- Click an assigned pin to view its device type and id, with a Remove button
-- Wiring writes / removes C++ declarations in the `// ds-ide:controls` block via undoable `WorkspaceEdit`
-- Wiring Editor and Controls Editor stay in sync: assigning or removing a pin updates both panels
-- New module `controls-writer.ts` (pure, no VS Code deps) — `insertIntoSource` / `removeFromSource`
-
----
+- New command **Open Wiring Editor** shows the full Daisy Seed 40-pin layout in a webview panel. Click a free pin to choose Pot, Button or LED (with a warning badge when a pot is put on a non-ADC pin); click an assigned pin to see its device type and id, with a **Remove** button.
+- Wiring writes and removes C++ declarations in the `// ds-ide:controls` block through undoable edits. The Wiring and Controls editors stay in sync.
 
 ## 0.3.2 — 2026-06-19
 
-**M17 — Controls Editor v3: two-mode panel with ds-ide:controls convention** *(AC-18, AC-22 green)*
+**Controls Editor with the `ds-ide:controls` convention**
 
-- **T17-1 — C9 convention parser** (`src/controllers/controls-convention-parser.ts`): pure TS function that locates the `// ds-ide:controls:begin … // ds-ide:controls:end` block in C++ source and extracts `{id, kind, pin}` annotations; returns `missingBlock: true` when absent. 14 unit tests.
-- **T17-2 — Wire C9 into extension host:** on `deploy` and `openControllerEditor` the effect source is parsed and a `controlsConfig` message (controls + YAML placements + missingBlock flag) is sent to the Controls Editor webview. `webviewReady` handshake + `lastStatusMsg` replay ensure the message arrives after HTML regeneration.
-- **T17-3 — Controls Editor two-mode panel:** renamed from "Controller Editor"; Design mode shows draggable convention-card canvas; Run mode shows interactive sliders, buttons, and LED indicators wired to existing IPC channels; amber banner when convention block is absent. Effect-section collapsible removed (superseded by Run mode).
-- **`examples/m17-demo/`:** reference project demonstrating the full convention block workflow.
-- **Known issue (deferred):** Controls Editor auto-switch to Run mode on audio start is unreliable; manual mode toggle works correctly. Logged in `docs/01_input-ideas.md` for a dedicated fix round.
-
----
+- The effect source is parsed for the `// ds-ide:controls:begin … // ds-ide:controls:end` block (id, kind and pin annotations); an amber banner appears when the block is absent. The Controller Editor became the **Controls Editor**, with a draggable card canvas for design and interactive sliders, buttons and LED indicators for running.
+- New example `examples/m17-demo/` shows the full convention workflow.
+- Known issue: the Controls Editor does not reliably switch to run mode when audio starts; the manual toggle works.
 
 ## 0.3.1 — 2026-06-19
 
-**M16b — Speaker output in simulated mode** *(AC-22, AC-23, AC-24 green)*
+**Speaker output for sine and WAV input**
 
-- **T16b-1 — Output-only CoreAudio device:** `CoreAudioDevice::start_output_only()` opens the AUHAL output bus without enabling the input bus, so no microphone permission is required.
-- **T16b-2 — CoreAudio-driven simulated loop:** `run_simulated()` now opens an output-only CoreAudio device and processes audio from the render callback; sine and WAV modes are now audible from the system speakers. Silent fallback retained for headless/CI environments.
-- **`examples/m16b-demo/`:** passthrough demo effect for verifying audio output end-to-end.
-- `.gitignore`: tightened `examples/` rule to only ignore build dirs and screenshots.
-
----
+- Sine and WAV input are now audible on the system speakers: the simulated loop opens an output-only CoreAudio device, which needs no microphone permission. Headless and CI environments keep a silent fallback.
+- New example `examples/m16b-demo/`, a passthrough effect for checking audio output.
 
 ## 0.3.0 — 2026-06-19
 
-**M16 — v3 Polish & Bug Fixes** *(AC-20, AC-21 green — FR-VZ-4, FR-UI-1)*
+**Polish and bug fixes**
 
-- **T16-1 — Spectrum axis layout:** introduced LEFT (36 px), BOTTOM (16 px), and TOP (4 px) margins in `drawSpectrum`; dB labels now sit to the left of the plot area (right-aligned in the margin) and freq labels sit below an explicit x-axis baseline; the spectrum curve no longer extends past the baseline (AC-20).
-- **T16-2 — Scope panel border:** added `border: 1px solid #3c3c3c` to the webview `body` so the Scope panel has a visible border on all sides without clipping scope content (AC-21).
-- Added `mockup/scope.html` — standalone browser-renderable mockup for iterating visuals without the VS Code extension.
-
----
+- Spectrum axes: dB labels sit to the left of the plot, frequency labels below an explicit baseline, and the curve no longer extends past the baseline.
+- The Scope panel has a visible border on all sides without clipping its content.
+- A standalone `mockup/scope.html` lets you iterate on the visuals in a browser.
 
 ## 0.2.9 — 2026-06-19
 
-**M15 — Scope UI refresh** *(AC-17 green — FR-AU-7, FR-AU-9, FR-AU-10)*
+**Scope UI refresh**
 
-- **T15.1 — Input source dropdown:** replaced the three radio buttons with a `<select>` dropdown (Sine / Live (mic) / WAV); state preserved across source switches.
-- **T15.2 — Collapsible footer sections:** footer split into *Effect controls* (expanded by default) and *Emulator* (collapsed by default); each header toggles its body and calls `resize()` so the canvas fills available space.
-- **T15.3 — Context-sensitive emulator bar:** all emulator controls merged into a single inline `#emulator-bar`; sine/wav/live/buffer/latency/xrun groups shown only when relevant to the active source; recording controls always visible with a stronger visual divider.
-- **T15.4 — Master output volume:** `Vol` slider in the scope header sends `outputVolume` IPC; emulator applies the scaling factor to `out_buf` in both `run_simulated()` and `run_realtime()` before the CoreAudio write.
-- No regression to AC-1…AC-16. 257/257 tests green.
-
----
+- The Input source is a dropdown (Sine / Live (mic) / WAV) instead of three radio buttons, and each source keeps its state when you switch.
+- The footer is split into collapsible *Effect controls* (expanded) and *Emulator* (collapsed) sections, and the canvas resizes to fill the space.
+- One inline emulator bar shows only the groups relevant to the active source (sine / WAV / live / buffer / latency / xruns); recording controls are always visible with a stronger divider.
+- New master **Vol** slider in the scope header; the emulator scales the output in both simulated and real-time modes.
 
 ## 0.2.8 — 2026-06-19
 
-**M12 — Hardware build & flash** *(AC-13 green — FR-HW-1…FR-HW-4)*
+**Hardware build and flash**
 
-- **T12.4 validated on real hardware:** end-to-end build + DFU flash confirmed on macOS Apple Silicon with a physical Daisy Seed. `arm-none-eabi` toolchain detection, `make` invocation, and `dfu-util` flash all work as expected.
-- **dfu-util exit code fix:** `dfu-util` exits with code 74 after a successful flash because the Daisy Seed resets before the post-leave `get_status` poll completes. `runDfuUtil` now treats any flash where `"File downloaded successfully"` was emitted as a success, regardless of exit code.
-- No regression to AC-1…AC-15. 249/249 tests green.
-
----
+- Build and DFU flash were validated end to end on macOS (Apple Silicon) with a physical Daisy Seed: `arm-none-eabi` toolchain detection, `make`, and `dfu-util`.
+- Fix: `dfu-util` exits with code 74 after a successful flash because the Seed resets before the final status poll. A flash that printed "File downloaded successfully" now counts as success whatever the exit code.
 
 ## 0.2.7 — 2026-06-18
 
-**M14 — Session recording** *(AC-16 green — FR-REC-1…FR-REC-3)*
+**Session recording**
 
-- **Binary .dsrec format (T14.1):** 16-byte header (`DSREC\0` magic + version + sample rate + block size) followed by typed records: `AUDIO_BLOCK` (0x01), `POT_EVENT` (0x02), `BUTTON_EVENT` (0x03), `END` (0xFF). Only input is stored; output is re-generated on replay.
-- **Record mode (T14.2):** `SessionRecorder` in `emulator/runtime/`. IPC thread enqueues pot/button events via `enqueuePot()`/`enqueueButton()`; audio engine flushes the queue before each block with `writeBlock()`. IPC commands: `recordStart` (with file path) / `recordStop`.
-- **Replay mode (T14.3):** `SessionPlayer` pre-scans block count on open for progress reporting; `nextBlock()` feeds the stored audio buffer as input and fires stored pot/button events back into emulator state. Wired into `run_simulated` as the replay input source; emits `replayDone` when exhausted. IPC commands: `replayStart` / `replayStop`. Verified by `tests/runtime/test_recording.py`: 0.00% output difference live vs replay (AC-16 green).
-- **Recording bar UI (T14.4):** a row of controls below the audio-source bar — **Record** (opens Save dialog, lights red when active), **Stop**, **Replay file…** (opens Open dialog). `notifyRecordingState()` + `replayDone` IPC message update button states. Extension wired via `showSaveDialog`/`showOpenDialog` → `EmulatorManager.sendRecord*/sendReplay*`.
-- **Tests:** 6 new TS unit tests (recording bar elements; `recordStart/Stop/replayStart` callbacks; `replayDone` forwarding; `notifyRecordingState`). 249 total, all green. 1 new Python integration test (AC-16 passthrough passthrough fixture). No regression to AC-1…AC-15.
-
----
+- Record the input of a session to a binary `.dsrec` file (audio blocks, pot and button events) and replay it later; output is regenerated on replay. Replay matches live output exactly (0.00% difference).
+- A recording bar below the audio-source bar has **●** (opens a Save dialog, lights red while recording), **■** and **Replay file…** (opens an Open dialog). A `replayDone` message resets the buttons.
 
 ## 0.2.6 — 2026-06-18
 
-**M13 — Spectrum & FFT** *(AC-14 green — FR-VZ-1)*
+**Spectrum, and hardware build and flash**
 
-- **Inline radix-2 FFT (T13.1):** Cooley-Tukey radix-2 FFT implemented directly in `audio_engine.cpp` — no third-party dependency or CMake changes required.
-- **FFT compute & IPC (T13.2):** a 1024-sample Hann-windowed magnitude spectrum is computed per audio block for both the input and output channels. Emitted as a `spectrum` IPC message (`in_fft[]`, `out_fft[]`, `binHz`). Sent from both simulated and real-time clock modes. Verified by `test_spectrum.py`: sine at 440 Hz produces a peak at the correct FFT bin with SNR ≈ 220×, confirming AC-14.
-- **Spectrum view (T13.3):** a second canvas below the waveform scope draws the input (teal) and output (orange) magnitude spectra with a linear frequency axis up to 20 kHz, dB amplitude grid, and labeled frequency landmarks (1k, 2k, 5k, 10k, 20k Hz).
-- **Tests:** 4 new TS unit tests (`spectrum` canvas present; `spectrum` IPC forwarded; no crash if panel closed; `drawSpectrum` / `lastSpecIn` present in HTML). 243 total, all green. 1 new Python integration test (AC-14 FFT spike). No regression to AC-1…AC-13.
-
-**M12 — Hardware build & flash** *(T12.1–T12.3 — see 0.2.8 for full AC-13 closure)*
-
-- **Hardware build (T12.1):** `HardwareBuildDriver` (C7) detects the `arm-none-eabi-g++` toolchain via user setting, `PATH`, and known Homebrew paths; spawns `make` in the project root; parses GCC diagnostics into VS Code Problems panel. `Daisy IDE: Build for Hardware` command registered.
-- **Toolchain detection (T12.2):** ordered probe with a clear install-hint notification if no toolchain is found. Covers FR-HW-2 / R16.
-- **DFU flash (T12.3):** `DfuFlashDriver` (C8) detects `dfu-util`; spawns `dfu-util -D <bin>` against a Daisy in bootloader mode; streams progress output to the terminal. `Daisy IDE: Flash to Hardware (DFU)` command registered. Covers FR-HW-3 / R17.
-
----
+- **Spectrum:** a second canvas below the scope draws the input (teal) and output (orange) magnitude spectra from a 1024-sample Hann-windowed FFT per block, with a linear frequency axis to 20 kHz, a dB grid, and labels at 1k, 2k, 5k, 10k and 20k Hz. A 440 Hz sine peaks at the right bin.
+- **Hardware build:** **Daisy IDE: Build for Hardware** detects the `arm-none-eabi-g++` toolchain (user setting, `PATH`, known Homebrew paths), runs `make` in the project root and shows GCC diagnostics in the Problems panel, with an install hint when no toolchain is found.
+- **Flash:** **Daisy IDE: Flash to Hardware (DFU)** detects `dfu-util`, runs it against a Daisy in bootloader mode and streams progress to the terminal.
 
 ## 0.2.4 — 2026-06-18
 
-**M11 — Full debug** *(AC-12 green — FR-DB-7…FR-DB-10)*
+**Full debugging**
 
-- **DAP stepping (T11.1):** step over, step into, and step out work natively in the VS Code debug toolbar via the existing lldb-dap attach session — no additional extension code required.
-- **Variables / watch / call stack (T11.2):** VS Code Variables, Watch, and Call Stack panels populate automatically from lldb-dap responses when paused at a breakpoint.
-- **Mute-on-breakpoint (T11.3, R15 mitigation):** `MuteOnBreakpointTracker` (a `DebugAdapterTracker`) intercepts DAP `stopped` events and sends `audioMode: simulated` to the emulator, preventing xruns while lldb holds the audio thread. Resumes `audioMode: realtime` on `continued`, `exited`, or `terminated` events. `DaisyDebugAdapterTrackerFactory` registered in the extension for `daisy-debug` sessions.
-- **Tests:** 10 new unit tests for `MuteOnBreakpointTracker` and `DaisyDebugAdapterTrackerFactory`; extension subscription count and mock updated. 209/209 pass. AC-12 green; no regression to AC-1…AC-11.
-
----
+- Step over, step into, step out, Variables, Watch and Call Stack work in the VS Code debug toolbar over `lldb-dap`.
+- Mute-on-breakpoint: when the debugger stops, the emulator switches to simulated audio so a held audio thread cannot cause xruns, and switches back to real-time on continue, exit or termination.
 
 ## 0.2.3 — 2026-06-18
 
-**M10b — Visual controller editor** *(AC-15 green — FR-VE-1…FR-VE-4)*
+**Visual controller editor**
 
-- **Tab bar (C2):** the Scope panel gains a `Scope | Controller Editor` tab bar; both tabs share the same VS Code webview panel — no second window needed.
-- **Palette sidebar (FR-VE-4):** three draggable chips — Pot, Button, LED — dropped onto the canvas instantiate a new control with a default id, label, and first available pin.
-- **Free-form canvas (FR-VE-1):** placed controls are absolutely-positioned, draggable cards. Drag by the card header; position updates live.
-- **Pin wiring UI (FR-VE-2):** each card exposes inline editing for label, ID, and pin assignment (ADC channel 0–11 for pots; GPIO pin 0–31 for buttons/LEDs), plus taper and mode selectors where applicable. A delete button removes the control from the canvas.
-- **YAML round-trip (FR-VE-3):** `editor_pos: [x, y]` added as an optional field to all three controller sections; the runtime parser ignores it (backward-compatible). `serializeControllerConfig()` writes a deterministic YAML including positions. Clicking **Save controllers.yaml** sends the canvas state to C1, which writes the file.
-- **Command:** `Daisy IDE: Open Controller Editor` reads `controllers.yaml`, parses it, and loads the canvas — existing controls appear at their saved positions.
-- **Tests:** 10 new unit tests for `editor_pos` parsing and round-trip serialization (including label quoting and fractional position rounding); extension subscription count updated. 199/199 pass. AC-15 green; no regression to AC-1…AC-11.
-
----
+- The Scope panel gains a `Scope | Controller Editor` tab bar in the same panel.
+- Drag a Pot, Button or LED chip from the palette onto the canvas to create a control with a default id, label and first free pin. Cards are draggable by their header; each has inline editing for label, id, pin (ADC channel 0–11 for pots, GPIO 0–31 for buttons and LEDs), taper and mode, and a delete button.
+- Positions are saved as an optional `editor_pos: [x, y]` in `controllers.yaml` (ignored by the runtime, so older files still load). **Save controllers.yaml** writes the canvas state, and **Daisy IDE: Open Controller Editor** loads it with controls at their saved positions.
 
 ## 0.2.2 — 2026-06-18
 
-**M10 — Virtual buttons, GPIO & LEDs** *(AC-11 green — FR-CT-7…FR-CT-14)*
+**Virtual buttons, GPIO and LEDs**
 
-- **YAML schema (C1):** `controllers.yaml` gains two new top-level sections: `buttons:` (fields `id`, `label`, `gpio_pin`, `mode` `momentary`|`toggle`, `active_level` `high`|`low`; defaults applied) and `leds:` (fields `id`, `label`, `gpio_pin`). The existing `controllers:` (pots) section is unchanged — v1 files load without modification (CR-6). YAML inline comments are now correctly stripped from unquoted scalar values.
-- **Switch shim (C5/C4):** real `Switch::Init/Debounce/Pressed/RisingEdge/FallingEdge` backed by `EmulatorState::button_states[32]`. `Debounce()` samples the IPC-backed atomic button state at call time (no debounce thread); edge detection follows the effect's own call rate — matching the hardware contract.
-- **Led shim (C5/C4):** `Led::Init/Set/Update` emits change-deduped `led{gpioPin,lit}` IPC on `Update()` (`lit = brightness>0 XOR invert`). `DaisySeed::SetLed(bool)` routes to the declared onboard LED (pin 23).
-- **IPC protocol (C4):** inbound `button{gpioPin,pressed}` and `buttonSnapshot{array}` drive the button state table; outbound `led{gpioPin,lit}` reports LED state changes.
-- **Scope panel (C2):** a `Buttons:` row renders one control per declared button — momentary (held) posts press/release on mousedown/mouseup; toggle latches on click. A `LEDs:` row shows a lit/unlit dot indicator per declared LED, driven by incoming `led` IPC.
-- **ButtonStore (C1):** toggle button state persists across re-deploys via `workspaceState`; momentary buttons reset to released on re-deploy (FR-CT-11).
-- **Extension wiring (C1):** `loadControllerConfig()` passes buttons + LEDs to `show()`; `buttonSnapshot` is sent after deploy and debug-attach alongside the existing `potSnapshot`.
-- **Example:** `examples/m10-demo/` — `button_bypass.cpp` effect (toggle mute / boost) with matching `controllers.yaml`.
-- **Tests:** C++ unit suites `tests/switch-shim/` and `tests/led-shim/`; Python runtime integration `tests/runtime/test_buttons.py` (AC-11a: button press flips muted→pass-through; AC-11b: `SetLed` drives `led{pin:23}` on/off; 6/6 pass). 189 TypeScript unit tests across 13 files; all pass. AC-1…AC-10 no regression.
-
----
+- `controllers.yaml` gains `buttons:` (`id`, `label`, `gpio_pin`, `mode` momentary or toggle, `active_level` high or low) and `leds:` (`id`, `label`, `gpio_pin`). The `controllers:` section for pots is unchanged, so older files load without changes. Inline comments in unquoted values are now stripped correctly.
+- `Switch` works: `Init`, `Debounce`, `Pressed`, `RisingEdge` and `FallingEdge` read the virtual button state at call time, and edges follow your effect's own call rate as on hardware.
+- `Led` works: `Init`, `Set` and `Update` report changes to the panel, and `DaisySeed::SetLed(bool)` drives the onboard LED (pin 23).
+- The Scope panel has a **Buttons:** row (momentary buttons are held while pressed; toggle buttons latch on click) and an **LEDs:** row of lit/unlit dots. Toggle state persists across redeploys; momentary buttons reset.
+- New example `examples/m10-demo/`: a toggle mute/boost effect with its `controllers.yaml`.
 
 ## 0.2.1 — 2026-06-18
 
-**M9 — WAV file input** *(AC-10 green — FR-AU-6, FR-AU-7)*
+**WAV file input**
 
-- **WAV reader (C4):** new self-contained `wav_reader.h/cpp` — a RIFF/WAVE parser decoding 8/16/24/32-bit integer PCM and 32-bit IEEE float, mono or multi-channel, normalized to float. No new dependency (per 04 §2.3 / CR-7).
-- **WAV playback into the simulated clock (C4):** `wav_fill_stereo_block()` renders interleaved-stereo blocks from the loaded file — linear resampling to the engine rate, mono→stereo duplication, and loop / one-shot handling (silence past end). The simulated loop feeds WAV into the input buffer when WAV input is active, otherwise the sine generator (unchanged).
-- **IPC `wavFile` message:** `{path, loop}` dispatch in `ipc_server` loads and activates WAV input; an empty path deactivates it (runtime reverts to sine); a load failure emits a `wav_error` event. `EmulatorManager.sendWavFile()` added on the extension side.
-- **Scope panel (C2):** WAV input radio enabled; `Choose WAV…` button (native open dialog driven by the extension), chosen-file label, and a loop toggle. The selection persists across re-deploys; `wav_error` surfaces a clear message in the panel.
-- **Audio source mode:** sine/WAV run in simulated-clock mode (scope/regression source — no host-speaker output by design; speakers remain the realtime/live-input path from M8).
-- **Tests:** new `tests/wav-reader/` C++ unit suite (parser + playback: resampling, loop-wrap, one-shot silence, mono dup); `tests/runtime/test_wav.py` integration test (AC-10 — WAV → bypass → output scope matches, with stereo L/R mapping, then reverts to sine). 155 unit tests across 12 files (9 new); all pass. 5 Python runtime integration tests pass (AC-1…AC-9 no regression). AC-10 green.
-
----
+- The emulator reads WAV files (8/16/24/32-bit integer PCM and 32-bit float, mono or multi-channel) with no new dependency, resamples to the engine rate, duplicates mono to stereo and loops or plays once (silence after the end).
+- The Scope panel's WAV input is enabled, with a **Choose WAV…** button, the chosen file's name and a loop toggle. The choice persists across redeploys, and a bad file shows a clear message.
+- Sine and WAV run in the simulated clock, so they feed the scope without playing through the speakers; live input remains the real-time path.
 
 ## 0.2.0 — 2026-06-18
 
-**M8 — Real-time audio I/O** *(AC-9 green — FR-AU-5, FR-AU-7, FR-AU-8, FR-AU-9, NFR-11, NFR-12)*
+**Real-time audio I/O**
 
-- **CoreAudio duplex I/O (C4, macOS):** new `core_audio_device.h/cpp` wraps a AUHAL AudioUnit with explicit default-input-device selection and hardware channel count query (handles mono microphones correctly). Output render callback pulls live mic input via `AudioUnitRender`, runs the effect, and writes to host speakers.
-- **Two-mode audio clock (C4):** `run_audio_engine()` now dispatches to a simulated path (v1 sleep-paced loop, unchanged) or a realtime path (CoreAudio OS-callback driven) based on `g_state.audio_mode`. Mode switches atomically without stopping the engine thread. Simulated mode (sine/WAV) and all AC-1…AC-8 tests are unaffected.
-- **Mute-on-breakpoint stub (C4):** `audioMode: simulated` IPC message switches the engine to simulated mode; `audioMode: realtime` resumes. M11 will wire the DAP `stopped` event to trigger this.
-- **IPC additions:** `audioMode` (simulated|realtime) and `audioDevice` (sampleRate, bufferSize) inbound messages; `xrun` and `latency` outbound messages emitted by the realtime engine.
-- **CMake:** CoreAudio and AudioToolbox frameworks linked on Apple platforms; `core_audio_device.cpp` added to `RUNTIME_SRC`.
-- **Extension (C1):** `EmulatorManager.sendAudioMode()` and `sendAudioDevice()` added; audio source state (`audioSource`) persisted to `workspaceState` and sent after every deploy alongside sine and potSnapshot.
-- **Scope panel (C2):** audio source selector row (sine / live / WAV-stub for M9); buffer size picker (64/128/256/512 samples); live xrun counter and round-trip latency display; canvas `resize()` now called on first show (fixes blank scope regression).
-- 146 unit tests across 12 test files (14 new); all pass. 4 Python runtime integration tests pass (AC-1…AC-8 no regression). AC-9 green (live mic through effect to speaker, verified manually).
-
----
+- Live microphone input through your effect to the speakers via CoreAudio, with the default input device and its channel count detected (mono microphones work).
+- Two audio clocks: the original simulated, sleep-paced path (sine, WAV) and a real-time path driven by the operating system, switchable without stopping the engine.
+- The scope panel has an audio source selector (sine / live / WAV), a buffer size picker (64 / 128 / 256 / 512), a live xrun counter and a latency display. The scope canvas is sized correctly on first show (fixing a blank-scope regression), and the audio source is remembered across deploys.
 
 ## 0.1.7 — 2026-06-17
 
-**M7 — Block-form callback (v1.1)** *(AC-8 green — FR-RU-2 / FR-SH-2 complete)*
+**Block-form audio callback**
 
-- Added `block_cb` field to `EmulatorState`; implemented `DaisySeed::StartAudio(AudioHandle::AudioCallback cb)` shim overload (C5) — previously a no-op stub. Covers FR-SH-2 (block part).
-- Extended `audio_engine.cpp` (C4): detects which callback type was registered, deinterleaves the canonical input buffer into per-channel arrays, dispatches the block-form callback with `const float* const*` / `float* const*` views, then re-interleaves the output back into the canonical buffer. NaN/clip scan, scope tap, soft-paced clock, and sine generator are unchanged (validates the 04 §4.1 one-canonical-buffer assumption). Covers FR-RU-2 (block part).
-- Scope IPC JSON extended with `out_r` (right-channel output) — additive, backward-compatible. Enables block-form effects that write to channel 1 (e.g. `inout`) to be verified via the IPC stream.
-- Added `tests/runtime/test_inout.py`: builds `inout` (block-form example), verifies block callback dispatches, left-channel output is silent, right-channel output (`out_r`) tracks ADC0 (volume pot). AC-8 green.
-- Updated `tests/runtime/build_and_test.sh`: adds inout to the test suite (4/4 pass including bypass, determinism, Osc). No regression to the interleaved corpus.
-
----
+- Effects that register the block-form callback (`const float* const*` / `float* const*`) are supported, in addition to the interleaved callback. The right output channel is now included in the scope messages so effects that write to channel 1 (such as `inout`) can be verified.
 
 ## 0.1.6 — 2026-06-17
 
-**M6 — v1 polish & release** *(AC-1…AC-7 all green — v1.0 complete)*
+**Version 1 polish and release**
 
-- Added `LICENSES.md`: tracks libDaisy (MIT), DaisySP (MIT), and lldb-dap (Apache 2.0 with LLVM exceptions); notes that neither libDaisy/DaisySP nor lldb-dap are bundled in the extension. Covers NFR-10.
-- Updated `src/webview/scope-panel.ts`: added sine frequency (20–20 000 Hz, default 440 Hz) and amplitude (0–1, default 0.50 ≈ −6 dBFS) controls to the scope panel; wired webview `sine` messages to `manager.sendSine()`; added `SineChangeHandler` callback; added "xruns: n/a" to the runtime status text; added a getting-started state (workflow steps shown before first deploy) and replaced the canvas with instructions until the first `status` IPC message arrives. Covers FR-AU-2, FR-RU-5, NFR-9.
-- Updated `src/extension.ts`: loads and persists sine state (`ds-ide.sine`) via `workspaceState`; passes initial sine params to `scopePanel.show()` on deploy; sends `sendSine()` after every deploy (including debug deploy). Covers FR-AU-2, FR-CF-1.
-- Updated `src/commands/debug-deploy.ts`: accepts an optional `sendSine` callback invoked after deploy, keeping sine replay consistent across Run and Debug modes.
-- Updated `package.json`: added `keybindings` for build (⌘⇧⌥B), deploy (⌘⇧⌥D), start (⌘⇧⌥R), stop (⌘⇧⌥S). Covers NFR-9.
-- 132 unit tests across 12 test files; all pass. Full v1.0 AC sweep (AC-1…AC-7) confirmed green.
-
----
+- A `LICENSES.md` lists libDaisy (MIT), DaisySP (MIT) and `lldb-dap` (Apache 2.0 with LLVM exceptions); none are bundled in the extension.
+- The Scope panel gains sine frequency (20–20 000 Hz, default 440 Hz) and amplitude (0–1, default 0.50 ≈ −6 dBFS) controls, a getting-started view with the workflow steps before the first deploy, and "xruns: n/a" in the status text. Sine settings are remembered and re-sent after every deploy, including debug deploys.
+- Keybindings: build (⌘⇧⌥B), deploy (⌘⇧⌥D), start (⌘⇧⌥R), stop (⌘⇧⌥S).
 
 ## 0.1.5 — 2026-06-17
 
-**M5 — Debug (breakpoints)**
+**Debug with breakpoints**
 
-- Added `src/debug/debug-adapter.ts`: `DaisyDebugAdapterFactory` — locates `lldb-dap` via `xcrun` first, then known Xcode/CLT candidate paths, and returns a `vscode.DebugAdapterExecutable` so VS Code can talk DAP directly to lldb. Covers C6 / FR-DB-6.
-- Added `src/commands/debug-deploy.ts`: `debugDeploy()` — deploys the emulator (same flow as Run mode), replays pot snapshot, reads `childPid`, then calls `vscode.debug.startDebugging()` with a `daisy-debug / attach` config targeting the running process PID. Covers FR-DB-2.
-- Updated `src/emulator/manager.ts`: added `childPid` getter exposing the running emulator's PID. Fixed a race condition where the old process's async `close` event was wiping out `this.childProcess` after a redeploy had already assigned a new child — guard now checks `this.childProcess === child` before nulling. Covers FR-DE-1/FR-DB integrity.
-- Updated `src/extension.ts`: registers `DaisyDebugAdapterFactory` for the `daisy-debug` type; adds `ds-ide.debug` command (Deploy and Debug); listens to `onDidStartDebugSession` / `onDidTerminateDebugSession` to update the status bar. Covers FR-DB-1/3/4/5.
-- Updated `package.json`: added `ds-ide.debug` command and `debuggers` contribution (`type: daisy-debug`, `languages: [c, cpp]`) so gutter breakpoints appear in C/C++ files. Covers FR-DB-1.
-- 125 unit tests across 12 test files; all pass. AC-4 (breakpoint in callback hit; line shown; time frozen; continue/stop) closed.
-
----
+- **Deploy and Debug** deploys the emulator, restores the pot values and attaches `lldb-dap` (found via `xcrun`, then the known Xcode and Command Line Tools paths) to the running process. Gutter breakpoints work in C/C++ files; hitting one shows the line and freezes time.
+- The status bar follows debug sessions.
+- Fix: after a redeploy, the old emulator's late `close` event could clear the new process's handle.
 
 ## 0.1.4 — 2026-06-17
 
-**M4 — Diagnostics & robustness**
+**Diagnostics and robustness**
 
-- Added `src/diagnostics/build-diagnostics.ts`: `parseBuildLine()` and `applyDiagnostics()` — parse clang/gcc error/warning lines (`file:line:col: severity: message`) into `vscode.Diagnostic` entries and populate the VS Code Problems panel with clickable file:line links. Covers FR-ED-3.
-- Added `src/diagnostics/non-portable.ts`: `detectNonPortableSymbol()` — scans build output for undefined-symbol linker errors (clang ld64 and GNU ld styles) and extracts the unresolved symbol name, enabling an actionable "symbol not emulated" message. Covers FR-BU-5.
-- Updated `src/commands/build.ts`: `buildForEmulator()` now accepts a `DiagnosticCollection`, collects parsed diagnostics during build, applies them on success or failure, and shows the non-portable symbol message when a linker undefined-reference is detected.
-- Updated `src/emulator/manager.ts`: `killExisting()` sets an `intentionalDisconnect` flag so IPC disconnect events during redeploy or dispose are suppressed; `connectIpc()` resets the flag so unexpected emulator crashes (flag is false) still propagate the `disconnect` event. Covers NFR-8 / FR-DE-2.
-- Updated `src/extension.ts`: creates a `DiagnosticCollection` (passed to build) and a VS Code status bar item showing emulator state with the fidelity caveat in its tooltip; listens for `message{type:event,kind:nan|inf}` → VS Code warning notification; listens for `disconnect` → error notification without crashing the extension. Covers FR-RU-4, NFR-7, NFR-8.
-- Updated `src/webview/scope-panel.ts`: audio-health events now accumulate in a `Set` and remain visible until transport stops (sticky); fidelity caveat notice ("ℹ Approx. Seed") added to the scope panel header. Covers FR-RU-4, NFR-7.
-- Updated `src/__mocks__/vscode.ts`: added `DiagnosticSeverity`, `Range`, `Diagnostic`, `StatusBarAlignment`, `languages.createDiagnosticCollection`, and `window.createStatusBarItem` to the test mock.
-- 107 unit tests across 10 test files; all pass. AC-5 (NaN/clip flagged), AC-6 (hardware build untouched), AC-7 (<30 s loop) closed.
-
----
+- Compiler errors and warnings from clang and gcc appear in the Problems panel with clickable file and line links.
+- A linker "undefined symbol" error (clang ld64 and GNU ld) shows an actionable "symbol not emulated" message.
+- The status bar shows the emulator state, with the fidelity caveat in its tooltip, and the scope panel shows an "Approx. Seed" notice. NaN, Inf, denormal and clipping events show a warning and stay visible in the panel until you stop audio.
+- An emulator crash shows an error without crashing the extension; an intentional stop during redeploy does not.
 
 ## 0.1.3 — 2026-06-17
 
-**M3 — Controllers (pots)**
+**Pots**
 
-- Added `src/controllers/controller-config.ts`: `parseControllerYaml()` — parses the project's `controllers.yaml` (id, label, adc_channel, range, taper, default); validates duplicate channels, out-of-range channel numbers, missing fields, and invalid taper values; returns valid `ControllerDef[]` plus collected error strings. Covers FR-CT-1/5.
-- Added `src/controllers/pot-store.ts`: `PotStore` — persists pot channel values in `vscode.workspaceState`; `setDefaults()` seeds channels not yet stored; `getSnapshot()` returns a full channel→value map for IPC replay. Covers FR-CT-4, FR-CF.
-- Updated `src/webview/scope-panel.ts`: `ScopePanel.show(defs, initialValues)` now renders a pot-slider row per `ControllerDef`; webview `pot` messages are forwarded to `manager.sendPot()` and an optional `onPotChange` callback; slider initial values come from `PotStore`. Covers FR-CT-2/3, NFR-3 ≤50 ms.
-- Updated `src/emulator/manager.ts`: added `sendPotSnapshot(values)` — sends an IPC `potSnapshot` message to replay all pot values on (re-)deploy. Covers FR-DE-2.
-- Updated `src/extension.ts`: `PotStore` created on activation; deploy command loads `controllers.yaml`, calls `potStore.setDefaults()`, passes defs + initial values to `scopePanel.show()`, and sends `potSnapshot` after IPC connect.
-- 81 unit tests across 8 test files; all pass; TypeScript typecheck clean. AC-2 closed.
-
----
+- Pots are defined in the project's `controllers.yaml` (id, label, ADC channel, range, taper, default). Duplicate channels, out-of-range channels, missing fields and invalid tapers are reported.
+- The Scope panel shows one slider per pot, with values updating the emulator within 50 ms. Values persist in the workspace and are replayed after every redeploy.
 
 ## 0.1.2 — 2026-06-17
 
-**M2 — Extension run loop + scope**
+**Extension run loop and scope**
 
-- Added `src/emulator/ipc-client.ts`: `IpcClient` — EventEmitter wrapping a Node `net.Socket` UNIX-domain connection; sends JSON lines, buffers and parses incoming lines, emits typed `message`/`error`/`disconnect` events.
-- Added `src/emulator/manager.ts`: `EmulatorManager` — orchestrates the full lifecycle: CMake configure + build (auto-detects effect `.cpp` and DaisySP at project root), child-process spawn/kill with socket-path parsing from stdout, IPC client connect, relay of IPC messages as EventEmitter events. Supports injectable factories for testability.
-- Added `src/webview/scope-panel.ts`: `ScopePanel` — VS Code `WebviewPanel` with an inline HTML canvas that draws input (teal) and output (orange) waveforms in real time; relays `scope`, `status`, and `event` frames from the manager into the webview via `postMessage`.
-- Updated `src/commands/build.ts`: `buildForEmulator` now invokes `EmulatorManager.build()` with auto-detected sources and streams output to a dedicated Output Channel.
-- Updated `src/commands/deploy.ts`: `deployToEmulator` opens the scope panel and calls `EmulatorManager.deploy()`, which kills any running emulator, launches the new executable, and connects IPC.
-- Updated `src/commands/transport.ts`: `startAudio`/`stopAudio` call `manager.sendTransport('start'/'stop')`.
-- Updated `src/extension.ts`: creates `EmulatorManager` + `ScopePanel` on activation; wires all four commands; disposes cleanly on deactivate.
-- 35 unit tests across 5 test files (ipc-client, manager, build helpers, transport commands, extension scaffold); all pass; TypeScript strict-mode typecheck clean.
-
----
+- **Build for Emulator** configures and builds with CMake (finding your effect `.cpp` and DaisySP at the project root) and streams output to an Output channel. **Deploy** kills any running emulator, starts the new one and connects. **Start** and **Stop** control audio.
+- A Scope panel draws the input (teal) and output (orange) waveforms in real time, with status and event frames.
 
 ## 0.1.1 — 2026-06-17
 
-**M1 — Headless emulator runtime**
+**Headless emulator runtime**
 
-- Added `emulator/CMakeLists.txt`: host CMake build that compiles an effect `.cpp` + the host libDaisy shim + DaisySP + the runtime `main()` into a single native executable (`effect_emu`); `-O0 -g`; effect `main()` renamed via `-Dmain=effect_main` so the runtime controls startup; DaisySP sub-directory include paths handled automatically.
-- Added shim implementations (`emulator/shim/src/`): `DaisySeed` Configure/Init/SetAudioBlockSize/AudioSampleRate/GetPin/StartAudio/PrintLine; `AdcHandle` GetFloat backed by atomic `pot_values[]` array; `System::Delay` with shutdown-flag check.
-- Added emulator runtime (`emulator/runtime/`): shared `EmulatorState` (atomic pot values, transport flag, sine params, IPC send hook); audio engine thread (soft-paced interleaved block loop, sine generator, scope tap at ≈30 fps, NaN/Inf/denormal/clip scan); UNIX-domain-socket IPC server (line-delimited JSON: `config`/`transport`/`sine`/`pot`/`potSnapshot` in → `scope`/`status`/`event` out).
-- Added integration tests (`tests/runtime/`): Python IPC client helper; `test_bypass` (verifies `out == in` across ≥3 scope frames); `test_osc` (verifies Osc oscillator produces non-silent output that changes with pot position); `test_determinism` (same inputs → bit-identical scope output, NFR-6). All 3 pass; M0 shim compile-tests unaffected.
-- `bypass` builds, runs headless, and passes the out==in scope check. `Osc` with hardcoded pot value shows the oscillator tracking it. Determinism verified.
-
----
+- A host CMake build compiles your effect with the libDaisy shim, DaisySP and the runtime into one native executable (`effect_emu`, `-O0 -g`).
+- The shim covers `DaisySeed` (Configure, Init, block size, sample rate, pins, `StartAudio`, `PrintLine`), `AdcHandle::GetFloat` backed by pot values and `System::Delay`.
+- The runtime has an audio engine thread (a sine generator, a scope tap at about 30 frames per second and NaN/Inf/denormal/clip scanning) and a UNIX-socket IPC server.
+- Runtime tests confirm a bypass effect outputs its input, an oscillator follows its pot, and identical input gives bit-identical output.
 
 ## 0.1.0 — 2026-06-17
 
-**M0 — Foundations**
+**Foundations**
 
-- Added VS Code extension scaffold: `package.json` manifest, TypeScript project, esbuild bundler, `activate()`/`deactivate()`, four command stubs (`ds-ide.build`, `ds-ide.deploy`, `ds-ide.start`, `ds-ide.stop`). Extension loads and commands appear in the Command Palette.
-- Added host libDaisy shim API headers (`emulator/shim/include/`): `daisy_seed.h` umbrella, `AudioHandle` (interleaved v1.0 + block v1.1 callback typedefs), `DaisySeed`, `AdcChannelConfig`/`AdcHandle`, `System::Delay`, pin constants (`seed::A0`–`A11`), `Led`/`Switch` no-op stubs.
-- Added compile-test script (`tests/shim-compile/run_compile_tests.sh`): verifies all four v1 examples (`bypass`, `Knob`, `Osc`, `inout`) compile cleanly against the shim headers with host clang. All 4 PASS.
-- Added Milestone Registry to `docs/05_dev-plan.md` and `docs/milestones/M0.md`.
-- Added `.vscode/launch.json` + `tasks.json` for F5 Extension Development Host.
-- 4 vitest unit tests for extension activation pass; TypeScript strict-mode typecheck clean.
+- The VS Code extension scaffold with four commands in the Command Palette: build, deploy, start and stop.
+- The libDaisy shim API headers: `AudioHandle` (interleaved and block callbacks), `DaisySeed`, `AdcChannelConfig` / `AdcHandle`, `System::Delay`, pin constants `A0`–`A11` and no-op `Led` / `Switch` stubs. The four v1 examples (`bypass`, `Knob`, `Osc`, `inout`) compile cleanly against them.
+- F5 launches an Extension Development Host.
