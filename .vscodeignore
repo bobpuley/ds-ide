@@ -54,6 +54,7 @@ examples/**/*.png
 .claude/**
 mockup/**
 docs/raw/**
+docs/archived/raw/**
 HANDOFF.md
 *.tsbuildinfo
 
