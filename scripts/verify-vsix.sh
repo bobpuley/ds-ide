@@ -48,8 +48,11 @@ mkdir -p "${UNZIP_DIR}"
 if command -v unzip >/dev/null 2>&1; then
   unzip -q "${VSIX_PATH}" -d "${UNZIP_DIR}"
 else
-  # Git Bash on Windows ships no unzip.
-  powershell -NoProfile -Command "Expand-Archive -LiteralPath '$(cygpath -w "${VSIX_PATH}")' -DestinationPath '$(cygpath -w "${UNZIP_DIR}")'"
+  # Git Bash on Windows may ship no unzip. Expand-Archive only accepts a
+  # .zip extension, so extract from a .zip-named copy of the .vsix.
+  ZIP_PATH="${WORK_DIR}/ds-ide.zip"
+  cp "${VSIX_PATH}" "${ZIP_PATH}"
+  powershell -NoProfile -Command "Expand-Archive -LiteralPath '$(cygpath -w "${ZIP_PATH}")' -DestinationPath '$(cygpath -w "${UNZIP_DIR}")'"
 fi
 echo "VSIX size: $(wc -c < "${VSIX_PATH}") bytes (${VSCE_TARGET})"
 
