@@ -42,6 +42,7 @@ graphify-out-extension/
 # design-sprint mockups and raw planning scraps
 mockup/
 docs/raw/
+docs/archived/raw/
 
 # session handoff files
 HANDOFF.md

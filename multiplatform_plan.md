@@ -325,11 +325,11 @@ keyboard (which already works everywhere).
 
 **Origin of the gate** — this was a deliberate scope decision, not a technical wall:
 
-- v14 (M47/FR-DEV-18, `docs/v14/02_assumptions-and-risks.md`, archived): *"Host MIDI
+- v14 (M47/FR-DEV-18, `docs/archived/v14/02_assumptions-and-risks.md`, archived): *"Host MIDI
   bridging is viable on macOS via CoreMIDI, and a virtual on-screen keyboard is an
   acceptable fallback everywhere else. Consistent with the project's macOS-first test
   priority; Linux/Windows MIDI bridging is an accepted pragmatic gap for v14."*
-- v16 (M51/FR-DEV-19, `docs/v16/02_assumptions-and-risks.md`, archived) surfaced a second,
+- v16 (M51/FR-DEV-19, `docs/archived/v16/02_assumptions-and-risks.md`, archived) surfaced a second,
   independent problem: the `midi` package's native addon uses NAN bindings, which are
   **not ABI-stable across Node.js versions** — a VS Code update that bumps its bundled
   Electron/Node `NODE_MODULE_VERSION` silently breaks the addon until rebuilt, even with
