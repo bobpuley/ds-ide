@@ -3,6 +3,10 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.28.3 — 2026-12-18
+
+Maintenance release with no visible changes: development tools updated and the Windows package check fixed.
+
 ## 0.28.2 — 2026-12-07
 
 The release notes in this file are rewritten for end users: every version now describes what you can notice, in plain language, without internal requirement or milestone codes.
