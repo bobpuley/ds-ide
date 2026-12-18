@@ -1,8 +1,10 @@
+> **v30 complete** — archived to `docs/archived/v30/` on 2026-12-19. This file now seeds v31 planning.
+
 > **v29 complete** — archived to `docs/archived/v29/` on 2026-12-06. This file now seeds v30 planning.
 
 > **v28 complete** — archived to `docs/archived/v28/` on 2026-11-23. This file now seeds v29 planning.
 
-# 05 — Development Plan (v30)
+# 05 — Development Plan (v31)
 
 > **v1 complete** — M0–M7 released (0.1.0–0.1.7), all ACs green.
 > Archived: [`docs/archived/v1/`](archived/v1/).
@@ -90,8 +92,11 @@
 >
 > **v29 complete** — M96–M98 released (0.27.5–0.27.7), all ACs green.
 > Archived: [`docs/archived/v29/`](archived/v29/).
+>
+> **v30 complete** — M99–M101 released (0.28.0–0.28.2), all ACs green.
+> Archived: [`docs/archived/v30/`](archived/v30/).
 
-*v30: M99 released; M100, M101 planned (see Milestone Registry).*
+*v31 milestones not yet planned.*
 
 ---
 
@@ -252,12 +257,11 @@ Full registry in [`docs/archived/v28/05_dev-plan.md`](archived/v28/05_dev-plan.m
 M96 OLED Wiring Fix · M97 Hardware Build Parity · M98 Hardware Build Out of the Box.
 Full registry in [`docs/archived/v29/05_dev-plan.md`](archived/v29/05_dev-plan.md).
 
-### v30 (0.28.0–0.28.2) — planned
+### v30 (0.28.0–0.28.2) — archived in `docs/archived/v30/`
 
-| ID  | Name                           | Status      | Version | File                                                  |
-|-----|--------------------------------|-------------|---------|-------------------------------------------------------|
-| M99 | Wiring Editor Board View Polish | **released** | 0.28.0  | [Milestone_M99.md](milestones/v30/Milestone_M99.md)   |
-| M100 | Pin Popover Owner Line | **released** | 0.28.1  | [Milestone_M100.md](milestones/v30/Milestone_M100.md) |
-| M101 | User-Facing Changelog | **released** | 0.28.2  | [Milestone_M101.md](milestones/v30/Milestone_M101.md) |
+M99 Wiring Editor Board View Polish · M100 Pin Popover Owner Line · M101 User-Facing Changelog.
+Full registry in [`docs/archived/v30/05_dev-plan.md`](archived/v30/05_dev-plan.md).
 
-Source: feature intake 2026-12-06 (board orientation, pin-function popover, board background); feature intake 2026-12-07 (homogeneous popover owner line, M100); feature intake 2026-12-07 (user-facing changelog, M101).
+### v31 — planned
+
+*(no milestones yet)*
