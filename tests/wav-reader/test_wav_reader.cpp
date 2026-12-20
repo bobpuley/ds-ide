@@ -206,6 +206,37 @@ static void test_fill_empty_is_silent() {
     CHECK(close_to(out[0], 0.0f) && close_to(out[3], 0.0f), "empty wav yields silence");
 }
 
+// FR-DEV-52: a WAV keeps its pitch whatever rate the effect runs at — the
+// playhead advances by file rate / effect rate.
+static double wav_zero_cross_freq(const std::vector<float>& x, double rate) {
+    double first = -1, last = -1; long n = 0;
+    for (size_t i = 1; i < x.size(); ++i)
+        if (x[i - 1] < 0.f && x[i] >= 0.f) {
+            const double t = (i - 1) + x[i - 1] / (x[i - 1] - x[i]);
+            if (first < 0) first = t;
+            last = t; ++n;
+        }
+    return n >= 2 ? (n - 1) / (last - first) * rate : 0.0;
+}
+
+static void test_fill_pitch_at_every_effect_rate() {
+    std::vector<float> sine(48000);
+    for (size_t i = 0; i < sine.size(); ++i)
+        sine[i] = 0.5f * static_cast<float>(std::sin(2.0 * 3.14159265358979 * 997.0 * i / 48000.0));
+    WavData w = make_wavdata(1, 48000, sine);
+    for (float er : {8000.f, 16000.f, 32000.f, 48000.f, 96000.f, 192000.f}) {
+        const size_t frames = static_cast<size_t>(er / 2);  // 0.5 s
+        std::vector<float> out(frames * 2), left(frames);
+        double pos = 0.0;
+        wav_fill_stereo_block(w, pos, /*loop=*/true, er, frames, out.data());
+        for (size_t i = 0; i < frames; ++i) left[i] = out[2 * i];
+        const double f = wav_zero_cross_freq(left, er);
+        char msg[96];
+        std::snprintf(msg, sizeof(msg), "a 997 Hz 48 kHz WAV plays at %.1f Hz on a %.0f Hz effect", f, er);
+        CHECK(std::fabs(f - 997.0) < 2.0, msg);
+    }
+}
+
 int main() {
     std::printf("=== WAV reader unit tests (T9.1) ===\n");
     test_pcm16_stereo();
@@ -219,6 +250,7 @@ int main() {
     test_fill_loop_wraps();
     test_fill_resample_halfrate();
     test_fill_empty_is_silent();
+    test_fill_pitch_at_every_effect_rate();
     std::printf("\nResult: %s\n", failures == 0 ? "all passed" : "FAILURES");
     return failures == 0 ? 0 : 1;
 }

@@ -289,22 +289,51 @@ struct ScopeState {
         in.clear(); out.clear(); out_r.clear(); block_count = 0;
     }
 
-    // Accumulate one block of interleaved stereo data (in_buf, out_buf each size frames*2).
-    // Enforces SCOPE_SAMPLES_MAX so push_back never triggers reallocation on the RT
-    // thread once the vectors have been reserved (AC-40).
-    // Returns true and resets state when a full scope frame is ready (caller must emit).
-    bool accumulate(const std::vector<float>& in_buf,
-                    const std::vector<float>& out_buf,
-                    size_t frames) {
-        // FR-EMU-2: decimate more aggressively as the hardware frame count
-        // grows past the reference size, so the total samples accumulated
-        // over SCOPE_BLOCKS blocks — and therefore the emitted message size —
-        // stays roughly constant instead of scaling linearly with frames.
+    // Decimation step for one block.
+    // FR-EMU-2: decimate more aggressively as the hardware frame count grows
+    // past the reference size, so the total samples accumulated over
+    // SCOPE_BLOCKS blocks — and therefore the emitted message size — stays
+    // roughly constant instead of scaling linearly with frames.
+    // FR-DEV-52: also scale with the effect rate, so the decimated scope rate
+    // stays at 48 kHz's (12 kHz) above 48 kHz — same data rate at 192 kHz —
+    // and below it drops to no decimation, so an 8 kHz effect's 1 kHz tone
+    // still has 8 points per cycle instead of 2.
+    static size_t step_for(size_t frames, float sample_rate) {
         size_t step = SCOPE_STEP_BASE;
         if (frames > SCOPE_STEP_BASE_FRAMES) {
             step = SCOPE_STEP_BASE * frames / SCOPE_STEP_BASE_FRAMES;
         }
-        step_used = step;
+        if (sample_rate > 0.f) {
+            const double scaled = std::round(static_cast<double>(step) * sample_rate / SCOPE_STEP_BASE_RATE);
+            step = scaled < 1.0 ? 1 : static_cast<size_t>(scaled);
+        }
+        return step;
+    }
+
+    // True when the samples gathered so far must be sent before this block
+    // is added: it would not fit under SCOPE_SAMPLES_MAX (its tail used to be
+    // dropped, leaving a gap in the scope's ring), or its decimation differs
+    // from theirs (one message carries one `step`).
+    bool needs_flush_before(size_t frames, float sample_rate) const {
+        if (in.empty()) return false;
+        const size_t step = step_for(frames, sample_rate);
+        if (step != step_used) return true;
+        return in.size() + (frames + step - 1) / step > SCOPE_SAMPLES_MAX;
+    }
+
+    // Accumulate one block of interleaved stereo data (in_buf, out_buf each size frames*2).
+    // Enforces SCOPE_SAMPLES_MAX so push_back never triggers reallocation on the RT
+    // thread once the vectors have been reserved (AC-40).
+    // Returns true and resets state when a full scope frame is ready (caller must emit).
+    // FR-DEV-52: reference effect rate the step was tuned for.
+    static constexpr double SCOPE_STEP_BASE_RATE = 48000.0;
+
+    bool accumulate(const std::vector<float>& in_buf,
+                    const std::vector<float>& out_buf,
+                    size_t frames,
+                    float sample_rate) {
+        step_used = step_for(frames, sample_rate);
+        const size_t step = step_used;
 
         size_t buf_samples = frames * 2;
         for (size_t i = 0; i < buf_samples; i += step * 2) {
@@ -1073,7 +1102,13 @@ void run_audio_engine() {
                 // spectrum output, at the *old* bin_hz) before any
                 // new-rate block ever arrives.
                 if (popped_block.config_generation == g_state.config_generation.load(std::memory_order_relaxed)) {
-                    if (scope.accumulate(popped_block.in_buf, popped_block.out_buf, popped_block.frames)) {
+                    if (scope.needs_flush_before(popped_block.frames, popped_block.sample_rate)) {
+                        build_scope_json(scope.in, scope.out, scope.out_r, scope.step_used, scope.json_buf);
+                        drain_send(scope.json_buf);
+                        scope.reset();
+                    }
+                    if (scope.accumulate(popped_block.in_buf, popped_block.out_buf, popped_block.frames,
+                                     popped_block.sample_rate)) {
                         build_scope_json(scope.in, scope.out, scope.out_r, scope.step_used, scope.json_buf);
                         drain_send(scope.json_buf);
                         scope.reset();
@@ -1143,7 +1178,13 @@ void run_audio_engine() {
         }
         // Flush any remaining messages after shutdown
         while (scope_queue.pop(popped_block)) {
-            if (scope.accumulate(popped_block.in_buf, popped_block.out_buf, popped_block.frames)) {
+            if (scope.needs_flush_before(popped_block.frames, popped_block.sample_rate)) {
+                build_scope_json(scope.in, scope.out, scope.out_r, scope.step_used, scope.json_buf);
+                drain_send(scope.json_buf);
+                scope.reset();
+            }
+            if (scope.accumulate(popped_block.in_buf, popped_block.out_buf, popped_block.frames,
+                                     popped_block.sample_rate)) {
                 build_scope_json(scope.in, scope.out, scope.out_r, scope.step_used, scope.json_buf);
                 drain_send(scope.json_buf);
                 scope.reset();

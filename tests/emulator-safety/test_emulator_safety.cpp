@@ -1795,6 +1795,41 @@ static void test_midi_clock_ipc_message_drives_the_clock() {
           "midiClock with a bad action, bpm or target is ignored");
 }
 
+// ---- FR-DEV-52: effect rate vs device rate over IPC; recordings store the effect rate
+
+static void test_rate_domains_over_ipc_and_recording() {
+    std::printf("--- FR-DEV-52: audioDevice sets the device rate, config/recordings use the effect rate ---\n");
+    using daisy_emu::dispatch;
+    using daisy_emu::g_state;
+    g_state.sample_rate.store(48000.f);
+    g_state.device_sample_rate.store(48000.f);
+
+    dispatch(R"({"type":"audioDevice","sampleRate":44100,"bufferSize":256})");
+    CHECK(g_state.device_sample_rate.load() == 44100.f, "audioDevice sampleRate sets the device rate");
+    CHECK(g_state.sample_rate.load() == 48000.f, "audioDevice leaves the effect rate alone");
+
+    dispatch(R"({"type":"config","sampleRate":96000,"blockSize":48})");
+    CHECK(g_state.sample_rate.load() == 96000.f, "config sampleRate sets the effect rate");
+    CHECK(g_state.device_sample_rate.load() == 44100.f, "config leaves the device rate alone");
+
+    char path[] = "/tmp/test_rec_rate_XXXXXX";
+    int fd = ::mkstemp(path);
+    if (fd < 0) { std::printf("  SKIP  mkstemp failed\n"); return; }
+    ::close(fd);
+    dispatch(std::string(R"({"type":"recordStart","path":")") + path + R"("})");
+    dispatch(R"({"type":"recordStop"})");
+    uint8_t hdr[12] = {0};
+    if (FILE* f = std::fopen(path, "rb")) { (void)std::fread(hdr, 1, sizeof(hdr), f); std::fclose(f); }
+    const uint32_t rec_sr = hdr[8] | (hdr[9] << 8) | (hdr[10] << 16) | (uint32_t(hdr[11]) << 24);
+    char msg[96];
+    std::snprintf(msg, sizeof(msg), "a recording's header stores the effect rate (%u)", rec_sr);
+    CHECK(rec_sr == 96000, msg);
+    ::unlink(path);
+
+    g_state.sample_rate.store(48000.f);
+    g_state.device_sample_rate.store(48000.f);
+}
+
 int main() {
     std::printf("=== Emulator safety unit tests (M25 / M31) ===\n\n");
 
@@ -1850,6 +1885,7 @@ int main() {
     test_scope_block_queue_fifo_order_across_slots();
     test_scope_block_queue_carries_config_generation_tag();
     test_midi_clock_ipc_message_drives_the_clock();
+    test_rate_domains_over_ipc_and_recording();
     test_session_hello_check();
     test_shutdown_message_requests_shutdown();
     test_protocol_version_bumped_for_windows_transport();

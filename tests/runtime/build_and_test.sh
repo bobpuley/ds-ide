@@ -46,6 +46,7 @@ run_test "scope capture (FR-SCI-14b)" "test_scope_capture.py"
 run_test "input generators (FR-GEN-3)" "test_generators.py"
 run_test "TCP transport (FR-WIN-IPC-1)" "test_tcp_transport.py"
 run_test "block size + two-thread telemetry (FR-EMU-12/13)" "test_block_telemetry.py"
+run_test "effect sample rate (FR-DEV-52)" "test_sample_rate.py"
 
 echo ""
 echo "Results: ${pass} passed, ${fail} failed."

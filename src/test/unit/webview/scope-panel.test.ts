@@ -163,6 +163,19 @@ describe('ScopePanel', () => {
     );
   });
 
+  it('forwards the effect rate from status unchanged (FR-DEV-52: e.g. 192 kHz)', () => {
+    panel.show();
+    const created = webviewMock.mock.results[0]?.value as {
+      webview: { postMessage: ReturnType<typeof vi.fn> };
+    };
+    (manager as unknown as EventEmitter).emit('message', {
+      type: 'status', running: true, sampleRate: 192000, blockSize: 256,
+    });
+    expect(created.webview.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ command: 'status', running: true, sampleRate: 192000, blockSize: 256 }),
+    );
+  });
+
   it('does not forward unwhitelisted fields on a status message to the webview (FR-IPC-2)', () => {
     panel.show();
     const created = webviewMock.mock.results[0]?.value as {

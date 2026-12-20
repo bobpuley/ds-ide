@@ -113,3 +113,34 @@ describe('ScopeCapture (FR-SCI-3)', () => {
     expect(cap.channel('r')).toEqual([]);
   });
 });
+
+describe('ScopeCapture at the effect rate (FR-DEV-52)', () => {
+  it('uses the effect rate from status with the step the emulator scaled for it', () => {
+    const cap = new ScopeCapture();
+    cap.setConfig(8000, 48);
+    cap.push({ in: [0], out: [0], step: 1 });
+    expect(cap.effectiveRate).toBe(8000);
+
+    cap.setConfig(192000, 48);
+    cap.push({ in: [0], out: [0], step: 16 });
+    expect(cap.effectiveRate).toBe(12000);
+  });
+
+  it('drops samples kept at the old rate when the effect rate changes', () => {
+    const cap = new ScopeCapture();
+    cap.setConfig(48000, 48);
+    cap.push({ in: ramp(0, 10), out: ramp(0, 10), step: 4 });
+    expect(cap.setConfig(96000, 48)).toBe(true);
+    expect(cap.length).toBe(0);
+  });
+
+  it('keeps the full time window at a low effect rate', () => {
+    const cap = new ScopeCapture();
+    cap.setConfig(8000, 48);
+    const n = (8000 * DEFAULT_WINDOW_MS) / 1000;
+    cap.push({ in: ramp(0, n), out: ramp(0, n), step: 1 });
+    cap.push({ in: ramp(n, 100), out: ramp(n, 100), step: 1 });
+    expect(cap.length).toBe(n);
+    expect(cap.channel('in')[0]).toBe(100);
+  });
+});

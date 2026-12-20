@@ -36,7 +36,7 @@ The emulator assumes one 48 kHz rate everywhere.
 
 ---
 
-### [ ] feat: Make generators, WAV, recording, scope and spectrum use the effect rate (FR-DEV-52)
+### [x] feat: Make generators, WAV, recording, scope and spectrum use the effect rate (FR-DEV-52)
 
 **Affected files:** `emulator/runtime/input_generators.cpp`, `emulator/runtime/wav_reader.cpp`, `emulator/runtime/session_recorder.cpp`, `emulator/runtime/scope_capture.h`, `src/webview/scope/`, `src/webview/scope-webview.ts`
 
@@ -52,3 +52,5 @@ The emulator assumes one 48 kHz rate everywhere.
 - A rate change sends a `status` message with the new effect rate (existing message type).
 - **Resampler** (architecture ⚠️ assumption resolved): in-tree windowed-sinc (`emulator/runtime/resampler.h`) — Blackman window, 8 zero crossings per side, 256-phase table with linear interpolation, cutoff at 90 % of the lower Nyquist, exact rational stepping (no drift). `RateAdapter` (`block_adapter.h`) puts it on both sides of the existing `BlockAdapter` and bypasses it when the rates are equal. Measured (tests/resampler): 1 kHz in = 1 kHz out at every rate, level within 0.1 %, 30 kHz in a 192 kHz effect attenuated to −78 dB at 48 kHz, no underrun over 60 s with 1–2048-frame callbacks, no heap allocation.
 - `sample_rate_mismatch` now compares the device's actual rate with the device rate it was opened at (an effect rate different from the device rate is expected and resampled).
+- **Effect-rate plumbing:** generators, the WAV playhead, the recorder header, the FFT `binHz` and the full-rate capture `rate` already took the engine rate as a parameter, so they follow the effect rate without code changes (now covered by tests at 8–192 kHz). The extension reads the rate from `status` (existing message), so no extension code changed.
+- **Scope decimation scales with the effect rate:** the streaming scope's `step` was fixed in samples, which left an 8 kHz effect's 1 kHz tone with 2 points per cycle and sent 4× the data at 192 kHz. It is now scaled by rate/48 kHz (1 at 8–16 kHz, 16 at 192 kHz with 48-frame blocks). A scope message is also sent early when the next block would not fit under the per-message sample cap or changes the step. This fixes a gap that already existed at 48 kHz (about 28 % of samples were dropped per message) and stops the first message after a rate change from mixing two steps.
