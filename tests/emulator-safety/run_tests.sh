@@ -42,7 +42,7 @@ SOURCES=(
     "${RUNTIME_DIR}/ipc_transport_unix.cpp"
     "${RUNTIME_DIR}/ipc_transport_tcp.cpp"
     "${RUNTIME_DIR}/input_generators.cpp"
-    "${SHIM_SRC}/midi_event.cpp"
+    "${SHIM_SRC}/midi_parser.cpp"
     "${SHIM_SRC}/midi_usb_handler.cpp"
     "${SHIM_SRC}/midi_uart_handler.cpp"
 )

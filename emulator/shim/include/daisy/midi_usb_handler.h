@@ -1,6 +1,6 @@
 #pragma once
 #include <cstddef>
-#include "daisy/midi_event.h"
+#include "daisy/midi_parser.h"  // v9's midi.h makes MidiParser visible too
 
 // MidiUsbHandler host shim (MIDI USB, M47/FR-DEV-17). Confirmed against the
 // one corpus example (daisy-seed-knowledge/examples/USB_MIDI/USB_MIDI.cpp):
@@ -30,7 +30,7 @@ public:
 
     void Init(const Config& config = Config()) { (void)config; }
 
-    // No-op: parsing already happened at IPC-receipt time (see midi_event.h),
+    // No-op: parsing already happened at IPC-receipt time (see runtime/midi_bytes.h),
     // shared with MidiUartHandler's midi_in_queue.
     void Listen() {}
 

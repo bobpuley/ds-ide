@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
   noteToBytes, pushMonitorEntry, MAX_MONITOR_ENTRIES, programChangeToBytes, controlChangeToBytes,
+  MIDI_MESSAGE_TYPE_NAMES, midiTypeName,
 } from '../../../webview/midi-monitor';
 import type { MidiMonitorEntry } from '../../../webview/midi-monitor';
 
@@ -56,5 +59,36 @@ describe('pushMonitorEntry (FR-DEV-18)', () => {
     const txEntry: MidiMonitorEntry = { ...entry(64), direction: 'tx' };
     const history = pushMonitorEntry(pushMonitorEntry([], entry(60)), txEntry);
     expect(history.map(e => e.direction)).toEqual(['rx', 'tx']);
+  });
+});
+
+// FR-DEV-50 / Risk R4: the monitor's type-name table is indexed by the
+// position of daisy::MidiMessageType, so it is pinned to the C++ enum.
+describe('MIDI_MESSAGE_TYPE_NAMES (FR-DEV-50)', () => {
+  const header = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', '..', 'emulator', 'shim', 'include', 'daisy', 'midi_event.h'), 'utf8');
+
+  function enumNames(name: string): string[] {
+    const body = new RegExp(`enum\\s+${name}\\s*\\{([^}]*)\\}`).exec(header)?.[1];
+    if (body === undefined) throw new Error(`enum ${name} not found in midi_event.h`);
+    return body.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')
+      .split(',').map((s) => s.trim().split(/\s|=/)[0] ?? '').filter((s) => s.length > 0);
+  }
+
+  it('lists the enum values of daisy::MidiMessageType in order (MessageLast excluded)', () => {
+    expect(enumNames('MidiMessageType')).toEqual([...MIDI_MESSAGE_TYPE_NAMES, 'MessageLast']);
+  });
+
+  it('matches libDaisy v9 order', () => {
+    expect(MIDI_MESSAGE_TYPE_NAMES).toEqual([
+      'NoteOff', 'NoteOn', 'PolyphonicKeyPressure', 'ControlChange', 'ProgramChange',
+      'ChannelPressure', 'PitchBend', 'SystemCommon', 'SystemRealTime', 'ChannelMode',
+    ]);
+  });
+
+  it('names a value by position and falls back to Unknown out of range', () => {
+    expect(midiTypeName(3)).toBe('ControlChange');
+    expect(midiTypeName(10)).toBe('Unknown');
+    expect(midiTypeName(-1)).toBe('Unknown');
   });
 });

@@ -1507,8 +1507,8 @@ static void test_midi_usb_send_message_enqueues_midi_tx() {
         CHECK(msgs[0].find("\"data1\":7") != std::string::npos, "data1 (controller number) round-trips");
         CHECK(msgs[0].find("\"data2\":100") != std::string::npos, "data2 (value) round-trips");
         CHECK(msgs[0].find("\"channel\":1") != std::string::npos, "channel decoded from the low nibble of status");
-        CHECK(msgs[0].find("\"midiType\":2") != std::string::npos,
-              "midiType is ControlChange (2), matching MidiMessageType's enum value");
+        CHECK(msgs[0].find("\"midiType\":3") != std::string::npos,
+              "midiType is ControlChange (3), matching v9 MidiMessageType order");
     }
 }
 

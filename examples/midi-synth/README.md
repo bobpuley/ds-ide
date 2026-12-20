@@ -42,7 +42,7 @@ Hold a note, send a new value, and watch the Scope change shape. The **Rx** entr
 
 ## A detail worth knowing
 
-Many keyboards send a Note On with velocity 0 instead of a Note Off. libDaisy reports it as a Note On, so the example treats `velocity == 0` as a release.
+Many keyboards send a Note On with velocity 0 instead of a Note Off. libDaisy 9 already reports it as a Note Off; the example also treats a Note On with `velocity == 0` as a release, so it behaves the same with older libDaisy versions.
 
 ## Files
 

@@ -56,7 +56,7 @@ export type OledWebviewMessage =
 // Relays the shim's parsed-event confirmation (emulator/runtime/ipc_server.cpp's
 // `midiRx` message, and the shim's own SendMessage()-driven `midiTx` message —
 // FR-MIDI-1) for the monitor — `midiType` is daisy::MidiMessageType's
-// underlying int value (0=NoteOff, 1=NoteOn, 2=ControlChange, 3=Unknown).
+// value in libDaisy v9 order (see midi-monitor.ts MIDI_MESSAGE_TYPE_NAMES).
 export type MidiHostMessage =
   | { command: 'midiRx'; status: number; data1: number; data2: number; channel: number; midiType: number }
   | { command: 'midiTx'; status: number; data1: number; data2: number; channel: number; midiType: number };

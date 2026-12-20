@@ -89,6 +89,15 @@ while IFS= read -r dir; do
   [ -n "$dir" ] && build_probe "$dir"
 done <<< "$probes"
 
+# FR-DEV-50: hand-written API probes, compiled against the shim too
+# (tests/shim-compile/run_compile_tests.sh).
+for api in "$ROOT"/tests/hardware-probe/api/*/; do
+  name="$(basename "$api")"
+  rm -rf "${WORK:?}/probes/$name"
+  cp -R "$api" "$WORK/probes/$name"
+  build_probe "$WORK/probes/$name"
+done
+
 echo
 echo "hardware-build: ${#passed[@]} built, ${#failed[@]} failed"
 for n in "${passed[@]+"${passed[@]}"}"; do echo "  ok    $n"; done

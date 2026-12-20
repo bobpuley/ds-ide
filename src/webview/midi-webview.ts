@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import type { MidiHostMessage } from './messages';
-import { pushMonitorEntry, MAX_MONITOR_ENTRIES } from './midi-monitor';
+import { pushMonitorEntry, MAX_MONITOR_ENTRIES, midiTypeName } from './midi-monitor';
 import { hasKnownCommand } from './message-guard';
 import type { MidiMonitorEntry } from './midi-monitor';
 import { el } from './dom-lookup';
@@ -38,10 +38,6 @@ for (let i = 0; i < OCTAVE_LENGTH; i++) {
   keyboardEl.appendChild(key);
 }
 
-// Positionally indexed to match daisy::MidiMessageType's enum order
-// (emulator/shim/include/daisy/midi_event.h) — keep in sync with it.
-const MIDI_TYPE_NAMES = ['NoteOff', 'NoteOn', 'ControlChange', 'ProgramChange', 'Unknown'];
-
 let history: MidiMonitorEntry[] = [];
 
 function renderMonitor(): void {
@@ -49,7 +45,7 @@ function renderMonitor(): void {
   for (const entry of history) {
     const row = document.createElement('div');
     row.className = 'monitor-row dir-' + entry.direction;
-    const typeName = MIDI_TYPE_NAMES[entry.midiType] ?? 'Unknown';
+    const typeName = midiTypeName(entry.midiType);
     const dirLabel = entry.direction === 'rx' ? '↓ Rx' : '↑ Tx';
     row.textContent = `${dirLabel} ch${entry.channel} ${typeName} ${entry.data1} ${entry.data2}`;
     monitorEl.appendChild(row);

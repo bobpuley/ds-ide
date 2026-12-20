@@ -16,10 +16,9 @@ export function noteToBytes(
 // FR-MIDI-1: Program Change/Control Change sender — same fixed-channel-0
 // convention as noteToBytes (no channel selector in the UI). Program Change
 // is a real 2-byte MIDI message (status, program) but the `midiEvent` wire
-// message is a fixed 3-number triplet (M47), so data2 is sent as 0 — a
-// value ipc_server.cpp's parser never reads for a Program Change status
-// byte in the first place (parse_midi_event only recognizes NoteOff/NoteOn/
-// ControlChange; PC support here is send-only, matching FR-MIDI-1's scope).
+// message is a fixed 3-number triplet (M47), so data2 is sent as 0. The
+// emulator feeds the parser only the bytes the status byte's message has
+// (runtime/midi_bytes.h), so data2 is never read.
 export function programChangeToBytes(program: number): { status: number; data1: number; data2: number } {
   return { status: 0xC0, data1: program, data2: 0 };
 }
@@ -56,4 +55,18 @@ export function pushMonitorEntry(
 ): MidiMonitorEntry[] {
   const next = [...history, entry];
   return next.length > max ? next.slice(next.length - max) : next;
+}
+
+// FR-DEV-50: the names of daisy::MidiMessageType's values, in enum order
+// (libDaisy v9; emulator/shim/include/daisy/midi_event.h, MessageLast
+// excluded). `midiType` on the wire is that enum value, so this table is
+// indexed by position; a unit test pins it to the C++ enum (Risk R4).
+export const MIDI_MESSAGE_TYPE_NAMES = [
+  'NoteOff', 'NoteOn', 'PolyphonicKeyPressure', 'ControlChange', 'ProgramChange',
+  'ChannelPressure', 'PitchBend', 'SystemCommon', 'SystemRealTime', 'ChannelMode',
+] as const;
+
+/** The type name for a `midiType` value, or 'Unknown' outside the enum. */
+export function midiTypeName(midiType: number): string {
+  return MIDI_MESSAGE_TYPE_NAMES[midiType] ?? 'Unknown';
 }

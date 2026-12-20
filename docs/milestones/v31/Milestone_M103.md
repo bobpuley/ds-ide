@@ -1,7 +1,7 @@
 # M103 — MIDI Real-Time & Message Parity
 
 **Version:** 0.29.0
-**Status:** planned
+**Status:** in progress
 **Source:** feature intake 2026-12-19 — GitHub issue #35 (libDaisy v9.0.0 available) and owner decisions to bring the emulator shim to v9 parity (devkits deferred)
 
 ## Goal
@@ -10,7 +10,7 @@ Make the shim's MIDI model the same as libDaisy v9: every message type, the v9 e
 
 ## Sprint Tasks
 
-### [ ] feat: Align shim MIDI types and parser with libDaisy v9 (FR-DEV-50)
+### [x] feat: Align shim MIDI types and parser with libDaisy v9 (FR-DEV-50)
 
 The shim's `MidiMessageType` has only NoteOff, NoteOn, ControlChange, ProgramChange and a shim-only Unknown, in a different order from v9.
 

@@ -4,6 +4,7 @@
 #include "engine_notify.h"
 #include "emulator_state.h"
 #include "daisy/midi_event.h"
+#include "midi_bytes.h"
 #include "session_recorder.h"
 #include "session_player.h"
 #include "input_generators.h"
@@ -542,11 +543,17 @@ void dispatch(const std::string& line) {
                     auto data1  = static_cast<uint8_t>(std::lround(data1_f));
                     auto data2  = static_cast<uint8_t>(std::lround(data2_f));
 
+                    // FR-DEV-50: the bytes go through libDaisy v9's byte
+                    // parser, as on the board. One parser for the one logical
+                    // MIDI input, used only by this (IPC-dispatch) thread.
+                    static daisy::MidiParser midi_in_parser;
                     daisy::MidiEvent ev{};
-                    daisy::parse_midi_event(status, data1, data2, ev);
-
-                    if (!g_state.midi_in_queue.push(ev))
-                        g_state.midi_in_drops.fetch_add(1, std::memory_order_relaxed);
+                    feed_midi_message(midi_in_parser, status, data1, data2,
+                        [&](const daisy::MidiEvent& parsed) {
+                            ev = parsed;
+                            if (!g_state.midi_in_queue.push(parsed))
+                                g_state.midi_in_drops.fetch_add(1, std::memory_order_relaxed);
+                        });
 
                     // Emitted regardless of whether the effect has drained
                     // midi_in_queue yet, so the message monitor (FR-DEV-18)
@@ -554,7 +561,7 @@ void dispatch(const std::string& line) {
                     // popped.
                     char buf[96];
                     std::snprintf(buf, sizeof(buf),
-                        "{\"type\":\"midiRx\",\"status\":%u,\"data1\":%u,\"data2\":%u,\"channel\":%u,\"midiType\":%d}",
+                        "{\"type\":\"midiRx\",\"status\":%u,\"data1\":%u,\"data2\":%u,\"channel\":%d,\"midiType\":%d}",
                         status, data1, data2, ev.channel, static_cast<int>(ev.type));
                     if (!g_state.midi_rx_queue.push(buf))
                         g_state.midi_rx_queue_drops.fetch_add(1, std::memory_order_relaxed);

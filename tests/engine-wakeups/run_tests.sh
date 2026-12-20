@@ -23,5 +23,5 @@ echo "=== Engine wake-ups (FR-RTS-8) ==="
     "${RUNTIME_DIR}/ipc_transport_tcp.cpp" "${RUNTIME_DIR}/input_generators.cpp" \
     "${RUNTIME_DIR}/wav_reader.cpp" "${RUNTIME_DIR}/session_player.cpp" \
     "${RUNTIME_DIR}/session_recorder.cpp" "${RUNTIME_DIR}/platform_file.cpp" \
-    "${SHIM_SRC}/midi_event.cpp" "${SHIM_SRC}/midi_usb_handler.cpp" "${SHIM_SRC}/midi_uart_handler.cpp"
+    "${SHIM_SRC}/midi_parser.cpp" "${SHIM_SRC}/midi_usb_handler.cpp" "${SHIM_SRC}/midi_uart_handler.cpp"
 "${BUILD_DIR}/test_engine_wakeups"

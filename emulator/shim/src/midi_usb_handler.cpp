@@ -1,5 +1,6 @@
 #include "daisy/midi_usb_handler.h"
 #include "emulator_state.h"
+#include "midi_bytes.h"
 #include <cstdio>
 
 namespace daisy {
@@ -25,11 +26,11 @@ void MidiUsbHandler::SendMessage(uint8_t* buff, size_t size) {
     uint8_t data2  = size > 2 ? buff[2] : 0;
 
     MidiEvent ev{};
-    parse_midi_event(status, data1, data2, ev);
+    daisy_emu::classify_midi_message(status, data1, data2, ev);
 
     char msg[96];
     std::snprintf(msg, sizeof(msg),
-        "{\"type\":\"midiTx\",\"status\":%u,\"data1\":%u,\"data2\":%u,\"channel\":%u,\"midiType\":%d}",
+        "{\"type\":\"midiTx\",\"status\":%u,\"data1\":%u,\"data2\":%u,\"channel\":%d,\"midiType\":%d}",
         status, data1, data2, ev.channel, static_cast<int>(ev.type));
     if (!daisy_emu::g_state.midi_tx_queue.push(msg))
         daisy_emu::g_state.midi_tx_queue_drops.fetch_add(1, std::memory_order_relaxed);
