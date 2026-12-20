@@ -21,6 +21,8 @@ CXXFLAGS=(
     -std=c++17 -O0 -g -Wall -Wextra -Wno-unused-parameter
     -I"${RUNTIME_DIR}" -I"${SHIM_INCLUDE}" -I"${TEST_DIR}"
 )
+# SANITIZE=thread bash tests/audio-engine/run_tests.sh for a TSan run.
+if [ -n "${SANITIZE:-}" ]; then CXXFLAGS+=(-fsanitize="${SANITIZE}"); fi
 
 echo "=== Real-time path regression tests (M79) ==="
 echo "Compiler: $(${CXX} --version | head -1)"

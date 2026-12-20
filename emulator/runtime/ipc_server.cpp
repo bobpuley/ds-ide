@@ -610,7 +610,7 @@ void dispatch(const std::string& line) {
                     emit_event("{\"type\":\"event\",\"kind\":\"config_error\","
                                "\"msg\":\"sampleRate out of range\"}");
                 else
-                    g_state.sample_rate.store(v);
+                    g_state.device_sample_rate.store(v);  // FR-DEV-52: host device rate, not the effect rate
             } catch (...) { std::fprintf(stderr, "[daisy-emu] stof failed: audioDevice.sampleRate\n"); }
         }
         if (!bs.empty()) {

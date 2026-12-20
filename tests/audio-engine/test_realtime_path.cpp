@@ -12,6 +12,7 @@
 #include "fake_audio_backend.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <new>
 #include <cstdio>
@@ -90,6 +91,7 @@ public:
         g_state.transport_running = true;
         g_state.audio_mode = audio_mode;
         g_state.sample_rate = rate;
+        g_state.device_sample_rate = rate;
         g_state.block_size = block;
         g_state.rt_buffer_size = rt_buffer;
         g_state.output_volume = 1.f;
@@ -168,14 +170,14 @@ static void test_audio_device_reconfig() {
     std::printf("\n-- audioDevice change restarts the stream --\n");
     Harness h(1, 128, 48000.f);
     wait_for([] { return g_fake.start_calls.load() == 1; });
-    g_state.sample_rate = 44100.f;
+    g_state.device_sample_rate = 44100.f;
     g_state.rt_buffer_size = 64;
     g_state.config_generation++;
     h.poke();
     CHECK(wait_for([] { return g_fake.start_calls.load() == 2; }),
           "a config change restarts the real-time stream");
     CHECK(g_fake.stop_calls >= 1, "the old stream is stopped first");
-    CHECK(g_fake.last_rate == 44100, "restart uses the new sample rate");
+    CHECK(g_fake.last_rate == 44100, "restart uses the new device sample rate");
     CHECK(g_fake.last_buffer == 64, "restart uses the new buffer size");
 }
 
@@ -471,6 +473,58 @@ static void test_block_size_reblocking() {
     }
 }
 
+// ---- FR-DEV-52: effect rate vs device rate ------------------------------------
+
+static void test_effect_rate_domains() {
+    std::printf("\n-- effect rate vs device rate (FR-DEV-52) --\n");
+    {
+        // Real-time: 96 kHz effect on a 48 kHz device.
+        Harness h(1, 128, 48000.f);
+        wait_for([] { return g_fake.start_calls.load() == 1; });
+        g_state.sample_rate = 96000.f;
+        g_fake.queried_rate = 48000.f;
+        g_state.config_generation++;
+        h.poke();
+        CHECK(wait_for([] { return g_fake.start_calls.load() == 2 && g_fake.running(); }),
+              "an effect-rate change restarts the real-time stream");
+        CHECK(g_fake.last_rate == 48000, "the device stream stays at the device rate (48 kHz)");
+        const int before = g_cb_calls.load();
+        std::vector<float> out(128 * 2, 0.f);
+        for (int i = 0; i < 300; ++i) g_fake.fire(128, 0.25f, out.data());
+        const int calls = g_cb_calls.load() - before;
+        // 300 × 128 device frames = 76 800 effect frames at 2× = 1600 blocks of 48 (minus the kernel delay).
+        char m[120];
+        std::snprintf(m, sizeof(m), "a 96 kHz effect runs twice per 48 kHz frame count (%d blocks, expected ≈1600)", calls);
+        CHECK(calls >= 1590 && calls <= 1601, m);
+        CHECK(g_cb_max_size == 48, "the effect still gets exact 48-frame blocks");
+        CHECK(g_fake.last_fire_allocs == 0, "the resampled real-time callback does not allocate");
+        CHECK(std::fabs(out[0] - 0.5f) < 0.01f && std::fabs(out[255] - 0.5f) < 0.01f,
+              "DC input comes back through the effect (gain ×2) at the device rate");
+        CHECK(!h.has("sample_rate_mismatch"),
+              "a device opened at the device rate raises no sample_rate_mismatch");
+    }
+    {
+        // Simulated: 8 kHz effect, output-only stream at the device rate.
+        Harness h(0, 128, 48000.f);
+        wait_for([] { return g_fake.output_calls.load() == 1; });
+        g_state.sample_rate = 8000.f;
+        g_state.config_generation++;
+        h.poke();
+        CHECK(wait_for([] { return g_fake.output_calls.load() == 2 && g_fake.running(); }),
+              "an effect-rate change restarts the simulated output stream");
+        CHECK(g_fake.last_rate == 48000, "the simulated output stream runs at the device rate");
+        const int before = g_cb_calls.load();
+        for (int i = 0; i < 300; ++i) g_fake.fire(256, 0.f);
+        const int calls = g_cb_calls.load() - before;
+        // 300 × 256 = 76 800 device frames → 12 800 effect frames = ≈266 blocks of 48.
+        char m[120];
+        std::snprintf(m, sizeof(m), "an 8 kHz effect runs at 1/6 of the device frame count (%d blocks, expected ≈266)", calls);
+        CHECK(calls >= 262 && calls <= 267, m);
+        CHECK(g_fake.last_fire_allocs == 0, "the resampled simulated callback does not allocate");
+    }
+    g_state.sample_rate = 48000.f;
+}
+
 int main() {
     std::printf("=== Real-time path regression tests (M79 / FR-WIN-AUD-4) ===\n");
     test_realtime_start_params();
@@ -485,6 +539,7 @@ int main() {
     test_mode_switching();
     test_simulated_silent_fallback();
     test_block_size_reblocking();
+    test_effect_rate_domains();
     std::printf("\nResult: %s\n", failures == 0 ? "all passed" : "FAILURES");
     return failures == 0 ? 0 : 1;
 }

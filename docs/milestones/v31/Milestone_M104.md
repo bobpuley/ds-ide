@@ -22,7 +22,7 @@ Honour `SetAudioSampleRate` in the emulator, including v9's new `SAI_192KHZ`. Th
 
 ---
 
-### [ ] feat: Resample host audio between device rate and effect rate (FR-DEV-52)
+### [x] feat: Resample host audio between device rate and effect rate (FR-DEV-52)
 
 The emulator assumes one 48 kHz rate everywhere.
 
@@ -50,3 +50,5 @@ The emulator assumes one 48 kHz rate everywhere.
 - **Rate set after `StartAudio()`** (owner decision 2026-12-20): v9 documents "audio must be stopped for this to work"; on the board the SAI is re-initialised without restarting DMA. The emulator applies the new rate on the next block and emits a `sample_rate_after_start` warning event (shown in the scope's event log with the effect and device rates).
 - The `config` IPC message's `sampleRate` sets the effect rate (as `SetAudioSampleRate` does); the `audioDevice` message's `sampleRate` sets the host device rate.
 - A rate change sends a `status` message with the new effect rate (existing message type).
+- **Resampler** (architecture ⚠️ assumption resolved): in-tree windowed-sinc (`emulator/runtime/resampler.h`) — Blackman window, 8 zero crossings per side, 256-phase table with linear interpolation, cutoff at 90 % of the lower Nyquist, exact rational stepping (no drift). `RateAdapter` (`block_adapter.h`) puts it on both sides of the existing `BlockAdapter` and bypasses it when the rates are equal. Measured (tests/resampler): 1 kHz in = 1 kHz out at every rate, level within 0.1 %, 30 kHz in a 192 kHz effect attenuated to −78 dB at 48 kHz, no underrun over 60 s with 1–2048-frame callbacks, no heap allocation.
+- `sample_rate_mismatch` now compares the device's actual rate with the device rate it was opened at (an effect rate different from the device rate is expected and resampled).
