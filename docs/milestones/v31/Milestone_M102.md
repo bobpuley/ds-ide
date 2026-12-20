@@ -63,7 +63,7 @@ Several user-facing texts, dev docs and code comments name v8.1.0 or describe a 
 
 ---
 
-### [ ] chore: Refresh the Daisy knowledge corpus to libDaisy v9 (FR-HW-11)
+### [x] chore: Refresh the Daisy knowledge corpus to libDaisy v9 (FR-HW-11)
 
 `daisy-seed-knowledge/` and its graphify graph describe the older libDaisy (Risk R5).
 
