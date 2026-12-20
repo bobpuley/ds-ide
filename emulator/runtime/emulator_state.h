@@ -12,7 +12,7 @@
 #include <mutex>
 #include <string>
 #include "daisy/audio_handle.h"
-#include "daisy/midi_event.h"
+#include "daisy/midi_parser.h"
 #include "scope_capture.h"
 #include "session_recorder.h"
 #include "session_player.h"
@@ -234,6 +234,61 @@ private:
     std::deque<daisy::MidiEvent> queue_;
 };
 
+// FR-DEV-51: the callbacks registered by MidiUartHandler/MidiUsbHandler::
+// StartReceiveRt(). deliver_midi_input() (midi_input.cpp) hands every System
+// Real-Time event to them, on the MIDI input thread that delivered it, instead
+// of queueing it for PopEvent(). One slot per handler object (`owner`); a
+// handler clears its slot when it is destroyed. Registration happens on the
+// effect's thread and delivery on a MIDI input thread, hence the mutex. Never
+// touched by the RT audio thread.
+struct MidiRtCallbacks {
+    using Callback = std::function<void(daisy::MidiEvent&)>;
+    static constexpr size_t MAX_HANDLERS = 4;
+
+    // An empty callback clears the slot (v9 queues real-time events then).
+    // Returns false if every slot is taken by another handler.
+    bool set(const void* owner, Callback fn) {
+        std::lock_guard<std::mutex> lk(mutex_);
+        for (auto& s : slots_) {
+            if (s.owner == owner) {
+                if (fn) s.fn = std::move(fn);
+                else    s = Slot{};
+                return true;
+            }
+        }
+        if (!fn) return true;
+        for (auto& s : slots_) {
+            if (s.owner == nullptr) { s.owner = owner; s.fn = std::move(fn); return true; }
+        }
+        return false;
+    }
+
+    void clear(const void* owner) { set(owner, Callback{}); }
+
+    // Calls every registered callback with `ev`; returns false if there are
+    // none. The callbacks are copied out and called without the lock held, so
+    // a callback may itself call StartReceiveRt() without deadlocking.
+    bool dispatch(daisy::MidiEvent& ev) {
+        std::array<Callback, MAX_HANDLERS> fns;
+        size_t n = 0;
+        {
+            std::lock_guard<std::mutex> lk(mutex_);
+            for (const auto& s : slots_)
+                if (s.owner != nullptr) fns[n++] = s.fn;
+        }
+        for (size_t i = 0; i < n; ++i) fns[i](ev);
+        return n > 0;
+    }
+
+private:
+    struct Slot {
+        const void* owner{nullptr};
+        Callback    fn;
+    };
+    std::mutex                       mutex_;
+    std::array<Slot, MAX_HANDLERS>   slots_{};
+};
+
 struct EmulatorState {
     // Audio configuration — set via IPC config message or shim calls
     std::atomic<float>  sample_rate{48000.f};
@@ -426,6 +481,14 @@ struct EmulatorState {
     MidiInQueue midi_in_queue;
     // Counts inbound MIDI events dropped because midi_in_queue was full.
     std::atomic<uint32_t> midi_in_drops{0};
+
+    // FR-DEV-50/51: the MIDI input path (midi_input.cpp). Every inbound byte
+    // goes through one v9 MidiParser; midi_input_mutex serializes the MIDI
+    // input threads (IPC dispatch, and the clock generator) so the parser and
+    // midi_rx_queue each keep a single producer at a time.
+    std::mutex         midi_input_mutex;
+    daisy::MidiParser  midi_in_parser;
+    MidiRtCallbacks    midi_rt_callbacks;
 
     // FR-EMU-13: outbound `midiTx` telemetry from MidiUartHandler::SendMessage
     // / MidiUsbHandler::SendMessage. MIDI is an event stream and effects send

@@ -15,6 +15,7 @@
 #include "daisy/midi_parser.h"
 #include "emulator_state.h"
 #include "midi_bytes.h"
+#include "midi_input.h"
 
 #include <atomic>
 #include <type_traits>
@@ -24,6 +25,8 @@
 #include <string>
 #include <vector>
 #include <initializer_list>
+#include <functional>
+#include <mutex>
 
 namespace daisy_emu {
 EmulatorState g_state;  // single global, as defined in runtime/main.cpp
@@ -414,6 +417,143 @@ static void test_sustained_concurrent_producer_consumer_no_corruption() {
           "every pushed event is either consumed or counted as a drop — none silently lost");
 }
 
+// ---------------------------------------------------------------------------
+// FR-DEV-51: StartReceiveRt delivers System Real-Time events synchronously.
+// ---------------------------------------------------------------------------
+
+// v9's signature: MidiHandler<T>::MidiEventCallback = std::function<void(MidiEvent&)>,
+// void StartReceiveRt(MidiEventCallback), void StartReceive().
+static_assert(std::is_same<daisy::MidiUartHandler::MidiEventCallback, std::function<void(daisy::MidiEvent&)>>::value,
+              "MidiUartHandler::MidiEventCallback matches v9");
+static_assert(std::is_same<daisy::MidiUsbHandler::MidiEventCallback, std::function<void(daisy::MidiEvent&)>>::value,
+              "MidiUsbHandler::MidiEventCallback matches v9");
+static_assert(std::is_same<decltype(&daisy::MidiUartHandler::StartReceiveRt),
+                           void (daisy::MidiUartHandler::*)(daisy::MidiUartHandler::MidiEventCallback)>::value,
+              "MidiUartHandler::StartReceiveRt has v9's signature");
+static_assert(std::is_same<decltype(&daisy::MidiUsbHandler::StartReceiveRt),
+                           void (daisy::MidiUsbHandler::*)(daisy::MidiUsbHandler::MidiEventCallback)>::value,
+              "MidiUsbHandler::StartReceiveRt has v9's signature");
+static_assert(std::is_same<decltype(&daisy::MidiUartHandler::StartReceive), void (daisy::MidiUartHandler::*)()>::value,
+              "MidiUartHandler::StartReceive() exists, as in v9");
+static_assert(std::is_same<decltype(&daisy::MidiUsbHandler::StartReceive), void (daisy::MidiUsbHandler::*)()>::value,
+              "MidiUsbHandler::StartReceive() exists, as in v9");
+
+static void drain_midi_in() {
+    daisy::MidiEvent tmp{};
+    while (daisy_emu::g_state.midi_in_queue.pop(tmp)) {}
+    std::string msg;
+    while (daisy_emu::g_state.midi_rx_queue.pop(msg)) {}
+}
+
+// Delivers a clock, a NoteOn, Start and Active Sensing from a separate
+// "MIDI input" thread, as the IPC-dispatch thread does in the emulator.
+static std::thread::id deliver_from_input_thread() {
+    std::thread::id input_id;
+    std::thread input([&]() {
+        input_id = std::this_thread::get_id();
+        daisy_emu::deliver_midi_input(0xF8, 0, 0);
+        daisy_emu::deliver_midi_input(0x90, 60, 100);
+        daisy_emu::deliver_midi_input(0xFA, 0, 0);
+        daisy_emu::deliver_midi_input(0xFE, 0, 0);
+    });
+    input.join();
+    return input_id;
+}
+
+template <typename Handler>
+static void check_start_receive_rt(Handler& handler, const char* name) {
+    drain_midi_in();
+    std::mutex                       m;
+    std::vector<daisy::SystemRealTimeType> seen;
+    std::vector<std::thread::id>     threads;
+    handler.StartReceiveRt([&](daisy::MidiEvent& ev) {
+        std::lock_guard<std::mutex> lk(m);
+        seen.push_back(ev.srt_type);
+        threads.push_back(std::this_thread::get_id());
+    });
+
+    const std::thread::id input_id = deliver_from_input_thread();
+    const std::thread::id effect_id = std::this_thread::get_id();
+
+    std::string label = std::string(name) + ": ";
+    CHECK(seen.size() == 3 && seen[0] == daisy::TimingClock && seen[1] == daisy::Start && seen[2] == daisy::ActiveSensing,
+          (label + "StartReceiveRt: every real-time event reaches the callback, in order").c_str());
+    bool on_input = !threads.empty();
+    for (auto id : threads) on_input = on_input && id == input_id && id != effect_id;
+    CHECK(on_input, (label + "the callback runs on the MIDI input thread, not the effect's (or audio) thread").c_str());
+
+    CHECK(handler.HasEvents(), (label + "the NoteOn is queued").c_str());
+    daisy::MidiEvent ev = handler.PopEvent();
+    CHECK(ev.type == daisy::NoteOn, (label + "PopEvent() returns the NoteOn").c_str());
+    CHECK(!handler.HasEvents(), (label + "real-time events never appear in PopEvent() with StartReceiveRt").c_str());
+}
+
+static void test_uart_start_receive_rt() {
+    daisy::MidiUartHandler handler;
+    handler.Init(daisy::MidiUartHandler::Config());
+    check_start_receive_rt(handler, "UART");
+}
+
+static void test_usb_start_receive_rt() {
+    daisy::MidiUsbHandler handler;
+    handler.Init(daisy::MidiUsbHandler::Config());
+    check_start_receive_rt(handler, "USB");
+}
+
+// With plain StartReceive(), real-time events are queued as in v9.
+static void test_start_receive_queues_real_time() {
+    drain_midi_in();
+    daisy::MidiUartHandler handler;
+    handler.Init(daisy::MidiUartHandler::Config());
+    handler.StartReceive();
+    deliver_from_input_thread();
+    int rt = 0, notes = 0;
+    while (handler.HasEvents()) {
+        daisy::MidiEvent ev = handler.PopEvent();
+        if (ev.type == daisy::SystemRealTime) ++rt;
+        if (ev.type == daisy::NoteOn) ++notes;
+    }
+    CHECK(rt == 3 && notes == 1, "StartReceive(): real-time events are queued for PopEvent()");
+}
+
+// A handler that goes away stops receiving: its callback is not called and
+// real-time events are queued again.
+static void test_destroyed_handler_unregisters_its_callback() {
+    drain_midi_in();
+    int calls = 0;
+    {
+        daisy::MidiUsbHandler handler;
+        handler.Init(daisy::MidiUsbHandler::Config());
+        handler.StartReceiveRt([&](daisy::MidiEvent&) { ++calls; });
+    }
+    daisy_emu::deliver_midi_input(0xF8, 0, 0);
+    CHECK(calls == 0, "a destroyed handler's callback is not called");
+    CHECK(!daisy_emu::g_state.midi_in_queue.empty(), "with no callback left, the real-time event is queued");
+    drain_midi_in();
+}
+
+// An empty callback behaves like StartReceive(), as v9's `if(realtime_callback_)`.
+static void test_empty_callback_queues_real_time() {
+    drain_midi_in();
+    daisy::MidiUartHandler handler;
+    handler.Init(daisy::MidiUartHandler::Config());
+    handler.StartReceiveRt(daisy::MidiUartHandler::MidiEventCallback{});
+    daisy_emu::deliver_midi_input(0xFC, 0, 0);
+    CHECK(handler.HasEvents() && handler.PopEvent().srt_type == daisy::Stop,
+          "StartReceiveRt with an empty callback queues real-time events");
+}
+
+// Every delivered message is reported to the monitor (midiRx), callback or not.
+static void test_deliver_reports_midi_rx() {
+    drain_midi_in();
+    daisy_emu::deliver_midi_input(0xB1, 7, 99);
+    std::string msg;
+    bool got = daisy_emu::g_state.midi_rx_queue.pop(msg);
+    CHECK(got && msg.find("\"midiType\":3") != std::string::npos && msg.find("\"channel\":1") != std::string::npos,
+          "deliver_midi_input() emits midiRx telemetry with the parsed type and channel");
+    drain_midi_in();
+}
+
 int main() {
     std::printf("=== MIDI shim unit tests (M47, FR-DEV-16; FR-DEV-50) ===\n");
     test_parses_note_on();
@@ -437,6 +577,12 @@ int main() {
     test_uart_handler_has_events_and_pop_event_drain_shared_queue();
     test_usb_handler_shares_the_same_midi_in_queue();
     test_sustained_concurrent_producer_consumer_no_corruption();
+    test_uart_start_receive_rt();
+    test_usb_start_receive_rt();
+    test_start_receive_queues_real_time();
+    test_destroyed_handler_unregisters_its_callback();
+    test_empty_callback_queues_real_time();
+    test_deliver_reports_midi_rx();
     std::printf("\nResult: %s\n", failures == 0 ? "all passed" : "FAILURES");
     return failures == 0 ? 0 : 1;
 }

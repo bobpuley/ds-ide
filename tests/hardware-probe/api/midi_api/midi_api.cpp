@@ -1,4 +1,4 @@
-// MIDI API probe (FR-DEV-50). Uses every libDaisy v9 MIDI type, enum value,
+// MIDI API probe (FR-DEV-50, FR-DEV-51). Uses every libDaisy v9 MIDI type, enum value,
 // field and MidiEvent accessor. It is compiled against the emulator shim
 // (tests/shim-compile/run_compile_tests.sh) and built and linked against real
 // libDaisy v9 (scripts/hardware-build-examples.sh), so a shim name that v9
@@ -101,6 +101,14 @@ int main(void)
     MidiUsbHandler::Config usb_cfg;
     usb_cfg.transport_config.periph = MidiUsbTransport::Config::INTERNAL;
     midi_usb.Init(usb_cfg);
+
+    // FR-DEV-51: real-time messages to a callback on one handler, queued on
+    // the other.
+    midi_uart.StartReceiveRt([](MidiEvent& ev) { sink = static_cast<int>(ev.srt_type); });
+    MidiUsbHandler::MidiEventCallback none;
+    midi_usb.StartReceiveRt(none);
+    midi_usb.StartReceive();
+    sink = midi_uart.RxActive() + midi_usb.RxActive();
 
     MidiParser parser;
     parser.Init();

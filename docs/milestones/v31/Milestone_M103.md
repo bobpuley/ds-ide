@@ -25,7 +25,7 @@ The shim's `MidiMessageType` has only NoteOff, NoteOn, ControlChange, ProgramCha
 
 ---
 
-### [ ] feat: Add StartReceiveRt to the UART and USB MIDI shims (FR-DEV-51)
+### [x] feat: Add StartReceiveRt to the UART and USB MIDI shims (FR-DEV-51)
 
 **Affected files:** `emulator/shim/include/daisy/midi_uart_handler.h`, `emulator/shim/include/daisy/midi_usb_handler.h`, `emulator/shim/src/midi_uart_handler.cpp`, `emulator/shim/src/midi_usb_handler.cpp`, `tests/midi-shim/`
 

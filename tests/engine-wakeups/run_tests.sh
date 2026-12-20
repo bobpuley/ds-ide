@@ -18,7 +18,7 @@ echo "=== Engine wake-ups (FR-RTS-8) ==="
     -I"${RUNTIME_DIR}" -I"${SHIM_INCLUDE}" -I"${FAKE_DIR}" -o "${BUILD_DIR}/test_engine_wakeups" \
     "${TEST_DIR}/test_engine_wakeups.cpp" \
     "${FAKE_DIR}/fake_audio_device.cpp" "${FAKE_DIR}/fake_audio_factory.cpp" \
-    "${RUNTIME_DIR}/audio_engine.cpp" "${RUNTIME_DIR}/ipc_server.cpp" \
+    "${RUNTIME_DIR}/audio_engine.cpp" "${RUNTIME_DIR}/ipc_server.cpp" "${RUNTIME_DIR}/midi_input.cpp" \
     "${RUNTIME_DIR}/ipc_transport_socket.cpp" "${RUNTIME_DIR}/ipc_transport_unix.cpp" \
     "${RUNTIME_DIR}/ipc_transport_tcp.cpp" "${RUNTIME_DIR}/input_generators.cpp" \
     "${RUNTIME_DIR}/wav_reader.cpp" "${RUNTIME_DIR}/session_player.cpp" \

@@ -30,7 +30,7 @@ echo ""
 BIN="${BUILD_DIR}/test_midi"
 "${CXX}" "${CXXFLAGS[@]}" -pthread -o "${BIN}" \
     "${TEST_SRC}" "${SHIM_SRC}/midi_parser.cpp" "${SHIM_SRC}/midi_uart_handler.cpp" \
-    "${SHIM_SRC}/midi_usb_handler.cpp" \
+    "${SHIM_SRC}/midi_usb_handler.cpp" "${RUNTIME_DIR}/midi_input.cpp" \
     "${RUNTIME_DIR}/session_recorder.cpp" "${RUNTIME_DIR}/platform_file.cpp" "${RUNTIME_DIR}/session_player.cpp" "${RUNTIME_DIR}/wav_reader.cpp"
 
 "${BIN}"

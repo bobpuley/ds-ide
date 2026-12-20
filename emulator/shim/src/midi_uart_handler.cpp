@@ -2,8 +2,19 @@
 #include "emulator_state.h"
 #include "midi_bytes.h"
 #include <cstdio>
+#include <utility>
 
 namespace daisy {
+
+MidiUartHandler::~MidiUartHandler() {
+    daisy_emu::g_state.midi_rt_callbacks.clear(this);
+}
+
+void MidiUartHandler::StartReceiveRt(MidiEventCallback callback_for_rt_messages) {
+    if (!daisy_emu::g_state.midi_rt_callbacks.set(this, std::move(callback_for_rt_messages)))
+        std::fprintf(stderr, "[daisy-emu] MidiUartHandler::StartReceiveRt: too many MIDI handlers; "
+                             "real-time events stay queued for this one\n");
+}
 
 bool MidiUartHandler::HasEvents() const {
     return !daisy_emu::g_state.midi_in_queue.empty();

@@ -77,6 +77,7 @@ set(RUNTIME_SRC
     "${CMAKE_SOURCE_DIR}/runtime/audio_engine.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/audio_device_factory.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/ipc_server.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/midi_input.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/ipc_transport_socket.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/ipc_transport_tcp.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/wav_reader.cpp"
