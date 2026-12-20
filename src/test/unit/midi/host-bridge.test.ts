@@ -14,6 +14,7 @@ function fakeInput(portCount: number, messageHandlers: Array<(dt: number, msg: n
     getPortName: (i) => `port-${i}`,
     openPort: vi.fn(),
     closePort: vi.fn(),
+    ignoreTypes: vi.fn(),
     on: (event, cb) => { if (event === 'message') handlers.push(cb); },
   };
 }
@@ -77,6 +78,25 @@ describe('HostMidiBridge (FR-DEV-18)', () => {
     // one open port's real handler list.
     for (const cb of handlerLists[1] ?? []) cb(0, [0x90, 60, 100]);
     expect(manager.sendMidiEvent).toHaveBeenCalledWith(0x90, 60, 100);
+  });
+
+  // FR-MIDI-2: RtMidi drops Timing Clock and Active Sensing by default.
+  it('turns off the timing and active-sensing filters on every opened port, keeps SysEx filtered', () => {
+    const inputs: MidiInputLike[] = [];
+    const handlerLists: Array<Array<(dt: number, msg: number[]) => void>> = [];
+    const factory: MidiInputFactory = () => { const i = fakeInput(2, handlerLists); inputs.push(i); return i; };
+    new HostMidiBridge(fakeManager(), factory).start();
+    // inputs[0] is the enumeration probe; [1] and [2] are the open ports.
+    for (const input of inputs.slice(1)) expect(input.ignoreTypes).toHaveBeenCalledWith(true, false, false);
+  });
+
+  it('forwards every real-time byte (Clock, Start, Continue, Stop, Active Sensing, Reset) to the emulator', () => {
+    const manager = fakeManager();
+    const handlerLists: Array<Array<(dt: number, msg: number[]) => void>> = [];
+    new HostMidiBridge(manager, () => fakeInput(1, handlerLists)).start();
+    const realTime = [0xF8, 0xFA, 0xFB, 0xFC, 0xFE, 0xFF];
+    for (const byte of realTime) for (const cb of handlerLists[1] ?? []) cb(0, [byte]);
+    expect(manager.sendMidiEvent.mock.calls).toEqual(realTime.map((b) => [b, 0, 0]));
   });
 
   it('closes the enumeration probe port after reading the port count (FR-EXT-15)', () => {
@@ -163,5 +183,6 @@ describe('installed midi package (FR-EXT-36)', () => {
     expect(typeof probe.openPort).toBe('function');
     expect(typeof probe.closePort).toBe('function');
     expect(typeof probe.on).toBe('function');
+    expect(typeof probe.ignoreTypes).toBe('function');
   });
 });

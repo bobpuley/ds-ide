@@ -36,7 +36,7 @@ The shim's `MidiMessageType` has only NoteOff, NoteOn, ControlChange, ProgramCha
 
 ---
 
-### [ ] feat: Pass real-time bytes through the host MIDI bridge (FR-MIDI-2)
+### [x] feat: Pass real-time bytes through the host MIDI bridge (FR-MIDI-2)
 
 **Affected files:** `src/midi/host-bridge.ts`, `src/test/unit/`
 
