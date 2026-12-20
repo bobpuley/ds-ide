@@ -1,7 +1,7 @@
 # M102 — libDaisy 9 Hardware Build
 
 **Version:** 0.28.4
-**Status:** planned
+**Status:** in progress
 **Source:** feature intake 2026-12-19 — GitHub issue #35 (libDaisy v9.0.0 available) and owner decisions to bring the emulator shim to v9 parity (devkits deferred)
 
 ## Goal
@@ -10,7 +10,7 @@ Move the managed hardware-build bundle from libDaisy v8.1.0 to v9.0.0, so that h
 
 ## Sprint Tasks
 
-### [ ] chore: Pin libDaisy v9.0.0 and build the daisy-libs-2 bundle (FR-HW-10)
+### [x] chore: Pin libDaisy v9.0.0 and build the daisy-libs-2 bundle (FR-HW-10)
 
 The bundle script pins `LIBDAISY_REF = 'v8.1.0'`; v9.0.0 has been out since 2026-09-29 (issue #35).
 

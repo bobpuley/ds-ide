@@ -26,7 +26,7 @@ const LABEL = 'daisy-libs-update';
 const TITLE = 'Upstream libDaisy / DaisySP update available';
 const MARKER_RE = /<!-- daisy-libs-watch: (.*?) -->/;
 
-/** Reads `libDaisy-v8.1.0+DaisySP-<sha>` from the daisy-libs component of the manifest. */
+/** Reads `libDaisy-v9.0.0+DaisySP-<sha>` from the daisy-libs component of the manifest. */
 function readPins(manifest) {
   const comp = (manifest.components || []).find((c) => c.name === 'daisy-libs');
   const m = comp && /^libDaisy-(.+)\+DaisySP-([0-9a-f]{7,40})$/.exec(comp.version || '');

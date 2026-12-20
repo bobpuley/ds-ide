@@ -5,7 +5,7 @@
 // libDaisy's GitHub tag archive lacks its submodules, so this script starts from
 // pinned checkouts and keeps only what the libraries' Makefiles use:
 //
-//   libDaisy v8.1.0  every tracked file of Makefile, LICENSE, core/, src/,
+//   libDaisy v9.0.0  every tracked file of Makefile, LICENSE, core/, src/,
 //                    Drivers/ and Middlewares/ (libDaisy's own tree), plus from
 //                    each submodule (tests/googletest excluded): its licence
 //                    files, every file under an include directory named in
@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST = path.join(ROOT, 'resources', 'daisy-libs.json');
 const LIBDAISY_URL = 'https://github.com/electro-smith/libDaisy.git';
-const LIBDAISY_REF = 'v8.1.0';
+const LIBDAISY_REF = 'v9.0.0';
 const RELEASE_BASE = 'https://github.com/bobpuley/ds-ide/releases/download';
 const REQUIRED_FILES = [
   'libDaisy/Makefile', 'libDaisy/core/Makefile', 'libDaisy/src/daisy_seed.h',
