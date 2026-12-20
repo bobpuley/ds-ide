@@ -266,7 +266,7 @@ Full registry in [`docs/archived/v30/05_dev-plan.md`](archived/v30/05_dev-plan.m
 
 | ID  | Name | Status | Version | File |
 |-----|------|--------|---------|------|
-| M102 | libDaisy 9 Hardware Build | **in progress** | 0.28.4 | [Milestone_M102.md](milestones/v31/Milestone_M102.md) |
+| M102 | libDaisy 9 Hardware Build | **released** | 0.28.4 | [Milestone_M102.md](milestones/v31/Milestone_M102.md) |
 | M103 | MIDI Real-Time & Message Parity | **planned** | 0.29.0 | [Milestone_M103.md](milestones/v31/Milestone_M103.md) |
 | M104 | Selectable Sample Rate | **planned** | 0.29.1 | [Milestone_M104.md](milestones/v31/Milestone_M104.md) |
 | M105 | Board Version, Logger & DigitalControl | **planned** | 0.29.2 | [Milestone_M105.md](milestones/v31/Milestone_M105.md) |

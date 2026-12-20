@@ -10,6 +10,7 @@ out/
 *.vsix
 
 # @vscode/test-electron downloads a real VS Code build here on first e2e run
+.vscode/
 .vscode-test/
 
 # e2e build-commands.test.ts's suiteSetup writes workspace settings (absolute,
