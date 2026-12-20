@@ -97,15 +97,29 @@ jobs:
             const c = m.components[0];
             console.log(`url=${c.url}\nsha256=${c.sha256}\nroot=${c.archiveRoot}\nversion=${m.toolchainVersion}`);
           ' >> "$GITHUB_OUTPUT"
-      - name: Cache the Arm toolchain download
+      # Pinned to Arm GNU Toolchain 15.2.Rel1: Homebrew's gcc-arm-embedded cask
+      # moved to 16.2, and DaisySP V1.0.0 (built with -Werror) does not compile
+      # with GCC 16 (Source/PhysicalModeling/drip.cpp, unused-but-set-variable).
+      - name: Cache the Arm toolchain
+        id: armgcc
         uses: actions/cache@v6
         with:
-          path: ~/Library/Caches/Homebrew/downloads
-          key: brew-gcc-arm-embedded-${{ runner.os }}-${{ runner.arch }}
-      - name: Install arm-none-eabi-gcc
+          path: ${{ runner.temp }}/arm-gcc
+          key: arm-gnu-toolchain-15.2.rel1-${{ runner.os }}-${{ runner.arch }}
+      - name: Download and verify arm-none-eabi-gcc 15.2.Rel1
+        if: steps.armgcc.outputs.cache-hit != 'true'
+        env:
+          URL: https://developer.arm.com/-/media/Files/downloads/gnu/15.2.rel1/binrel/arm-gnu-toolchain-15.2.rel1-darwin-arm64-arm-none-eabi.tar.xz
+          SHA256: 1938a84b7105c192e3fb4fa5e893ba25f425f7ddab40515ae608cd40f68669a8
         run: |
-          brew install --cask gcc-arm-embedded
-          arm-none-eabi-gcc --version | head -n 1
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/arm-gcc.tar.xz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/arm-gcc.tar.xz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/arm-gcc"
+          tar -xJf "$RUNNER_TEMP/arm-gcc.tar.xz" -C "$RUNNER_TEMP/arm-gcc" --strip-components 1
+      - name: Put arm-none-eabi-gcc on PATH
+        run: |
+          echo "$RUNNER_TEMP/arm-gcc/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/arm-gcc/bin/arm-none-eabi-gcc" --version | head -n 1
       - name: Cache the built daisy-libs bundle
         id: libs
         uses: actions/cache@v6
