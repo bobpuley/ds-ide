@@ -6,7 +6,7 @@
 // emulator's fatfs_host shim (emulator/shim/src/fatfs_host.cpp) maps the
 // mount onto a workspace-relative host directory instead of real hardware.
 //
-// FR-DEV-49: libDaisy v8.1.0 has no argument-less SdmmcHandler::Init or
+// FR-DEV-49: libDaisy v9.0.0 has no argument-less SdmmcHandler::Init or
 // FatFSInterface::Init — the handler takes a Config (Defaults(): 4-bit bus,
 // fast speed) and FatFS the media to mount.
 import { makeSimplePeripheralCodegen } from './shared';

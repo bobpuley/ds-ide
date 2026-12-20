@@ -186,7 +186,7 @@ When the effect is ready, build the same project for a real Daisy Seed:
 
 Every example and every project made with **Daisy IDE: Create New Effect Project** has a libDaisy-style `Makefile`, so it builds for the board straight away. A project without one gets it in one click: Build for Hardware offers **Add Makefile**, which writes one for the effect source and builds.
 
-**libDaisy and DaisySP come with Daisy IDE.** The first time you build for hardware, Daisy IDE downloads libDaisy v8.1.0 (the version the emulator matches) and DaisySP, about 9 MB, and builds them once in its own storage, with a progress notification you can cancel. Every project and every later build reuses them; uninstalling the extension removes them. A project reaches them through a link at `.ds-ide/libs`, so the build works wherever the project is, spaces in the path included. To use your own built libDaisy checkout instead, set `ds-ide.libDaisyPath` to it (DaisySP still comes from Daisy IDE).
+**libDaisy and DaisySP come with Daisy IDE.** The first time you build for hardware, Daisy IDE downloads libDaisy v9.0.0 (the version the emulator is modelled on) and DaisySP, about 9 MB, and builds them once in its own storage, with a progress notification you can cancel. Every project and every later build reuses them; uninstalling the extension removes them. A project reaches them through a link at `.ds-ide/libs`, so the build works wherever the project is, spaces in the path included. To use your own built libDaisy checkout instead, set `ds-ide.libDaisyPath` to it (DaisySP still comes from Daisy IDE).
 
 The project's `Makefile` also builds outside the IDE: run `make` with libDaisy and DaisySP next to the project's parent folder, or pass `LIBDAISY_DIR=… DAISYSP_DIR=…`.
 

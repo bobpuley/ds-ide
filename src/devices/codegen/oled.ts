@@ -18,7 +18,7 @@ import { makeSimplePeripheralCodegen } from './shared';
 const OLED_NAME = 'ds_ide_oled';
 
 // FR-DEV-46: driver type names as declared in libDaisy's
-// src/dev/oled_ssd130x.h (v8.1.0). Each transport's Config::Defaults() wires
+// src/dev/oled_ssd130x.h (v9.0.0). Each transport's Config::Defaults() wires
 // I2C1 on D11 SCL / D12 SDA (address 0x3C), and 4-wire SPI1 on D7 CS, D8 SCK,
 // D9 DC, D10 MOSI, D30 RESET.
 const DRIVER_BY_BUS: Record<string, string> = {

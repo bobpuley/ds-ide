@@ -56,7 +56,7 @@ struct MidiEvent {
     uint8_t         channel{0};
     uint8_t         data[2]{0, 0};
 
-    // FR-DEV-49: non-const, as in libDaisy v8.1.0 — calling them on a const
+    // FR-DEV-49: non-const, as in libDaisy v9.0.0 — calling them on a const
     // MidiEvent fails on hardware, so it fails here too.
     NoteOnEvent AsNoteOn() { return {channel, data[0], data[1]}; }
     NoteOffEvent AsNoteOff() { return {channel, data[0], data[1]}; }

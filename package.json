@@ -415,7 +415,7 @@
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "Path to your own built libDaisy checkout (it must contain `core/Makefile` and `build/libdaisy.a`) for **Build for Hardware**. `~` and paths relative to the project are accepted.\n\nLeave empty to use Daisy IDE's own copy: libDaisy v8.1.0 and DaisySP, downloaded and built once in the extension's storage on the first hardware build. DaisySP always comes from that copy.\n\nMachine-specific — excluded from Settings Sync; a workspace can still override it."
+          "markdownDescription": "Path to your own built libDaisy checkout (it must contain `core/Makefile` and `build/libdaisy.a`) for **Build for Hardware**. `~` and paths relative to the project are accepted.\n\nLeave empty to use Daisy IDE's own copy: libDaisy v9.0.0 and DaisySP, downloaded and built once in the extension's storage on the first hardware build. DaisySP always comes from that copy.\n\nMachine-specific — excluded from Settings Sync; a workspace can still override it."
         },
         "ds-ide.hardwareVariant": {
           "type": "string",

@@ -72,7 +72,7 @@ jobs:
         run: bash tests/runtime/build_and_test.sh
 
   # FR-HW-6: every bundled example and every generated device variant compiles
-  # and links for the real Daisy Seed (arm-none-eabi-gcc + libDaisy v8.1.0).
+  # and links for the real Daisy Seed (arm-none-eabi-gcc + libDaisy v9.0.0).
   # FR-HW-8: the libraries come from the same daisy-libs bundle the extension
   # downloads (resources/daisy-libs.json), and each example is built with the
   # Makefile it ships, exactly as Build for Hardware runs it.

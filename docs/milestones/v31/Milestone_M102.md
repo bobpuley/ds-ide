@@ -49,7 +49,7 @@ The manifest points to a GitHub release that has to exist before the change ship
 
 ---
 
-### [ ] docs: Replace v8.1.0 mentions after re-checking each claim against v9 (FR-HW-10)
+### [x] docs: Replace v8.1.0 mentions after re-checking each claim against v9 (FR-HW-10)
 
 Several user-facing texts, dev docs and code comments name v8.1.0 or describe a v8.1.0 signature.
 
