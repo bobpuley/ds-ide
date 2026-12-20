@@ -1,6 +1,8 @@
 #include "daisy/daisy_seed_class.h"
 #include "daisy/led.h"
 #include "emulator_state.h"
+#include "engine_notify.h"
+#include "status_json.h"
 #include <cstdarg>
 #include <cstdio>
 
@@ -12,6 +14,56 @@ void DaisySeed::Init() {}
 
 void DaisySeed::SetAudioBlockSize(size_t block_size) {
     daisy_emu::g_state.block_size.store(block_size);
+}
+
+// v9 SaiHandle::Impl::GetSampleRate() values.
+static float sai_rate_hz(SaiHandle::Config::SampleRate sr) {
+    using SR = SaiHandle::Config::SampleRate;
+    switch (sr) {
+        case SR::SAI_8KHZ:   return 8000.f;
+        case SR::SAI_16KHZ:  return 16000.f;
+        case SR::SAI_32KHZ:  return 32000.f;
+        case SR::SAI_48KHZ:  return 48000.f;
+        case SR::SAI_96KHZ:  return 96000.f;
+        case SR::SAI_192KHZ: return 192000.f;
+    }
+    return 48000.f;  // out-of-range cast: v9's SAI init would fail; keep the default
+}
+
+// FR-DEV-52. The rate is the effect rate (g_state.sample_rate); the audio
+// engine resamples to and from the host device rate. v9 documents "audio must
+// be stopped for this to work" — on the board a change while running
+// re-initialises the SAI without restarting DMA. The emulator applies it on
+// the next block instead (the engine restarts its mode loop via
+// config_generation) and warns, so the effect still runs at the rate it
+// asked for and the developer learns hardware needs StopAudio() first.
+void DaisySeed::SetAudioSampleRate(SaiHandle::Config::SampleRate samplerate) {
+    using daisy_emu::g_state;
+    const float hz = sai_rate_hz(samplerate);
+    if (g_state.sample_rate.load() == hz) return;
+
+    bool started;
+    {
+        std::lock_guard<std::mutex> lk(g_state.callback_mutex);
+        started = g_state.callback_set;
+    }
+    daisy_emu::notify_engine([hz] {
+        g_state.sample_rate.store(hz);
+        g_state.config_generation.fetch_add(1);
+    });
+
+    std::lock_guard<std::mutex> lk(g_state.send_mutex);
+    if (!g_state.send_ipc) return;
+    if (started) {
+        char buf[160];
+        std::snprintf(buf, sizeof(buf),
+            "{\"type\":\"event\",\"kind\":\"sample_rate_after_start\","
+            "\"engineSampleRate\":%.0f,\"deviceSampleRate\":%.0f}",
+            static_cast<double>(hz),
+            static_cast<double>(g_state.device_sample_rate.load()));
+        g_state.send_ipc(buf);
+    }
+    g_state.send_ipc(daisy_emu::build_status_json());
 }
 
 float DaisySeed::AudioSampleRate() {

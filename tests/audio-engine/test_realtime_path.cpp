@@ -11,7 +11,9 @@
 #include "emulator_state.h"
 #include "fake_audio_backend.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <new>
 #include <cstdio>
@@ -90,6 +92,7 @@ public:
         g_state.transport_running = true;
         g_state.audio_mode = audio_mode;
         g_state.sample_rate = rate;
+        g_state.device_sample_rate = rate;
         g_state.block_size = block;
         g_state.rt_buffer_size = rt_buffer;
         g_state.output_volume = 1.f;
@@ -130,6 +133,11 @@ public:
         g_state.mode_cv.notify_all();
     }
 
+    std::vector<std::string> messages() {
+        std::lock_guard<std::mutex> l(msg_m_);
+        return msgs_;
+    }
+
     bool has(const std::string& needle) {
         std::lock_guard<std::mutex> l(msg_m_);
         for (auto& m : msgs_) if (m.find(needle) != std::string::npos) return true;
@@ -168,14 +176,14 @@ static void test_audio_device_reconfig() {
     std::printf("\n-- audioDevice change restarts the stream --\n");
     Harness h(1, 128, 48000.f);
     wait_for([] { return g_fake.start_calls.load() == 1; });
-    g_state.sample_rate = 44100.f;
+    g_state.device_sample_rate = 44100.f;
     g_state.rt_buffer_size = 64;
     g_state.config_generation++;
     h.poke();
     CHECK(wait_for([] { return g_fake.start_calls.load() == 2; }),
           "a config change restarts the real-time stream");
     CHECK(g_fake.stop_calls >= 1, "the old stream is stopped first");
-    CHECK(g_fake.last_rate == 44100, "restart uses the new sample rate");
+    CHECK(g_fake.last_rate == 44100, "restart uses the new device sample rate");
     CHECK(g_fake.last_buffer == 64, "restart uses the new buffer size");
 }
 
@@ -471,6 +479,171 @@ static void test_block_size_reblocking() {
     }
 }
 
+// ---- FR-DEV-52: effect rate vs device rate ------------------------------------
+
+static void test_effect_rate_domains() {
+    std::printf("\n-- effect rate vs device rate (FR-DEV-52) --\n");
+    {
+        // Real-time: 96 kHz effect on a 48 kHz device.
+        Harness h(1, 128, 48000.f);
+        wait_for([] { return g_fake.start_calls.load() == 1; });
+        g_state.sample_rate = 96000.f;
+        g_fake.queried_rate = 48000.f;
+        g_state.config_generation++;
+        h.poke();
+        CHECK(wait_for([] { return g_fake.start_calls.load() == 2 && g_fake.running(); }),
+              "an effect-rate change restarts the real-time stream");
+        CHECK(g_fake.last_rate == 48000, "the device stream stays at the device rate (48 kHz)");
+        const int before = g_cb_calls.load();
+        std::vector<float> out(128 * 2, 0.f);
+        for (int i = 0; i < 300; ++i) g_fake.fire(128, 0.25f, out.data());
+        const int calls = g_cb_calls.load() - before;
+        // 300 × 128 device frames = 76 800 effect frames at 2× = 1600 blocks of 48 (minus the kernel delay).
+        char m[120];
+        std::snprintf(m, sizeof(m), "a 96 kHz effect runs twice per 48 kHz frame count (%d blocks, expected ≈1600)", calls);
+        CHECK(calls >= 1590 && calls <= 1601, m);
+        CHECK(g_cb_max_size == 48, "the effect still gets exact 48-frame blocks");
+        CHECK(g_fake.last_fire_allocs == 0, "the resampled real-time callback does not allocate");
+        CHECK(std::fabs(out[0] - 0.5f) < 0.01f && std::fabs(out[255] - 0.5f) < 0.01f,
+              "DC input comes back through the effect (gain ×2) at the device rate");
+        CHECK(!h.has("sample_rate_mismatch"),
+              "a device opened at the device rate raises no sample_rate_mismatch");
+    }
+    {
+        // Simulated: 8 kHz effect, output-only stream at the device rate.
+        Harness h(0, 128, 48000.f);
+        wait_for([] { return g_fake.output_calls.load() == 1; });
+        g_state.sample_rate = 8000.f;
+        g_state.config_generation++;
+        h.poke();
+        CHECK(wait_for([] { return g_fake.output_calls.load() == 2 && g_fake.running(); }),
+              "an effect-rate change restarts the simulated output stream");
+        CHECK(g_fake.last_rate == 48000, "the simulated output stream runs at the device rate");
+        const int before = g_cb_calls.load();
+        for (int i = 0; i < 300; ++i) g_fake.fire(256, 0.f);
+        const int calls = g_cb_calls.load() - before;
+        // 300 × 256 = 76 800 device frames → 12 800 effect frames = ≈266 blocks of 48.
+        char m[120];
+        std::snprintf(m, sizeof(m), "an 8 kHz effect runs at 1/6 of the device frame count (%d blocks, expected ≈266)", calls);
+        CHECK(calls >= 262 && calls <= 267, m);
+        CHECK(g_fake.last_fire_allocs == 0, "the resampled simulated callback does not allocate");
+    }
+    g_state.sample_rate = 48000.f;
+}
+
+// FR-DEV-52 task 3: a 1 kHz generator reads 1 kHz on the scope time base
+// (effect rate / step) and on the spectrum axis (peak bin × binHz) whatever
+// the effect rate.
+static std::vector<double> json_array(const std::string& m, const std::string& key) {
+    std::vector<double> v;
+    const auto k = m.find("\"" + key + "\":[");
+    if (k == std::string::npos) return v;
+    const char* p = m.c_str() + k + key.size() + 4;
+    while (*p && *p != ']') {
+        char* end = nullptr;
+        v.push_back(std::strtod(p, &end));
+        if (end == p) break;
+        p = end;
+        if (*p == ',') ++p;
+    }
+    return v;
+}
+
+static double json_num(const std::string& m, const std::string& key) {
+    const auto k = m.find("\"" + key + "\":");
+    return k == std::string::npos ? -1.0 : std::strtod(m.c_str() + k + key.size() + 3, nullptr);
+}
+
+static double zero_cross_freq(const std::vector<double>& x, double rate) {
+    double first = -1, last = -1; long n = 0;
+    for (size_t i = 1; i < x.size(); ++i)
+        if (x[i - 1] < 0 && x[i] >= 0) {
+            const double t = (i - 1) + x[i - 1] / (x[i - 1] - x[i]);
+            if (first < 0) first = t;
+            last = t; ++n;
+        }
+    return n >= 2 ? (n - 1) / (last - first) * rate : 0.0;
+}
+
+static void test_generator_scope_spectrum_at_effect_rate() {
+    std::printf("\n-- ~1 kHz generator on the scope and spectrum at 8 / 48 / 192 kHz --\n");
+    // 997 Hz, not 1000: a whole number of 1 kHz cycles fits every scope
+    // chunk, which would hide a dropped tail from the period check below.
+    constexpr double kF = 997.0;
+    struct Case { float rate; int expect_step; };
+    for (Case c : {Case{8000.f, 1}, Case{48000.f, 4}, Case{192000.f, 16}}) {
+        Harness h(0, 128, 48000.f);
+        wait_for([] { return g_fake.output_calls.load() == 1; });
+        g_state.sample_rate = c.rate;
+        g_state.gen_freq = static_cast<float>(kF);
+        g_state.gen_amp = 0.5f;
+        g_state.gen_kind = 0;  // GenKind::Sine
+        g_state.gen_generation++;
+        g_state.config_generation++;
+        h.poke();
+        wait_for([] { return g_fake.output_calls.load() == 2 && g_fake.running(); });
+
+        std::string scope, spectrum;
+        int n_seen = 0;
+        for (int i = 0; i < 3000 && (n_seen < 3 || spectrum.empty()); ++i) {
+            g_fake.fire(256, 0.f);
+            // Paced (256 frames ≈ 5.3 ms of real time): an unpaced burst
+            // overruns ScopeBlockQueue, whose drops would read as gaps.
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            if (i % 20 == 19) {
+                n_seen = 0;
+                for (const auto& m : h.messages()) {
+                    if (m.find("\"type\":\"scope\"") != std::string::npos
+                        && json_num(m, "step") == c.expect_step) { scope = m; ++n_seen; }
+                    if (m.find("\"type\":\"spectrum\"") != std::string::npos) spectrum = m;
+                }
+            }
+        }
+        char msg[160];
+        const double step = json_num(scope, "step");
+        std::snprintf(msg, sizeof(msg), "scope at %.0f Hz decimates by %d (got %.0f)", c.rate, c.expect_step, step);
+        CHECK(step == c.expect_step, msg);
+        const double f_scope = step > 0 ? zero_cross_freq(json_array(scope, "in"), c.rate / step) : 0.0;
+        std::snprintf(msg, sizeof(msg), "scope time base at %.0f Hz reads %.1f Hz (997 Hz ±1%%)", c.rate, f_scope);
+        CHECK(std::fabs(f_scope - kF) < 10.0, msg);
+
+        // Consecutive scope messages join without a gap: every period between
+        // rising zero crossings of the joined stream is one 1 kHz cycle. A
+        // dropped tail shifts the phase at the join and breaks one period.
+        std::vector<double> joined;
+        size_t n_scope = 0;
+        for (const auto& m : h.messages()) {
+            if (m.find("\"type\":\"scope\"") == std::string::npos) continue;
+            if (json_num(m, "step") != c.expect_step) continue;
+            const auto v = json_array(m, "in");
+            joined.insert(joined.end(), v.begin(), v.end());
+            ++n_scope;
+        }
+        const double period = (c.rate / c.expect_step) / kF;  // samples per cycle
+        double prev = -1.0, worst = 0.0;
+        for (size_t i = 1; i < joined.size(); ++i)
+            if (joined[i - 1] < 0 && joined[i] >= 0) {
+                const double t = (i - 1) + joined[i - 1] / (joined[i - 1] - joined[i]);
+                if (prev >= 0) worst = std::max(worst, std::fabs((t - prev) - period));
+                prev = t;
+            }
+        std::snprintf(msg, sizeof(msg), "%zu scope messages at %.0f Hz join without gaps (worst period error %.2f samples)",
+                      n_scope, c.rate, worst);
+        CHECK(n_scope >= 2 && worst < 0.3, msg);
+
+        const double bin_hz = json_num(spectrum, "binHz");
+        const auto   mag    = json_array(spectrum, "in_fft");
+        size_t peak = 0;
+        for (size_t i = 1; i < mag.size(); ++i) if (mag[i] > mag[peak]) peak = i;
+        const double f_spec = peak * bin_hz;
+        std::snprintf(msg, sizeof(msg), "spectrum at %.0f Hz peaks at %.1f Hz (997 Hz ± one %.1f Hz bin)",
+                      c.rate, f_spec, bin_hz);
+        CHECK(!mag.empty() && std::fabs(f_spec - kF) <= bin_hz, msg);
+    }
+    g_state.gen_kind = -1;
+    g_state.sample_rate = 48000.f;
+}
+
 int main() {
     std::printf("=== Real-time path regression tests (M79 / FR-WIN-AUD-4) ===\n");
     test_realtime_start_params();
@@ -485,6 +658,8 @@ int main() {
     test_mode_switching();
     test_simulated_silent_fallback();
     test_block_size_reblocking();
+    test_effect_rate_domains();
+    test_generator_scope_spectrum_at_effect_rate();
     std::printf("\nResult: %s\n", failures == 0 ? "all passed" : "FAILURES");
     return failures == 0 ? 0 : 1;
 }

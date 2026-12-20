@@ -22,7 +22,7 @@ Read this file completely before you create or change a Daisy Seed effect in thi
 - Two audio callback forms are supported. Use the one the code already uses; do not mix them.
   - Interleaved: `void cb(AudioHandle::InterleavingInputBuffer in, AudioHandle::InterleavingOutputBuffer out, size_t size)`, samples packed L R L R, `size` counts all samples.
   - Block: `void cb(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, size_t size)`, `in[0][i]` is left and `in[1][i]` is right.
-- Audio runs at 48 kHz stereo. Read the real values with `hardware.AudioSampleRate()` and `hardware.AudioCallbackRate()`.
+- Audio runs at 48 kHz stereo by default. `hardware.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_8KHZ` … `SAI_192KHZ)` before `StartAudio()` changes it; the emulator runs the effect at that rate and resamples to the computer's audio device. Read the real values with `hardware.AudioSampleRate()` and `hardware.AudioCallbackRate()`.
 - Inside the audio callback do no allocation, no printing, no file or SD access, no locks.
 
 ## 3. The `ds-ide:controls` block
@@ -155,7 +155,7 @@ leds:
 
 ## 7. What the emulator supports
 
-- Supported classes: `DaisySeed` (`Init`, `Configure`, `SetAudioBlockSize`, `AudioSampleRate`, `AudioCallbackRate`, `GetPin`, `StartAudio`, `SetLed`, `PrintLine`), `AdcChannelConfig` and `AdcHandle`, `System::Delay`, `Switch`, `Switch3`, `Led`, `RgbLed`, `Encoder`, the MIDI, OLED and SD classes of section 5, and the pin constants `daisy::seed::D0`–`D30` and `A0`–`A11`.
+- Supported classes: `DaisySeed` (`Init`, `Configure`, `SetAudioBlockSize`, `SetAudioSampleRate`, `AudioSampleRate`, `AudioCallbackRate`, `GetPin`, `StartAudio`, `SetLed`, `PrintLine`), `AdcChannelConfig` and `AdcHandle`, `System::Delay`, `Switch`, `Switch3`, `Led`, `RgbLed`, `Encoder`, the MIDI, OLED and SD classes of section 5, and the pin constants `daisy::seed::D0`–`D30` and `A0`–`A11`.
 - DaisySP is available: include `"daisysp.h"`. A project can also carry its own copy in `DaisySP/Source`.
 - Anything else from libDaisy (DAC, SDRAM sections, Qspi, timers, USB serial, CV and gate helpers, other displays and drivers) is not provided. Code using it does not build in the emulator.
 - The emulator build defines no macro that tells your code it runs on the host. Do not invent one; ask the user before adding conditional code for hardware-only parts.

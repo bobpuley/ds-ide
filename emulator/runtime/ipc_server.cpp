@@ -3,6 +3,7 @@
 #include "replay_handoff.h"
 #include "engine_notify.h"
 #include "emulator_state.h"
+#include "status_json.h"
 #include "daisy/midi_event.h"
 #include "midi_clock.h"
 #include "midi_input.h"
@@ -285,15 +286,7 @@ bool decode_control_id(const std::string& id, char& kind, int& index) {
 
 // ---- JSON emitters ----------------------------------------------------------
 
-static std::string build_status_json() {
-    char buf[256];
-    std::snprintf(buf, sizeof(buf),
-        "{\"type\":\"status\",\"running\":%s,\"sampleRate\":%.1f,\"blockSize\":%zu}",
-        g_state.transport_running.load() ? "true" : "false",
-        g_state.sample_rate.load(),
-        g_state.block_size.load());
-    return buf;
-}
+// build_status_json(): status_json.h (shared with DaisySeed::SetAudioSampleRate).
 
 // ---- Outbound event helper --------------------------------------------------
 // Send a JSON line to the connected client (if any) from the dispatch thread.
@@ -617,7 +610,7 @@ void dispatch(const std::string& line) {
                     emit_event("{\"type\":\"event\",\"kind\":\"config_error\","
                                "\"msg\":\"sampleRate out of range\"}");
                 else
-                    g_state.sample_rate.store(v);
+                    g_state.device_sample_rate.store(v);  // FR-DEV-52: host device rate, not the effect rate
             } catch (...) { std::fprintf(stderr, "[daisy-emu] stof failed: audioDevice.sampleRate\n"); }
         }
         if (!bs.empty()) {

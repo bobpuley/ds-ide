@@ -290,8 +290,14 @@ private:
 };
 
 struct EmulatorState {
-    // Audio configuration — set via IPC config message or shim calls
+    // Audio configuration — set via IPC config message or shim calls.
+    // FR-DEV-52: two rate domains. `sample_rate` is the *effect* rate (what
+    // the effect's callback runs at: DaisySeed::SetAudioSampleRate() or the
+    // `config` IPC message; generators, WAV, recording, scope and spectrum
+    // use it). `device_sample_rate` is the host audio device's rate (the
+    // `audioDevice` IPC message). Audio is resampled between the two.
     std::atomic<float>  sample_rate{48000.f};
+    std::atomic<float>  device_sample_rate{48000.f};
     std::atomic<size_t> block_size{48};
     // FR-EMU-7: bumped whenever the `config` IPC handler updates sample_rate
     // or block_size, alongside notifying mode_cv. The active mode loop

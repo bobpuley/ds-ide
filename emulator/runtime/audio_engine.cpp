@@ -289,22 +289,51 @@ struct ScopeState {
         in.clear(); out.clear(); out_r.clear(); block_count = 0;
     }
 
-    // Accumulate one block of interleaved stereo data (in_buf, out_buf each size frames*2).
-    // Enforces SCOPE_SAMPLES_MAX so push_back never triggers reallocation on the RT
-    // thread once the vectors have been reserved (AC-40).
-    // Returns true and resets state when a full scope frame is ready (caller must emit).
-    bool accumulate(const std::vector<float>& in_buf,
-                    const std::vector<float>& out_buf,
-                    size_t frames) {
-        // FR-EMU-2: decimate more aggressively as the hardware frame count
-        // grows past the reference size, so the total samples accumulated
-        // over SCOPE_BLOCKS blocks — and therefore the emitted message size —
-        // stays roughly constant instead of scaling linearly with frames.
+    // Decimation step for one block.
+    // FR-EMU-2: decimate more aggressively as the hardware frame count grows
+    // past the reference size, so the total samples accumulated over
+    // SCOPE_BLOCKS blocks — and therefore the emitted message size — stays
+    // roughly constant instead of scaling linearly with frames.
+    // FR-DEV-52: also scale with the effect rate, so the decimated scope rate
+    // stays at 48 kHz's (12 kHz) above 48 kHz — same data rate at 192 kHz —
+    // and below it drops to no decimation, so an 8 kHz effect's 1 kHz tone
+    // still has 8 points per cycle instead of 2.
+    static size_t step_for(size_t frames, float sample_rate) {
         size_t step = SCOPE_STEP_BASE;
         if (frames > SCOPE_STEP_BASE_FRAMES) {
             step = SCOPE_STEP_BASE * frames / SCOPE_STEP_BASE_FRAMES;
         }
-        step_used = step;
+        if (sample_rate > 0.f) {
+            const double scaled = std::round(static_cast<double>(step) * sample_rate / SCOPE_STEP_BASE_RATE);
+            step = scaled < 1.0 ? 1 : static_cast<size_t>(scaled);
+        }
+        return step;
+    }
+
+    // True when the samples gathered so far must be sent before this block
+    // is added: it would not fit under SCOPE_SAMPLES_MAX (its tail used to be
+    // dropped, leaving a gap in the scope's ring), or its decimation differs
+    // from theirs (one message carries one `step`).
+    bool needs_flush_before(size_t frames, float sample_rate) const {
+        if (in.empty()) return false;
+        const size_t step = step_for(frames, sample_rate);
+        if (step != step_used) return true;
+        return in.size() + (frames + step - 1) / step > SCOPE_SAMPLES_MAX;
+    }
+
+    // Accumulate one block of interleaved stereo data (in_buf, out_buf each size frames*2).
+    // Enforces SCOPE_SAMPLES_MAX so push_back never triggers reallocation on the RT
+    // thread once the vectors have been reserved (AC-40).
+    // Returns true and resets state when a full scope frame is ready (caller must emit).
+    // FR-DEV-52: reference effect rate the step was tuned for.
+    static constexpr double SCOPE_STEP_BASE_RATE = 48000.0;
+
+    bool accumulate(const std::vector<float>& in_buf,
+                    const std::vector<float>& out_buf,
+                    size_t frames,
+                    float sample_rate) {
+        step_used = step_for(frames, sample_rate);
+        const size_t step = step_used;
 
         size_t buf_samples = frames * 2;
         for (size_t i = 0; i < buf_samples; i += step * 2) {
@@ -490,7 +519,11 @@ struct GeneratorFeed {
 
 // ---- Simulated mode loop ----------------------------------------------------
 
+// FR-DEV-52: `sample_rate` is the effect rate (generators, WAV, scope, the
+// effect callback); `device_rate` is the host output stream's rate. The
+// RateAdapter resamples between them (bypassed when equal).
 static void run_simulated(float sample_rate,
+                          float device_rate,
                           size_t block_size,
                           std::vector<float>& in_buf,
                           std::vector<float>& out_buf,
@@ -670,8 +703,9 @@ static void run_simulated(float sample_rate,
     // hw_buf), but on hardware the effect always gets exactly block_size
     // frames. The adapter runs process_one_block(block_size) as many times as
     // the device's frames require and hands back buffered output, adding at
-    // most one block of latency.
-    BlockAdapter adapter;
+    // most one block of latency. FR-DEV-52: it also resamples the effect-rate
+    // output to the device rate.
+    RateAdapter adapter;
     bool adapter_exit = false;  // process_one_block asked to leave this mode
     auto ca_process = [&](const float* /*ca_in*/, float* ca_out, size_t frames) {
         if (adapter_exit || !g_state.transport_running.load()) {
@@ -709,10 +743,11 @@ static void run_simulated(float sample_rate,
             out_ch0.resize(cap, 0.f);
             out_ch1.resize(cap, 0.f);
         }
-        adapter.configure(block_size, cap);
+        adapter.configure(block_size, cap, static_cast<uint32_t>(device_rate),
+                          static_cast<uint32_t>(sample_rate));
     }
     bool audio_started = device.start_output_only(
-        static_cast<uint32_t>(sample_rate),
+        static_cast<uint32_t>(device_rate),
         static_cast<uint32_t>(hw_buf),
         ca_process);
 
@@ -775,7 +810,10 @@ static void run_simulated(float sample_rate,
 
 // ---- Real-time mode loop ----------------------------------------------------
 
+// FR-DEV-52: the duplex stream runs at `device_rate`; the effect at
+// `sample_rate` (see run_simulated()).
 static void run_realtime(float sample_rate,
+                         float device_rate,
                          std::vector<float>& in_ch0,
                          std::vector<float>& in_ch1,
                          std::vector<float>& out_ch0,
@@ -797,10 +835,12 @@ static void run_realtime(float sample_rate,
     // callback never allocates (FR-WIN-AUD-2).
     const size_t capacity = device.maxCallbackFrames(buffer_size);
     // FR-EMU-12: the effect is called with exactly block_size frames; the
-    // adapter re-blocks the device's callbacks (at most one block of latency).
+    // adapter re-blocks the device's callbacks (at most one block of latency)
+    // and resamples device rate <-> effect rate (FR-DEV-52).
     const size_t block_size = std::max<size_t>(g_state.block_size.load(), 1);
-    BlockAdapter adapter;
-    adapter.configure(block_size, capacity);
+    RateAdapter adapter;
+    adapter.configure(block_size, capacity, static_cast<uint32_t>(device_rate),
+                      static_cast<uint32_t>(sample_rate));
     ScopeStager scope_stager;
     scope_stager.configure(block_size);
     std::vector<float> in_buf(block_size * 2);
@@ -903,7 +943,7 @@ static void run_realtime(float sample_rate,
         }
     };
 
-    bool started = device.start(static_cast<uint32_t>(sample_rate), buffer_size, processBlock);
+    bool started = device.start(static_cast<uint32_t>(device_rate), buffer_size, processBlock);
     if (!started) {
         ipc_send("{\"type\":\"event\",\"kind\":\"realtime_unavailable\"}");
         // Fall back: switch back to simulated mode
@@ -916,16 +956,17 @@ static void run_realtime(float sample_rate,
     }
 
     // FR-EMU-3: the input hardware's actual queried sample rate may diverge
-    // from the engine's configured rate (e.g. a device that ignores the
+    // from the rate the stream was opened at (e.g. a device that ignores the
     // requested format) — surface it instead of silently playing/recording
-    // at the wrong rate.
+    // at the wrong rate. FR-DEV-52: compared with the device rate; the
+    // effect rate differing from it is expected and resampled.
     float queried_sr = device.queriedInputSampleRate();
-    if (queried_sr > 0.f && std::fabs(queried_sr - sample_rate) > 0.5f) {
+    if (queried_sr > 0.f && std::fabs(queried_sr - device_rate) > 0.5f) {
         char buf[160];
         std::snprintf(buf, sizeof(buf),
             "{\"type\":\"event\",\"kind\":\"sample_rate_mismatch\","
             "\"engineSampleRate\":%.1f,\"deviceSampleRate\":%.1f}",
-            static_cast<double>(sample_rate), static_cast<double>(queried_sr));
+            static_cast<double>(device_rate), static_cast<double>(queried_sr));
         ipc_send(buf);
     }
 
@@ -1061,7 +1102,13 @@ void run_audio_engine() {
                 // spectrum output, at the *old* bin_hz) before any
                 // new-rate block ever arrives.
                 if (popped_block.config_generation == g_state.config_generation.load(std::memory_order_relaxed)) {
-                    if (scope.accumulate(popped_block.in_buf, popped_block.out_buf, popped_block.frames)) {
+                    if (scope.needs_flush_before(popped_block.frames, popped_block.sample_rate)) {
+                        build_scope_json(scope.in, scope.out, scope.out_r, scope.step_used, scope.json_buf);
+                        drain_send(scope.json_buf);
+                        scope.reset();
+                    }
+                    if (scope.accumulate(popped_block.in_buf, popped_block.out_buf, popped_block.frames,
+                                     popped_block.sample_rate)) {
                         build_scope_json(scope.in, scope.out, scope.out_r, scope.step_used, scope.json_buf);
                         drain_send(scope.json_buf);
                         scope.reset();
@@ -1131,7 +1178,13 @@ void run_audio_engine() {
         }
         // Flush any remaining messages after shutdown
         while (scope_queue.pop(popped_block)) {
-            if (scope.accumulate(popped_block.in_buf, popped_block.out_buf, popped_block.frames)) {
+            if (scope.needs_flush_before(popped_block.frames, popped_block.sample_rate)) {
+                build_scope_json(scope.in, scope.out, scope.out_r, scope.step_used, scope.json_buf);
+                drain_send(scope.json_buf);
+                scope.reset();
+            }
+            if (scope.accumulate(popped_block.in_buf, popped_block.out_buf, popped_block.frames,
+                                     popped_block.sample_rate)) {
                 build_scope_json(scope.in, scope.out, scope.out_r, scope.step_used, scope.json_buf);
                 drain_send(scope.json_buf);
                 scope.reset();
@@ -1168,14 +1221,15 @@ void run_audio_engine() {
         // stale for the rest of the session.
         sample_rate = g_state.sample_rate.load();
         block_size  = g_state.block_size.load();
+        const float device_rate = g_state.device_sample_rate.load();
 
         AudioMode mode = static_cast<AudioMode>(g_state.audio_mode.load());
 
         if (mode == AudioMode::Simulated) {
-            run_simulated(sample_rate, block_size,
+            run_simulated(sample_rate, device_rate, block_size,
                           in_buf, out_buf, in_ch0, in_ch1, out_ch0, out_ch1, scope_queue);
         } else {
-            run_realtime(sample_rate, in_ch0, in_ch1, out_ch0, out_ch1, scope_queue);
+            run_realtime(sample_rate, device_rate, in_ch0, in_ch1, out_ch0, out_ch1, scope_queue);
         }
     }
 

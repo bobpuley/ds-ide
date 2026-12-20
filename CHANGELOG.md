@@ -3,6 +3,15 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.29.1 — 2026-12-20
+
+**Effects can choose their sample rate.** `SetAudioSampleRate()` from libDaisy 9 now works in the emulator, at every rate the board supports: 8, 16, 32, 48, 96 and 192 kHz. Your effect runs at the rate it asks for, and `AudioSampleRate()` and `AudioCallbackRate()` report it.
+
+- Your computer's speakers and audio input keep running at their own rate; the emulator converts the sound to and from your effect's rate, so it sounds the same at any rate.
+- The scope, the spectrum, the input generators, WAV files and session recordings all follow the effect's rate: a 1 kHz tone reads 1 kHz on the scope and the spectrum at 8 kHz as well as at 192 kHz, and a WAV file keeps its pitch.
+- The scope no longer leaves small gaps between updates, and stays smooth at low rates.
+- On the board, libDaisy 9 needs audio stopped before the rate changes. If your effect changes the rate after `StartAudio()`, the emulator applies it anyway and shows a warning in the scope's event log, so you know to fix it before flashing.
+
 ## 0.29.0 — 2026-12-20
 
 **MIDI in the emulator now matches libDaisy 9.** Every MIDI message type that libDaisy 9 knows is now understood by the emulator, with the same names, so MIDI code written for the real board builds and runs in the emulator unchanged.

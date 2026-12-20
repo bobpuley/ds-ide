@@ -302,6 +302,30 @@
 
 <div class="test">
   <div class="test-header">
+    <h2 class="test-title">Audio: effect sample rate (SetAudioSampleRate, 8–192 kHz)</h2>
+    <select class="status status-pending" onchange="updateTestStatus(this)">
+      <option value="pending" selected>pending</option>
+      <option value="success">success</option>
+      <option value="fail">fail</option>
+    </select>
+  </div>
+  <p class="description">FR-DEV-52 (M104): the effect runs at the rate it sets with <code>SetAudioSampleRate</code>; host audio is resampled to and from the device; scope, spectrum, generators, WAV and recording follow the effect rate.</p>
+  <p class="section-label">Steps</p>
+  <ol class="steps">
+    <li>In a passthrough effect, call <code>hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ)</code> before <code>StartAudio()</code>, and print <code>AudioSampleRate()</code> / <code>AudioCallbackRate()</code> with <code>PrintLine</code>. Run it: the output shows 96000 and 2000 (block 48). The scope status bar shows 96000 Hz.</li>
+    <li>Select the Sine generator at 1 kHz: the scope shows 1 ms per cycle at every time base, the spectrum peaks at 1 kHz, and the speaker tone sounds the same as at 48 kHz.</li>
+    <li>Repeat with <code>SAI_8KHZ</code> and <code>SAI_192KHZ</code>: same 1 kHz on the scope and the spectrum, a smooth waveform at 8 kHz (no jagged 2-point cycles), and no glitches or xruns in either mode (Simulated and Live).</li>
+    <li>Switch the audio source to a 48 kHz WAV file with a known pitch at 8 kHz and at 192 kHz: it plays at the right pitch.</li>
+    <li>Record a short session at 96 kHz, then replay it with the effect still at 96 kHz: no rate-mismatch warning. Replay it after changing the effect to 48 kHz: the replay warns about the rate.</li>
+    <li>Call <code>SetAudioSampleRate</code> again after <code>StartAudio()</code> (e.g. after a <code>System::Delay(2000)</code>): the rate changes after a short gap, the scope's event log shows SAMPLE_RATE_AFTER_START with the effect and device rates, and the status bar shows the new rate.</li>
+    <li>Run <code>tests/resampler/run_tests.sh</code>, <code>tests/audio-engine/run_tests.sh</code> and <code>SANITIZE=thread bash tests/audio-engine/run_tests.sh</code>: all pass.</li>
+  </ol>
+  <p class="section-label">Expected result</p>
+  <p class="expected">At every libDaisy 9 rate the effect reports and hears that rate, audio stays clean at the device, and the scope time base and spectrum axis read the true frequency.</p>
+</div>
+
+<div class="test">
+  <div class="test-header">
     <h2 class="test-title">MIDI: clock source, real-time messages and v9 message types</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>
