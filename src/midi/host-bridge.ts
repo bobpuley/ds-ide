@@ -1,5 +1,7 @@
 // Host MIDI bridge (FR-DEV-18) — forwards a real controller's messages into
-// the emulator's midiEvent pipeline (manager.sendMidiEvent). Runs wherever the
+// the emulator's midiEvent pipeline (manager.sendMidiEvent), including the
+// one-byte real-time messages (Clock, Start, Continue, Stop, Active Sensing,
+// Reset — FR-MIDI-2), which arrive as [status] and go out as (status, 0, 0). Runs wherever the
 // 'midi' addon is shipped (macOS arm64, Windows x64 — FR-WIN-MIDI-1); on any
 // other platform the addon is absent, the lazy load fails and the bridge
 // degrades to a console warning, with the on-screen keyboard as the fallback.
@@ -17,6 +19,8 @@ export interface MidiInputLike {
   getPortName(index: number): string;
   openPort(index: number): void;
   closePort(): void;
+  /** RtMidi's input filters: true drops that kind of message. */
+  ignoreTypes(sysex: boolean, timing: boolean, activeSensing: boolean): void;
   on(event: 'message', callback: (deltaTime: number, message: number[]) => void): void;
 }
 
@@ -65,6 +69,10 @@ export class HostMidiBridge {
       try {
         const input = this.inputFactory();
         input.openPort(i);
+        // FR-MIDI-2: RtMidi drops Timing Clock (and MTC) and Active Sensing
+        // by default; let them through so clock-synced effects work. SysEx
+        // stays filtered: the `midiEvent` wire message is a 3-byte triplet.
+        input.ignoreTypes(true, false, false);
         input.on('message', (_deltaTime, message) => {
           const [status, data1, data2] = message;
           if (status === undefined) return;

@@ -67,7 +67,7 @@ set(SHIM_SRC
     "${CMAKE_SOURCE_DIR}/shim/src/encoder.cpp"
     "${CMAKE_SOURCE_DIR}/shim/src/fatfs_host.cpp"
     "${CMAKE_SOURCE_DIR}/shim/src/oled_display.cpp"
-    "${CMAKE_SOURCE_DIR}/shim/src/midi_event.cpp"
+    "${CMAKE_SOURCE_DIR}/shim/src/midi_parser.cpp"
     "${CMAKE_SOURCE_DIR}/shim/src/midi_uart_handler.cpp"
     "${CMAKE_SOURCE_DIR}/shim/src/midi_usb_handler.cpp"
 )
@@ -77,6 +77,8 @@ set(RUNTIME_SRC
     "${CMAKE_SOURCE_DIR}/runtime/audio_engine.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/audio_device_factory.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/ipc_server.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/midi_input.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/midi_clock.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/ipc_transport_socket.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/ipc_transport_tcp.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/wav_reader.cpp"

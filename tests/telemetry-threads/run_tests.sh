@@ -22,7 +22,7 @@ BIN="${BUILD_DIR}/test_telemetry_threads"
 "${CXX}" "${CXXFLAGS[@]}" -pthread -o "${BIN}" \
     "${TEST_DIR}/test_telemetry_threads.cpp" \
     "${SHIM_SRC}/led.cpp" "${SHIM_SRC}/rgb_led.cpp" "${SHIM_SRC}/daisy_seed.cpp" \
-    "${SHIM_SRC}/midi_uart_handler.cpp" "${SHIM_SRC}/midi_usb_handler.cpp" "${SHIM_SRC}/midi_event.cpp" \
+    "${SHIM_SRC}/midi_uart_handler.cpp" "${SHIM_SRC}/midi_usb_handler.cpp" "${SHIM_SRC}/midi_parser.cpp" \
     "${RUNTIME_DIR}/session_recorder.cpp" "${RUNTIME_DIR}/platform_file.cpp" \
     "${RUNTIME_DIR}/session_player.cpp" "${RUNTIME_DIR}/wav_reader.cpp"
 

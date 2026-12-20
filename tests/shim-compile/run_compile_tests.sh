@@ -53,6 +53,12 @@ compile_example "inout"  "${EXAMPLES_DIR}/inout/InOut.cpp"
 # --- header parity checks (no external corpus needed) ---
 compile_example "stdlib-parity" "${REPO_ROOT}/tests/shim-compile/checks/stdlib_parity.cpp"
 
+# --- API probes (FR-DEV-50): the same sources are built against real libDaisy
+# v9 by scripts/hardware-build-examples.sh ---
+for probe in "${REPO_ROOT}"/tests/hardware-probe/api/*/*.cpp; do
+    compile_example "api-$(basename "${probe}" .cpp)" "${probe}"
+done
+
 echo ""
 echo "Results: ${pass} passed, ${fail} failed."
 [[ "${fail}" -eq 0 ]]

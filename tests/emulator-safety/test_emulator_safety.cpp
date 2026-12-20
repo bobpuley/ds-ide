@@ -1507,8 +1507,8 @@ static void test_midi_usb_send_message_enqueues_midi_tx() {
         CHECK(msgs[0].find("\"data1\":7") != std::string::npos, "data1 (controller number) round-trips");
         CHECK(msgs[0].find("\"data2\":100") != std::string::npos, "data2 (value) round-trips");
         CHECK(msgs[0].find("\"channel\":1") != std::string::npos, "channel decoded from the low nibble of status");
-        CHECK(msgs[0].find("\"midiType\":2") != std::string::npos,
-              "midiType is ControlChange (2), matching MidiMessageType's enum value");
+        CHECK(msgs[0].find("\"midiType\":3") != std::string::npos,
+              "midiType is ControlChange (3), matching v9 MidiMessageType order");
     }
 }
 
@@ -1756,6 +1756,45 @@ static void test_scope_block_queue_carries_config_generation_tag() {
 
 // ---- main ------------------------------------------------------------------
 
+// M103 (FR-MIDI-2): the `midiClock` IPC message drives the emulator's clock,
+// whose bytes arrive through the normal MIDI input path.
+static size_t count_real_time(daisy::SystemRealTimeType t, std::vector<daisy::MidiEvent>& seen) {
+    daisy::MidiEvent ev{};
+    while (daisy_emu::g_state.midi_in_queue.pop(ev)) seen.push_back(ev);
+    size_t n = 0;
+    for (const auto& e : seen) n += e.type == daisy::SystemRealTime && e.srt_type == t;
+    return n;
+}
+
+static void test_midi_clock_ipc_message_drives_the_clock() {
+    using daisy_emu::dispatch;
+    daisy::MidiEvent tmp{};
+    while (daisy_emu::g_state.midi_in_queue.pop(tmp)) {}
+    std::vector<daisy::MidiEvent> seen;
+
+    dispatch(R"({"type":"midiClock","bpm":300,"action":"start","target":"uart"})");
+    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+    CHECK(count_real_time(daisy::Start, seen) == 1, "midiClock start: Start reaches the MIDI input");
+    CHECK(count_real_time(daisy::TimingClock, seen) >= 10, "midiClock start: Timing Clock follows");
+
+    dispatch(R"({"type":"midiClock","bpm":300,"action":"stop","target":"usb"})");
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    size_t clocks = count_real_time(daisy::TimingClock, seen);
+    CHECK(count_real_time(daisy::Stop, seen) == 1, "midiClock stop: Stop reaches the MIDI input");
+    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    CHECK(count_real_time(daisy::TimingClock, seen) == clocks, "midiClock stop: no more Timing Clock");
+
+    // Malformed messages are ignored.
+    seen.clear();
+    dispatch(R"({"type":"midiClock","bpm":300,"action":"jump","target":"uart"})");
+    dispatch(R"({"type":"midiClock","action":"start","target":"uart"})");
+    dispatch(R"({"type":"midiClock","bpm":"fast","action":"start","target":"uart"})");
+    dispatch(R"({"type":"midiClock","bpm":120,"action":"start","target":"serial"})");
+    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    CHECK(count_real_time(daisy::Start, seen) == 0 && count_real_time(daisy::TimingClock, seen) == 0,
+          "midiClock with a bad action, bpm or target is ignored");
+}
+
 int main() {
     std::printf("=== Emulator safety unit tests (M25 / M31) ===\n\n");
 
@@ -1810,6 +1849,7 @@ int main() {
     test_scope_block_queue_truncates_oversize_frame_count();
     test_scope_block_queue_fifo_order_across_slots();
     test_scope_block_queue_carries_config_generation_tag();
+    test_midi_clock_ipc_message_drives_the_clock();
     test_session_hello_check();
     test_shutdown_message_requests_shutdown();
     test_protocol_version_bumped_for_windows_transport();

@@ -44,6 +44,35 @@ export function narrowScopeCaptureRequest(raw: Record<string, unknown>): ScopeCa
   return { action, source, edge, level };
 }
 
+// M103 (FR-MIDI-2): host -> emulator MIDI clock command. Same BPM range as
+// the emulator's MidiClock (emulator/runtime/midi_clock.h).
+export const MIDI_CLOCK_BPM_MIN = 20;
+export const MIDI_CLOCK_BPM_MAX = 300;
+export const MIDI_CLOCK_BPM_DEFAULT = 120;
+
+export type MidiClockAction = 'start' | 'stop' | 'continue' | 'tempo';
+
+export interface MidiClockRequest {
+  action: MidiClockAction;
+  bpm: number;
+  /** Both transports share one MIDI input in the emulator; kept for the wire format. */
+  target: 'uart' | 'usb';
+}
+
+const MIDI_CLOCK_ACTIONS: ReadonlySet<string> = new Set<MidiClockAction>(['start', 'stop', 'continue', 'tempo']);
+
+// Validates an untrusted webview request; undefined when malformed. A missing
+// target means 'uart' (the panel has no transport selector).
+export function narrowMidiClockRequest(raw: Record<string, unknown>): MidiClockRequest | undefined {
+  const action = getString(raw, 'action');
+  const bpm = getNumber(raw, 'bpm');
+  const target = raw['target'] === undefined ? 'uart' : getString(raw, 'target');
+  if (action === undefined || !MIDI_CLOCK_ACTIONS.has(action)) return undefined;
+  if (bpm === undefined || !Number.isFinite(bpm) || bpm < MIDI_CLOCK_BPM_MIN || bpm > MIDI_CLOCK_BPM_MAX) return undefined;
+  if (target !== 'uart' && target !== 'usb') return undefined;
+  return { action: action as MidiClockAction, bpm, target };
+}
+
 // One narrowing function per emulator-emitted message type (FR-IPC-2): each
 // rebuilds the message from only its known, type-checked fields, so nothing
 // beyond the whitelisted shape can reach a downstream webview.

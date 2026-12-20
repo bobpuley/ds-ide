@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>M103 — MIDI panel clock source (mockup)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1e1e1e; color: #d4d4d4; font-family: -apple-system, sans-serif; font-size: 13px; padding: 20px; }
+  h1 { font-size: 16px; color: #9cdcfe; margin-bottom: 6px; }
+  .intro { color: #9d9d9d; margin-bottom: 14px; max-width: 980px; line-height: 1.45; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button { background: #2d2d2d; color: #d4d4d4; border: 1px solid #3c3c3c; padding: 6px 14px; border-radius: 3px; cursor: pointer; }
+  .tabs button.on { background: #0e639c; border-color: #0e639c; color: #fff; }
+  .row { display: flex; gap: 24px; align-items: flex-start; }
+  .notes { width: 360px; color: #bbb; line-height: 1.5; font-size: 12px; }
+  .notes h3 { color: #4ec9b0; font-size: 13px; margin: 10px 0 4px; }
+  .notes ul { padding-left: 18px; }
+  .notes .con { color: #ce9178; }
+
+  /* ---- the panel (copied from midi-panel.ts styles) ---- */
+  .panel { width: 420px; height: 640px; background: #1e1e1e; border: 1px solid #3c3c3c; font-family: monospace; font-size: 12px;
+           display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+  .keyboard { display: flex; height: 96px; gap: 2px; flex-shrink: 0; }
+  .key { flex: 1; background: #252526; border: 1px solid #3c3c3c; border-radius: 0 0 4px 4px; }
+  .box { flex-shrink: 0; border: 1px solid #3c3c3c; border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .box-title { font-size: 10px; color: #9d9d9d; text-transform: uppercase; letter-spacing: .05em; display: flex; align-items: center; gap: 6px; }
+  .sr { display: flex; align-items: center; gap: 6px; }
+  .sr label { width: 50px; color: #9d9d9d; font-size: 10px; }
+  .sr select, .sr input { background: #3c3c3c; border: 1px solid #3c3c3c; color: #ccc; padding: 3px 5px; font-family: monospace; font-size: 11px; width: 64px; }
+  .btn { background: #3a3d41; border: 1px solid #3c3c3c; color: #fff; padding: 3px 10px; border-radius: 2px; font-family: monospace; font-size: 10px; cursor: pointer; }
+  .btn.push { margin-left: auto; }
+  .btn.active { background: #0e639c; border-color: #0e639c; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .led { width: 8px; height: 8px; border-radius: 50%; background: #555; display: inline-block; }
+  .led.run { background: #4ec9b0; box-shadow: 0 0 6px #4ec9b0; animation: beat .5s steps(1) infinite; }
+  @keyframes beat { 50% { opacity: .25; } }
+  .monitor { flex: 1; overflow-y: auto; border: 1px solid #3c3c3c; padding: 6px; font-size: 11px; }
+  .mr { white-space: pre; }
+  .mr.rx { color: #4ec9b0; } .mr.tx { color: #ce9178; } .mr.rt { color: #569cd6; }
+  .legend { flex-shrink: 0; display: flex; gap: 14px; font-size: 10px; color: #9d9d9d; align-items: center; }
+  .legend .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .legend label { display: flex; align-items: center; gap: 4px; margin-left: auto; cursor: pointer; }
+  .hidden { display: none !important; }
+  .status { font-size: 10px; color: #9d9d9d; margin-left: auto; }
+</style>
+</head>
+<body>
+<h1>M103 — MIDI panel: clock source + real-time monitor filter</h1>
+<p class="intro">The clock is generated in the emulator (24 PPQN, drift-free). The panel only sends <code>midiClock {bpm, action, target}</code>.
+Every MIDI input in the emulator is shared by MIDI TRS (UART) and MIDI USB, so the UART/USB target has no effect on what the effect receives today.
+Click Start / Stop / Continue and the filter to see the states. The monitor lines show how real-time messages are labelled.</p>
+
+<div class="tabs">
+  <button data-v="A" class="on">A — Clock row inside the sender box</button>
+  <button data-v="B">B — Separate “Clock” box with transport + beat LED</button>
+</div>
+
+<div class="row">
+  <div class="panel" id="panel">
+    <div class="keyboard"><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div><div class="key"></div></div>
+
+    <div class="box">
+      <div class="sr"><label>Program</label><select><option>0</option></select><button class="btn push">Send PC</button></div>
+      <div class="sr"><label>CC</label><input value="1"/><input value="64"/><button class="btn push">Send CC</button></div>
+      <!-- Variant A: clock row in the same box -->
+      <div class="sr va"><label>Clock</label><input class="bpm" type="number" value="120" min="20" max="300"/> <span style="font-size:10px;color:#9d9d9d">BPM</span>
+        <span style="margin-left:auto;display:flex;gap:4px">
+          <button class="btn start">▶ Start</button><button class="btn cont">⏯ Continue</button><button class="btn stop">■ Stop</button>
+        </span>
+      </div>
+    </div>
+
+    <!-- Variant B: its own box -->
+    <div class="box vb hidden">
+      <div class="box-title"><span class="led"></span> Clock <span class="status">stopped</span></div>
+      <div class="sr"><label>Tempo</label><input class="bpm" type="number" value="120" min="20" max="300"/><span style="font-size:10px;color:#9d9d9d">BPM · 24 PPQN</span></div>
+      <div class="sr"><label>Transport</label>
+        <button class="btn start">▶ Start</button><button class="btn cont">⏯ Continue</button><button class="btn stop">■ Stop</button>
+      </div>
+    </div>
+
+    <div class="monitor" id="monitor"></div>
+    <div class="legend">
+      <span><span class="sw" style="background:#4ec9b0"></span>Rx</span>
+      <span><span class="sw" style="background:#ce9178"></span>Tx</span>
+      <label><input type="checkbox" id="hide" checked/> Hide Clock &amp; Active Sensing</label>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="na">
+      <h3>A — one more row</h3>
+      <ul>
+        <li>Smallest change: the sender box gets a 3rd row, same label/field grammar as Program and CC.</li>
+        <li>The Start button turns blue while running; no other running indicator.</li>
+        <li class="con">Three buttons on one row is tight in a narrow panel (they wrap below ~360 px).</li>
+      </ul>
+    </div>
+    <div class="nb hidden">
+      <h3>B — separate Clock box</h3>
+      <ul>
+        <li>Clock reads as its own instrument: title, beat LED blinking at the tempo, “running · 120 BPM” / “stopped” status.</li>
+        <li>Room for the buttons on their own row.</li>
+        <li class="con">Takes ~70 px more height from the monitor.</li>
+      </ul>
+    </div>
+    <h3>Both variants</h3>
+    <ul>
+      <li>BPM field: 20–300, changing it while running re-times the clock at once (<code>action: 'tempo'</code>).</li>
+      <li>Start sends FA then clocks; Stop sends FC and stops clocks; Continue sends FB then clocks. Continue/Start disabled while running, Stop disabled while stopped.</li>
+      <li>No UART/USB selector shown: both transports share one input in the emulator, so it would do nothing. <code>target</code> is still sent (fixed <code>'uart'</code>) as the architecture defines it.</li>
+      <li>Filter checkbox (on by default) hides Timing Clock and Active Sensing rows only; Start/Stop/Continue/Reset always show.</li>
+      <li>Real-time rows are labelled by their message name (“Clock”, “Start”…), no channel.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const panel = document.getElementById('panel');
+let variant = 'A', running = false, bpm = 120;
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  variant = b.dataset.v;
+  panel.querySelectorAll('.va').forEach(e => e.classList.toggle('hidden', variant !== 'A'));
+  panel.querySelectorAll('.vb').forEach(e => e.classList.toggle('hidden', variant !== 'B'));
+  document.querySelector('.na').classList.toggle('hidden', variant !== 'A');
+  document.querySelector('.nb').classList.toggle('hidden', variant !== 'B');
+  sync();
+});
+const rows = [];
+function add(text, cls, rt) { rows.push({ text, cls, rt }); if (rows.length > 50) rows.shift(); render(); }
+function render() {
+  const hide = document.getElementById('hide').checked;
+  const m = document.getElementById('monitor'); m.innerHTML = '';
+  for (const r of rows) {
+    if (hide && r.rt) continue;
+    const d = document.createElement('div'); d.className = 'mr ' + r.cls; d.textContent = r.text; m.appendChild(d);
+  }
+  m.scrollTop = m.scrollHeight;
+}
+document.getElementById('hide').onchange = render;
+function sync() {
+  panel.querySelectorAll('.start').forEach(b => { b.disabled = running; b.classList.toggle('active', running); });
+  panel.querySelectorAll('.cont').forEach(b => b.disabled = running);
+  panel.querySelectorAll('.stop').forEach(b => b.disabled = !running);
+  panel.querySelectorAll('.led').forEach(l => { l.classList.toggle('run', running); l.style.animationDuration = (60 / bpm) + 's'; });
+  panel.querySelectorAll('.status').forEach(s => s.textContent = running ? `running · ${bpm} BPM` : 'stopped');
+}
+let timer = null;
+function startClock() { stopClock(); timer = setInterval(() => add('↓ Rx Clock', 'rx', true), 60000 / bpm / 24 * 6); }
+function stopClock() { if (timer) clearInterval(timer); timer = null; }
+panel.querySelectorAll('.start').forEach(b => b.onclick = () => { running = true; add('↓ Rx Start', 'rx'); startClock(); sync(); });
+panel.querySelectorAll('.cont').forEach(b => b.onclick = () => { running = true; add('↓ Rx Continue', 'rx'); startClock(); sync(); });
+panel.querySelectorAll('.stop').forEach(b => b.onclick = () => { running = false; stopClock(); add('↓ Rx Stop', 'rx'); sync(); });
+panel.querySelectorAll('.bpm').forEach(i => i.oninput = () => { bpm = Math.min(300, Math.max(20, +i.value || 120)); panel.querySelectorAll('.bpm').forEach(o => o.value = bpm); if (running) startClock(); sync(); });
+add('↓ Rx ch0 NoteOn 60 100', 'rx'); add('↑ Tx ch0 ControlChange 1 64', 'tx'); add('↓ Rx ch0 PitchBend 0 64', 'rx'); add('↓ Rx Active Sensing', 'rx', true);
+setInterval(() => add('↓ Rx Active Sensing', 'rx', true), 3000);
+sync();
+</script>
+</body>
+</html>

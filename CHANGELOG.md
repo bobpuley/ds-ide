@@ -3,6 +3,17 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.29.0 — 2026-12-20
+
+**MIDI in the emulator now matches libDaisy 9.** Every MIDI message type that libDaisy 9 knows is now understood by the emulator, with the same names, so MIDI code written for the real board builds and runs in the emulator unchanged.
+
+- Pitch bend, channel pressure (aftertouch), polyphonic key pressure, channel mode messages (All Notes Off, ...), system common messages and real-time messages now reach your effect. Previously only notes, Control Change and Program Change did.
+- MIDI bytes are now read the way libDaisy 9 reads them on the board: running status works, a clock byte in the middle of a message no longer breaks it, and a Note On with velocity 0 arrives as a Note Off.
+- `StartReceiveRt()` is supported on MIDI TRS and MIDI USB: clock, start, stop and other real-time messages go straight to your callback instead of the event queue, as on the board.
+- Clock, Start, Stop, Continue, Active Sensing and Reset from a connected MIDI device or DAW now reach the emulator. Before, MIDI clock and active sensing from a host device were dropped.
+- The MIDI panel has a new **Clock** box: set a tempo and press Start, Stop or Continue to send MIDI clock (24 pulses per quarter note) to your effect. The clock keeps running when you redeploy, and stops when you close the panel.
+- The MIDI monitor shows every message type by name, including real-time messages. A "Hide Clock & Active Sensing" option (on by default) keeps those frequent messages out of the list.
+
 ## 0.28.4 — 2026-12-20
 
 **Build for Hardware now uses libDaisy 9.** The libDaisy copy that Daisy IDE downloads for hardware builds moves from v8.1.0 to v9.0.0 (DaisySP is unchanged). On your next hardware build, Daisy IDE downloads and builds the new copy once (about 9 MB) and removes the old one.

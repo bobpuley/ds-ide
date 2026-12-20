@@ -1,6 +1,6 @@
 # Daisy IDE guide for AI coding agents
 
-Describes Daisy IDE 0.28.x. Last verified: 2026-12-06.
+Describes Daisy IDE 0.29.x. Last verified: 2026-12-20.
 
 Read this file completely before you create or change a Daisy Seed effect in this project. Daisy IDE is a VS Code extension that builds the effect as a native desktop program against a host libDaisy compatibility layer, runs it in an emulator (scope, virtual controls, MIDI, OLED, SD card), and builds and flashes the real board. It is not an STM32 emulator. Follow the rules below; they are what the IDE parses and the emulator supports.
 
@@ -115,7 +115,8 @@ SD card, OLED and MIDI are declared in a separate block, and the IDE generates t
 - OLED wiring follows libDaisy's defaults. I2C1 (the default): D11 SCL, D12 SDA, address 0x3C. SPI1 (`SSD130x4WireSpi128x64Driver`): D7 CS, D8 SCK, D9 DC, D10 MOSI, D30 RESET.
 
 - Supported: `MidiUsbHandler`, `MidiUartHandler` (TRS), `OledDisplay` (128x64 SSD130x), `SdmmcHandler` with `FatFSInterface` and the FatFs file functions.
-- MIDI: `Listen()`, then `while (midi.HasEvents()) { auto e = midi.PopEvent(); ... }`; `AsNoteOn()`, `AsNoteOff()`, `AsControlChange()`, `AsProgramChange()`. In libDaisy the `As*()` methods are non-const: keep the event in a non-const variable or pass it by value, never by const reference.
+- MIDI: `Listen()`, then `while (midi.HasEvents()) { auto e = midi.PopEvent(); ... }`; switch on `e.type` (every libDaisy 9 `MidiMessageType`: `NoteOff`, `NoteOn`, `PolyphonicKeyPressure`, `ControlChange`, `ProgramChange`, `ChannelPressure`, `PitchBend`, `SystemCommon`, `SystemRealTime`, `ChannelMode`) and read it with the matching `As*()` method (`AsNoteOn()`, `AsControlChange()`, `AsPitchBend()`, ...). A Note On with velocity 0 arrives as `NoteOff`. In libDaisy the `As*()` methods are non-const: keep the event in a non-const variable or pass it by value, never by const reference.
+- MIDI clock: `midi.StartReceiveRt(callback)` sends real-time messages (`e.srt_type`: `TimingClock`, `Start`, `Stop`, `Continue`, ...) to `callback` instead of the queue; keep the callback short. With `StartReceive()` (or no call) they are queued like other events. The MIDI panel's Clock box sends clock to the emulator.
 - MIDI TRS is USART1: TX D13, RX D14.
 - The SD card is the project's `sdcard/` folder on the computer.
 - Pins used by SD, OLED and MIDI-TRS conflict with each other and with GPIO controls; the Wiring Editor flags conflicts. Do not assign these pins to controls by hand.

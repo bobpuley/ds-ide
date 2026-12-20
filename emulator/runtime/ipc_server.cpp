@@ -4,6 +4,8 @@
 #include "engine_notify.h"
 #include "emulator_state.h"
 #include "daisy/midi_event.h"
+#include "midi_clock.h"
+#include "midi_input.h"
 #include "session_recorder.h"
 #include "session_player.h"
 #include "input_generators.h"
@@ -542,24 +544,35 @@ void dispatch(const std::string& line) {
                     auto data1  = static_cast<uint8_t>(std::lround(data1_f));
                     auto data2  = static_cast<uint8_t>(std::lround(data2_f));
 
-                    daisy::MidiEvent ev{};
-                    daisy::parse_midi_event(status, data1, data2, ev);
-
-                    if (!g_state.midi_in_queue.push(ev))
-                        g_state.midi_in_drops.fetch_add(1, std::memory_order_relaxed);
-
-                    // Emitted regardless of whether the effect has drained
-                    // midi_in_queue yet, so the message monitor (FR-DEV-18)
-                    // shows real-time traffic rather than only what's been
-                    // popped.
-                    char buf[96];
-                    std::snprintf(buf, sizeof(buf),
-                        "{\"type\":\"midiRx\",\"status\":%u,\"data1\":%u,\"data2\":%u,\"channel\":%u,\"midiType\":%d}",
-                        status, data1, data2, ev.channel, static_cast<int>(ev.type));
-                    if (!g_state.midi_rx_queue.push(buf))
-                        g_state.midi_rx_queue_drops.fetch_add(1, std::memory_order_relaxed);
+                    // FR-DEV-50/51: parsed by v9's parser; real-time
+                    // events may go to a StartReceiveRt callback on this
+                    // thread. Emits the `midiRx` telemetry too.
+                    deliver_midi_input(status, data1, data2);
                 }
             } catch (...) { std::fprintf(stderr, "[daisy-emu] stof failed: midiEvent\n"); }
+        }
+    }
+    else if (type == "midiClock") {
+        // M103 (FR-MIDI-2): the MIDI panel's clock source. The clock runs on
+        // its own thread (midi_clock.cpp) and feeds the shared MIDI input
+        // path. `target` ('uart' | 'usb') is validated but has no effect yet:
+        // both transports share one MIDI input in the emulator.
+        auto action_s = json_get(line, "action");
+        auto target_s = json_get(line, "target");
+        auto bpm_s    = json_get(line, "bpm");
+        MidiClock::Action action;
+        bool ok = true;
+        if (action_s == "start")         action = MidiClock::Action::Start;
+        else if (action_s == "stop")     action = MidiClock::Action::Stop;
+        else if (action_s == "continue") action = MidiClock::Action::Continue;
+        else if (action_s == "tempo")    action = MidiClock::Action::Tempo;
+        else ok = false;
+        if (target_s != "uart" && target_s != "usb") ok = false;
+        if (ok && !bpm_s.empty()) {
+            try {
+                float bpm = std::stof(bpm_s);
+                if (std::isfinite(bpm)) midi_clock().command(action, MidiClock::clamp_bpm(bpm));
+            } catch (...) { std::fprintf(stderr, "[daisy-emu] stof failed: midiClock\n"); }
         }
     }
     else if (type == "scopeCapture") {
