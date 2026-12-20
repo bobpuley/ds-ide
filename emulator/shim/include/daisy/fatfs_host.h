@@ -68,7 +68,7 @@ FRESULT f_close(FIL* fp);
 // with f_write is on the "card" (and visible to the SD viewer) without closing.
 FRESULT f_sync(FIL* fp);
 
-// libDaisy v8.1.0-shaped wrappers (per/sdmmc.h, sys/fatfs.h) so generated
+// libDaisy v9.0.0-shaped wrappers (per/sdmmc.h, sys/fatfs.h) so generated
 // Init() code (devices/codegen/sdcard.ts) has a real SdmmcHandler/
 // FatFSInterface pair to declare and call. FR-DEV-49: only libDaisy's
 // overloads exist — no argument-less Init — so code that would not build for

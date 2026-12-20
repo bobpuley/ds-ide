@@ -107,10 +107,10 @@ the Windows toolchain manifest (one component, `daisy-libs`).
 
 | Part | Pinned | Source |
 |---|---|---|
-| libDaisy | tag `v8.1.0` (the emulator shim's reference version), with its submodules | `electro-smith/libDaisy` |
+| libDaisy | tag `v9.0.0` (the emulator shim's reference version), with its submodules | `electro-smith/libDaisy` |
 | DaisySP | the commit of the `vendor/DaisySP` submodule | `electro-smith/DaisySP` |
 
-The manifest's `version` names both (`libDaisy-v8.1.0+DaisySP-<commit>`), and
+The manifest's `version` names both (`libDaisy-v9.0.0+DaisySP-<commit>`), and
 `toolchainVersion` is the bundle number `<n>`: it names the release tag
 `daisy-libs-<n>`, the archive `daisy-libs-<n>.tar.gz` and its root directory, and
 the install directory `<globalStorage>/daisy-libs/<n>/`. There is no upstream copy
@@ -132,7 +132,7 @@ Makefiles use:
   (taken from the compiler's `.dep` files);
 - DaisySP's `Makefile`, `LICENSE` and `Source/`.
 
-Bundle 1: 9.0 MB compressed, 68 MB extracted, 87 MB with both libraries built.
+Bundle 2 (libDaisy v9.0.0): 9.0 MB compressed, 68 MB extracted, 88 MB with both libraries built.
 
 ### Rebuilding and republishing
 
@@ -159,7 +159,7 @@ Publish by hand (the extension never uploads anything):
 
 ```bash
 gh release create daisy-libs-<n> --prerelease --title "daisy-libs-<n>" \
-  --notes "libDaisy v8.1.0 + DaisySP <commit>, pruned (docs/toolchain-mirror.md)" \
+  --notes "libDaisy v9.0.0 + DaisySP <commit>, pruned (docs/toolchain-mirror.md)" \
   <work>/daisy-libs-<n>.tar.gz
 ```
 

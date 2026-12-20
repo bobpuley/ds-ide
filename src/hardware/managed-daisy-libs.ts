@@ -14,7 +14,7 @@ import {
   formatBytes, progressFraction, progressMessage, vscodeToolchainUi, type ToolchainUi,
 } from '../toolchain/managed-toolchain-ui';
 
-// FR-HW-7: the libDaisy v8.1.0 + DaisySP copy Build for Hardware uses when
+// FR-HW-7/FR-HW-10: the libDaisy v9.0.0 + DaisySP copy Build for Hardware uses when
 // ds-ide.libDaisyPath is empty. The pinned bundle (resources/daisy-libs.json,
 // docs/toolchain-mirror.md) goes through the managed-toolchain installer —
 // download, SHA-256 check, extraction, required files, all inside a temporary

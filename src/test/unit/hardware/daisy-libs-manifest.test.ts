@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { parseManifest, resolveArchiveRoot } from '../../../toolchain/manifest';
 
-// FR-HW-7: resources/daisy-libs.json pins the prepared libDaisy v8.1.0 + DaisySP
+// FR-HW-7/FR-HW-10: resources/daisy-libs.json pins the prepared libDaisy v9.0.0 + DaisySP
 // archive the extension downloads for hardware builds. Same shape as the Windows
 // toolchain manifest, so the same validator and installer apply.
 
@@ -27,8 +27,16 @@ describe('resources/daisy-libs.json', () => {
     expect(c.mirrorUrl).toMatch(/^https:\/\//);
   });
 
-  it('pins libDaisy v8.1.0, the shim reference version', () => {
-    expect(c.version).toMatch(/^libDaisy-v8\.1\.0\+DaisySP-[0-9a-f]{7,40}$/);
+  it('pins libDaisy v9.0.0 in bundle daisy-libs-2 (FR-HW-10)', () => {
+    expect(c.version).toMatch(/^libDaisy-v9\.0\.0\+DaisySP-[0-9a-f]{7,40}$/);
+    expect(manifest.toolchainVersion).toBe('2');
+  });
+
+  it('pins the same libDaisy ref as the bundle script', () => {
+    const script = fs.readFileSync(path.join(REPO, 'scripts', 'make-daisy-libs-bundle.mjs'), 'utf8');
+    const ref = /const LIBDAISY_REF = '([^']+)'/.exec(script)?.[1];
+    expect(ref).toBeDefined();
+    expect(c.version.startsWith(`libDaisy-${ref}+`)).toBe(true);
   });
 
   it('pins DaisySP at the vendor/DaisySP commit', () => {

@@ -4,7 +4,7 @@
 namespace daisy {
 
 // Host Switch3 (on-off-on toggle switch) shim (M44, FR-DEV-7; FR-DEV-47).
-// Same public API as libDaisy v8.1.0's hid/switch3.h: Init(pina, pinb) with
+// Same public API as libDaisy v9.0.0's hid/switch3.h: Init(pina, pinb) with
 // both outer terminals, and Read() sampling the position — there is no
 // Debounce(). On hardware Read() polls the two pulled-up pins; here it reads
 // the virtual position written over IPC (tgl<N>, keyed by pin A).

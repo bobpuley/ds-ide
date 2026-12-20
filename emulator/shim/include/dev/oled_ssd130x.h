@@ -10,7 +10,7 @@
 
 namespace daisy {
 
-// Names as declared in libDaisy v8.1.0's dev/oled_ssd130x.h (FR-DEV-46).
+// Names as declared in libDaisy v9.0.0's dev/oled_ssd130x.h (FR-DEV-46).
 struct SSD130x4WireSpi128x64Driver {};
 struct SSD130xI2c128x64Driver {};
 

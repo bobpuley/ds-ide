@@ -1,7 +1,7 @@
 # M102 — libDaisy 9 Hardware Build
 
 **Version:** 0.28.4
-**Status:** planned
+**Status:** released
 **Source:** feature intake 2026-12-19 — GitHub issue #35 (libDaisy v9.0.0 available) and owner decisions to bring the emulator shim to v9 parity (devkits deferred)
 
 ## Goal
@@ -10,7 +10,7 @@ Move the managed hardware-build bundle from libDaisy v8.1.0 to v9.0.0, so that h
 
 ## Sprint Tasks
 
-### [ ] chore: Pin libDaisy v9.0.0 and build the daisy-libs-2 bundle (FR-HW-10)
+### [x] chore: Pin libDaisy v9.0.0 and build the daisy-libs-2 bundle (FR-HW-10)
 
 The bundle script pins `LIBDAISY_REF = 'v8.1.0'`; v9.0.0 has been out since 2026-09-29 (issue #35).
 
@@ -25,7 +25,7 @@ The bundle script pins `LIBDAISY_REF = 'v8.1.0'`; v9.0.0 has been out since 2026
 
 ---
 
-### [ ] chore: Publish the daisy-libs-2 release (owner step) (FR-HW-10)
+### [x] chore: Publish the daisy-libs-2 release (owner step) (FR-HW-10)
 
 The manifest points to a GitHub release that has to exist before the change ships (Risk R2). Publishing is outward-facing, so the owner does it.
 
@@ -38,7 +38,7 @@ The manifest points to a GitHub release that has to exist before the change ship
 
 ---
 
-### [ ] test: Update tests and fixtures that hardcode the bundle version (FR-HW-10)
+### [x] test: Update tests and fixtures that hardcode the bundle version (FR-HW-10)
 
 **Affected files:** `src/test/unit/hardware/daisy-libs-manifest.test.ts`, `src/test/unit/hardware/managed-daisy-libs.test.ts`, `src/test/unit/scripts/check-daisy-libs-updates.test.ts`
 
@@ -49,7 +49,7 @@ The manifest points to a GitHub release that has to exist before the change ship
 
 ---
 
-### [ ] docs: Replace v8.1.0 mentions after re-checking each claim against v9 (FR-HW-10)
+### [x] docs: Replace v8.1.0 mentions after re-checking each claim against v9 (FR-HW-10)
 
 Several user-facing texts, dev docs and code comments name v8.1.0 or describe a v8.1.0 signature.
 
@@ -63,7 +63,7 @@ Several user-facing texts, dev docs and code comments name v8.1.0 or describe a 
 
 ---
 
-### [ ] chore: Refresh the Daisy knowledge corpus to libDaisy v9 (FR-HW-11)
+### [x] chore: Refresh the Daisy knowledge corpus to libDaisy v9 (FR-HW-11)
 
 `daisy-seed-knowledge/` and its graphify graph describe the older libDaisy (Risk R5).
 

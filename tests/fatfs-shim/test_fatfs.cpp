@@ -15,7 +15,7 @@
 #include <type_traits>
 #include <utility>
 
-// FR-DEV-49: the SD card wrappers accept exactly libDaisy v8.1.0's calls —
+// FR-DEV-49: the SD card wrappers accept exactly libDaisy v9.0.0's calls —
 // SdmmcHandler::Init(const Config&) and FatFSInterface::Init(const Config&) /
 // Init(uint8_t media), with no argument-less overloads.
 template <typename T, typename = void>
