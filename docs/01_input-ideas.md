@@ -96,4 +96,21 @@
 > **v30 complete** — ds-ide 0.28.0–0.28.2 (M99–M101), Wiring Editor board view polish, homogeneous pin-popover owner line and user-facing changelog, all ACs green. Full v30 ideas archived in
 > [`docs/archived/v30/01_input-ideas.md`](archived/v30/01_input-ideas.md).
 
-*v31 planning not yet started. Use `/doc-creator-driver:intake` or `/doc-creator-driver:start` to begin.*
+## Intake 2026-12-19 — libDaisy v9.0.0 hardware-build bundle (feature)
+
+Source: GitHub issue #35 "Upstream libDaisy / DaisySP update available" (opened 2026-12-07 by the weekly `daisy-libs-watch.yml`); raw note `libdaisy-v9-upgrade.md` (prepared 2026-12-18, swept into `docs/archived/raw/v30/` by the v30 archive before intake).
+
+- Upgrade the managed hardware-build bundle from libDaisy v8.1.0 to libDaisy v9.0.0 (`daisy-libs-1` → `daisy-libs-2`); DaisySP pin `a0494a3adb67` (== V1.0.0) unchanged.
+
+Facts captured from the raw note (not yet verified by compiling):
+- Main user-visible reason: libDaisy #695 fixes an off-by-one ADC `Oversampling.Ratio` (31 instead of 32 for `OVS_32`) — with v8.1.0 a pot on real hardware tops out at ~97 %, while the emulator returns the full 0..1. v9 restores hardware/emulator parity; no shim change.
+- Header diff of the APIs ds-ide generates against (`daisy.h`, `daisy_seed.h/.cpp`, `per/sai.h`, `per/spi.h`, `hid/logger.h`, `hid/midi.h`, `per/adc.cpp`, `per/uart.cpp`) shows only additive changes.
+- Other v9 additions not exposed by the shim: `BoardVersion::DAISY_SEED_1_2` / `DAISY_SEED_3`, `SAI_192KHZ`, `MidiHandler::StartReceiveRt` + SystemRealTime, `LOGGER_UART`, `dev/tca9534.h`, `hid/digital_control.h`, desktop/eurorack/pedal devkits. Proposed out of scope (capture as separate ideas).
+- Proposed work: bump `LIBDAISY_REF` in `scripts/make-daisy-libs-bundle.mjs`; build `daisy-libs-2` (`--version 2 --write-manifest`, which also builds every example + device probe); owner publishes the `daisy-libs-2` GitHub release by hand; update `resources/daisy-libs.json`, the tests that hardcode the version string, and "v8.1.0" mentions in README, CONTRIBUTING, `docs/toolchain-mirror.md`, CI workflow and code comments (re-verifying each claim against v9); user-facing CHANGELOG entry; close #35 on release.
+- Optional: refresh `daisy-seed-knowledge/` to v9 and re-run graphify.
+
+Owner decisions at intake (2026-12-19): bring the emulator shim to v9 parity in v31, across several milestones: MIDI real-time + full message types + on-screen clock, `SetAudioSampleRate` incl. `SAI_192KHZ` (resampled I/O), `BoardVersion` (setting-driven), `Logger` incl. UART, `DigitalControl`, TCA9534 as a registry device. Refresh the knowledge corpus in the bundle milestone.
+
+**Unscheduled (deferred at this intake):** shim support for the v9 devkit board support packages (`desktop_devkit`, `eurorack_devkit`, `pedal_devkit`). They need `AnalogControl`, `GateIn`, `DacHandle` (CV out), `LedDriverPca9685` and fixed board layouts, which overlaps the board-BSP / CV-gate work deferred since v14.
+
+*Other v31 ideas not yet captured.*

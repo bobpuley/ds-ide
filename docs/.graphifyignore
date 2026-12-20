@@ -1,9 +1,32 @@
-# graphify scope for docs/: only current project knowledge, not doc-snapshot archives.
-# docs/archived/ holds read-only full-doc snapshots per CLAUDE.md's archived docs
-# protocol; docs/raw/ is the raw-input inbox. Leading slash anchors these to
-# docs/ itself so docs/milestones/v*/ (the current milestone registry, not an
-# archive) is left untouched.
-/archived/
+# graphify scope for docs/: current docs, milestones AND the archived version
+# snapshots (docs/archived/v*/ and docs/archived/raw/v*/) — the archive is the
+# project's full decision history and is deliberately indexed.
+# docs/raw/ is the transient raw-input inbox. Leading slash anchors these to
+# docs/ itself.
 /raw/
 /mockups/
 /graphify-out/
+
+# Byte-identical copies of earlier archived files (verified with cmp on
+# 2026-12-19). Only the original is indexed, so graph queries don't return
+# each finding/requirement two or three times.
+# v12, v13 reviews == v11 reviews
+/archived/v12/06_emulator_review.md
+/archived/v12/06_nodejs_review.md
+/archived/v12/06_vscode_extension_review.md
+/archived/v13/06_emulator_review.md
+/archived/v13/06_nodejs_review.md
+/archived/v13/06_vscode_extension_review.md
+# v5 docs 01-05 == v4 docs 01-05
+/archived/v5/01_input-ideas.md
+/archived/v5/02_assumptions-and-risks.md
+/archived/v5/03_requirements.md
+/archived/v5/04_architecture.md
+/archived/v5/05_dev-plan.md
+# v29, v30 reviews == v28 reviews
+/archived/v29/06_emulator_review.md
+/archived/v29/06_nodejs_review.md
+/archived/v29/06_vscode_extension_review.md
+/archived/v30/06_emulator_review.md
+/archived/v30/06_nodejs_review.md
+/archived/v30/06_vscode_extension_review.md

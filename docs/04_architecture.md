@@ -30,4 +30,26 @@
 > **v30 complete** — full v30 architecture in
 > [`docs/archived/v30/04_architecture.md`](archived/v30/04_architecture.md).
 
-*v31 architecture not yet defined.*
+## libDaisy v9.0.0 — architecture impact (intake 2026-12-19)
+
+**M102 (FR-HW-10/11) — no architecture change.** Same bundle pipeline (`make-daisy-libs-bundle.mjs` → GitHub release → `resources/daisy-libs.json` → managed install in global storage); only the pinned ref, the release number (`daisy-libs-2`) and the manifest values change. The corpus refresh changes data, not structure.
+
+**M103 (FR-DEV-50/51, FR-MIDI-2) — MIDI parsing and clock.**
+- `emulator/shim/include/daisy/midi_event.h` + `emulator/shim/src/midi_event.cpp` are rewritten to v9's enum and struct layout. The webview name table (`midi-webview.ts`) follows the enum position and is pinned by a test.
+- `StartReceiveRt`: real-time events bypass the handler's event queue and run the user callback on the emulator's MIDI input thread. They never run on the RT audio thread.
+- **Clock generator in the emulator.** New IPC message `midiClock { bpm, action: 'start' | 'stop' | 'continue' | 'tempo', target: 'uart' | 'usb' }` (extension → emulator), validated by a new narrower in `src/ipc/narrow.ts`. A timer thread in the emulator's MIDI input path sends Start/Stop/Continue and then Timing Clock at 24 PPQN with a drift-free deadline (same pattern as `System::Delay`). These bytes go through the same input path as host-bridge bytes. The keyboard panel only sends control messages.
+- Host MIDI bridge: real-time bytes are no longer dropped, and they are forwarded on the existing MIDI-in IPC path.
+
+**M104 (FR-DEV-52) — two sample-rate domains.**
+- The emulator gains an *effect rate* (set by `SetAudioSampleRate`, default 48 kHz) separate from the *device rate* (host audio device). `emulator_state.sample_rate` holds the effect rate.
+- A preallocated, lock-free resampler sits between the device and the `BlockAdapter` (FR-EMU-12) on input and output, and is bypassed when the two rates are equal. Generators, WAV reader, session recorder, scope/spectrum and capture use the effect rate. The rate travels to the extension in the existing scope/telemetry metadata, so time and frequency axes stay correct.
+> ⚠️ ASSUMPTION: a small polyphase/windowed-sinc resampler written in-tree (no new third-party dependency) is enough; it is chosen during M104 implementation.
+
+**M105 (FR-DEV-53/54/55) — shim-only additions plus one setting.** `ds-ide.boardVersion` (resource scope) is passed to the emulator as a launch argument, like the other launch settings. `Logger<>` routes to the existing `PrintLine` output path. `DigitalControl` is header-only. No IPC change.
+
+**M106 (FR-DEV-56/57) — I2C bus sharing in the device model.**
+- The shim gets a minimal `I2CHandle` (config + no-op transfers), used by `Tca9534`. The OLED's I2C transport may use it too.
+- Device registry: a bus-attached device can declare an `address`. The bus conflict check (`src/devices/attachment.ts`) allows several devices on one I2C bus when their addresses differ, and rejects a clash with a fix suggestion.
+- The TCA9534's 8 pins map onto the existing button/LED primitives. Expander state goes over the existing `controlValue`/`controlSnapshot`/LED-telemetry IPC with ids scoped to the instance. No new message type.
+
+*Other v31 architecture not yet defined.*
