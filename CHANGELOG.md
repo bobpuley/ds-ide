@@ -3,6 +3,14 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.28.4 — 2026-12-20
+
+**Build for Hardware now uses libDaisy 9.** The libDaisy copy that Daisy IDE downloads for hardware builds moves from v8.1.0 to v9.0.0 (DaisySP is unchanged). On your next hardware build, Daisy IDE downloads and builds the new copy once (about 9 MB) and removes the old one.
+
+- Pots now reach full scale on the real board. With libDaisy 8.1.0 a pot at full rotation read about 0.97 instead of 1.0, while the emulator already went to 1.0. Hardware and emulator now agree.
+- The board now detects Daisy Seed 1.2 and Seed3.
+- If you tuned an effect around the old, slightly reduced pot range, it may behave a little differently on hardware.
+
 ## 0.28.3 — 2026-12-18
 
 Maintenance release with no visible changes: development tools updated and the Windows package check fixed.
