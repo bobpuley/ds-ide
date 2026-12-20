@@ -302,6 +302,31 @@
 
 <div class="test">
   <div class="test-header">
+    <h2 class="test-title">MIDI: clock source, real-time messages and v9 message types</h2>
+    <select class="status status-pending" onchange="updateTestStatus(this)">
+      <option value="pending" selected>pending</option>
+      <option value="success">success</option>
+      <option value="fail">fail</option>
+    </select>
+  </div>
+  <p class="description">FR-DEV-50/51, FR-MIDI-2 (M103): the MIDI panel's Clock box drives an emulator-side clock at 24 PPQN; real-time messages reach <code>StartReceiveRt</code> callbacks or the queue; the monitor names every libDaisy 9 message type.</p>
+  <p class="section-label">Steps</p>
+  <ol class="steps">
+    <li>Run a MIDI effect (e.g. <code>midi-synth</code>) and open the MIDI panel.</li>
+    <li>In the Clock box set 120 BPM and press Start: the beat LED blinks twice a second, the status reads "running · 120 BPM", Start and Continue are disabled. The monitor shows "↓ Rx Start".</li>
+    <li>Untick "Hide Clock &amp; Active Sensing": "↓ Rx Clock" rows stream in. Tick it again: they stop being added and other rows stay visible.</li>
+    <li>Change the tempo to 90 while running, then press Stop ("↓ Rx Stop") and Continue ("↓ Rx Continue").</li>
+    <li>Redeploy the effect while the clock runs: the clock keeps running in the new emulator. Close the MIDI panel: the clock stops.</li>
+    <li>In an effect that calls <code>StartReceiveRt</code>, check the callback sees Clock/Start/Stop and <code>PopEvent()</code> does not. With plain <code>StartReceive()</code> they come out of <code>PopEvent()</code>.</li>
+    <li>From a host MIDI device or DAW sending clock, check "Clock" and "Active Sensing" rows appear (filter off), and that pitch bend / aftertouch show as "PitchBend" / "ChannelPressure" / "PolyphonicKeyPressure".</li>
+    <li>Send a Note On with velocity 0 from a host device: the monitor and the effect see a NoteOff, as on the board with libDaisy 9.</li>
+  </ol>
+  <p class="section-label">Expected result</p>
+  <p class="expected">The clock runs steadily at the chosen tempo and follows Start/Stop/Continue; real-time messages reach the effect and the monitor; every message type is labelled with its libDaisy 9 name.</p>
+</div>
+
+<div class="test">
+  <div class="test-header">
     <h2 class="test-title">OLED panel renders the simulated SSD1306 framebuffer</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>

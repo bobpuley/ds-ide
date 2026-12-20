@@ -46,7 +46,7 @@ The shim's `MidiMessageType` has only NoteOff, NoteOn, ControlChange, ProgramCha
 
 ---
 
-### [ ] feat: Add an emulator-side MIDI clock and its panel controls (FR-MIDI-2)
+### [x] feat: Add an emulator-side MIDI clock and its panel controls (FR-MIDI-2)
 
 Generated in the emulator for steady timing (architecture decision 2026-12-19).
 
@@ -58,3 +58,9 @@ Generated in the emulator for steady timing (architecture decision 2026-12-19).
 - Clock period stays within ±1 % of the target over 10 s at 120 BPM (drift-free deadline)
 - The monitor shows real-time messages and has a filter to hide Timing Clock and Active Sensing
 - Mockup of the panel controls evaluated before the UI is finalised
+
+**Implementation notes (2026-12-20):**
+- Layout: mockup `docs/mockups/m103-midi-clock.html`, Variant B (own Clock box with beat LED and status) chosen by the owner.
+- No UART/USB selector in the panel (owner decision): both transports share one MIDI input in the emulator, so the choice would have no effect. The panel always sends `target: 'uart'`; the emulator validates `target` and ignores it. A per-transport input would be needed for the selector to mean anything.
+- The panel re-sends `start` when a new emulator connects while its clock runs (redeploy), and sends `stop` when the panel is closed.
+- Measured: 480 clocks in 10 s at 120 BPM, mean period +0.04 % from target (`tests/midi-clock/`).

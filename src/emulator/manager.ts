@@ -7,7 +7,7 @@ import { EventEmitter } from 'events';
 import { IpcClient, IpcMessage, IpcWarning, CONNECT_TIMEOUT_MS } from './ipc-client';
 import { parseAnnounce, formatIpcAddress } from './ipc-address';
 import { potControlId, buttonControlId, toggleControlId, encoderControlId, narrowControlValue, narrowControlSnapshot } from '../ipc/control-values';
-import type { ScopeCaptureRequest } from '../ipc/narrow';
+import type { MidiClockRequest, ScopeCaptureRequest } from '../ipc/narrow';
 import { PROTOCOL_VERSION } from '../ipc/protocol-version';
 import { detectCMake, detectCxxCompiler, detectNinja, cmakeNotFoundMessage, cxxCompilerNotFoundMessage } from '../hardware/toolchain';
 import { prependToPath } from '../hardware/path-env';
@@ -620,6 +620,11 @@ export class EmulatorManager extends EventEmitter {
   // field on this wire (value, freq, amplitude, ...) is already flat.
   sendMidiEvent(status: number, data1: number, data2: number): void {
     this.ipcClient?.send({ type: 'midiEvent', status, data1, data2 });
+  }
+
+  // M103 (FR-MIDI-2): drive the emulator's MIDI clock source.
+  sendMidiClock(req: MidiClockRequest): void {
+    this.ipcClient?.send({ type: 'midiClock', bpm: req.bpm, action: req.action, target: req.target });
   }
 
   sendAudioMode(mode: 'simulated' | 'realtime'): void {

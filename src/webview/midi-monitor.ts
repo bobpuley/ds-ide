@@ -70,3 +70,26 @@ export const MIDI_MESSAGE_TYPE_NAMES = [
 export function midiTypeName(midiType: number): string {
   return MIDI_MESSAGE_TYPE_NAMES[midiType] ?? 'Unknown';
 }
+
+// M103 (FR-MIDI-2): System Real-Time messages (F8-FF) in the monitor.
+const REAL_TIME_NAMES = [
+  'Clock', 'Undefined (F9)', 'Start', 'Continue', 'Stop', 'Undefined (FD)', 'Active Sensing', 'Reset',
+] as const;
+
+/** The name of a real-time status byte, or undefined for any other byte. */
+export function realTimeName(status: number): string | undefined {
+  return status >= 0xF8 && status <= 0xFF ? REAL_TIME_NAMES[status - 0xF8] : undefined;
+}
+
+/** One monitor row. Real-time rows carry no channel or data bytes. */
+export function formatMonitorEntry(entry: MidiMonitorEntry): string {
+  const dir = entry.direction === 'rx' ? '↓ Rx' : '↑ Tx';
+  const rt = realTimeName(entry.status);
+  if (rt !== undefined) return `${dir} ${rt}`;
+  return `${dir} ch${entry.channel} ${midiTypeName(entry.midiType)} ${entry.data1} ${entry.data2}`;
+}
+
+/** True for the two high-rate real-time messages the monitor filter hides. */
+export function hiddenByRealTimeFilter(entry: MidiMonitorEntry): boolean {
+  return entry.status === 0xF8 || entry.status === 0xFE;
+}

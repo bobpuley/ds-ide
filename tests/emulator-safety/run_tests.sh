@@ -39,6 +39,7 @@ SOURCES=(
     "${RUNTIME_DIR}/session_recorder.cpp" "${RUNTIME_DIR}/platform_file.cpp"
     "${RUNTIME_DIR}/ipc_server.cpp"
     "${RUNTIME_DIR}/midi_input.cpp"
+    "${RUNTIME_DIR}/midi_clock.cpp"
     "${RUNTIME_DIR}/ipc_transport_socket.cpp"
     "${RUNTIME_DIR}/ipc_transport_unix.cpp"
     "${RUNTIME_DIR}/ipc_transport_tcp.cpp"

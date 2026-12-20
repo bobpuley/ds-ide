@@ -4,6 +4,7 @@
 #include "engine_notify.h"
 #include "emulator_state.h"
 #include "daisy/midi_event.h"
+#include "midi_clock.h"
 #include "midi_input.h"
 #include "session_recorder.h"
 #include "session_player.h"
@@ -549,6 +550,29 @@ void dispatch(const std::string& line) {
                     deliver_midi_input(status, data1, data2);
                 }
             } catch (...) { std::fprintf(stderr, "[daisy-emu] stof failed: midiEvent\n"); }
+        }
+    }
+    else if (type == "midiClock") {
+        // M103 (FR-MIDI-2): the MIDI panel's clock source. The clock runs on
+        // its own thread (midi_clock.cpp) and feeds the shared MIDI input
+        // path. `target` ('uart' | 'usb') is validated but has no effect yet:
+        // both transports share one MIDI input in the emulator.
+        auto action_s = json_get(line, "action");
+        auto target_s = json_get(line, "target");
+        auto bpm_s    = json_get(line, "bpm");
+        MidiClock::Action action;
+        bool ok = true;
+        if (action_s == "start")         action = MidiClock::Action::Start;
+        else if (action_s == "stop")     action = MidiClock::Action::Stop;
+        else if (action_s == "continue") action = MidiClock::Action::Continue;
+        else if (action_s == "tempo")    action = MidiClock::Action::Tempo;
+        else ok = false;
+        if (target_s != "uart" && target_s != "usb") ok = false;
+        if (ok && !bpm_s.empty()) {
+            try {
+                float bpm = std::stof(bpm_s);
+                if (std::isfinite(bpm)) midi_clock().command(action, MidiClock::clamp_bpm(bpm));
+            } catch (...) { std::fprintf(stderr, "[daisy-emu] stof failed: midiClock\n"); }
         }
     }
     else if (type == "scopeCapture") {

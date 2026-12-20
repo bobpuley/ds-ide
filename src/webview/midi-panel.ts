@@ -2,7 +2,10 @@ import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { EmulatorManager } from '../emulator/manager';
 import { IpcMessage } from '../emulator/ipc-client';
-import { getNumber } from '../ipc/narrow';
+import { getNumber, narrowMidiClockRequest } from '../ipc/narrow';
+import type { MidiClockRequest } from '../ipc/narrow';
+import { INITIAL_CLOCK_STATE, applyClockRequest, clockRequestOnReconnect } from './midi-clock';
+import type { ClockState } from './midi-clock';
 import { noteToBytes, programChangeToBytes, controlChangeToBytes } from './midi-monitor';
 import { MidiWebviewMessage } from './messages';
 import { hasKnownCommand, assertNever } from './message-guard';
@@ -10,7 +13,7 @@ import { themeCss } from './theme/theme-css';
 
 // FR-EXT-33: see controls-editor-panel.ts's identical comment.
 const MIDI_WEBVIEW_COMMANDS = new Set<MidiWebviewMessage['command']>([
-  'webviewReady', 'noteOn', 'noteOff', 'programChange', 'controlChange',
+  'webviewReady', 'noteOn', 'noteOff', 'programChange', 'controlChange', 'midiClock',
 ]);
 
 // Program/CC numbers are 7-bit MIDI values (FR-MIDI-1) — same range every
@@ -33,6 +36,8 @@ const PANEL_TITLE = 'Daisy MIDI';
 export class MidiPanel {
   private panel: vscode.WebviewPanel | null = null;
   private msgDisposable: vscode.Disposable | null = null;
+  // M103 (FR-MIDI-2): what the clock source was last asked to do.
+  private clock: ClockState = INITIAL_CLOCK_STATE;
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -44,7 +49,18 @@ export class MidiPanel {
   private readonly _onManagerMessage = (msg: IpcMessage): void => {
     if (msg['type'] === 'midiRx') this.postMidiRx(msg);
     if (msg['type'] === 'midiTx') this.postMidiTx(msg);
+    // A new emulator connection starts with its clock stopped (redeploy,
+    // restart): keep a running clock running.
+    if (msg['type'] === 'protocolVersion') {
+      const req = clockRequestOnReconnect(this.clock);
+      if (req) this.manager.sendMidiClock(req);
+    }
   };
+
+  private sendClock(req: MidiClockRequest): void {
+    this.clock = applyClockRequest(this.clock, req);
+    this.manager.sendMidiClock(req);
+  }
 
   show(): void {
     if (this.panel) {
@@ -69,6 +85,12 @@ export class MidiPanel {
       const msg = raw;
       switch (msg.command) {
         case 'webviewReady': {
+          void this.panel?.webview.postMessage({ command: 'clockState', running: this.clock.running, bpm: this.clock.bpm });
+          break;
+        }
+        case 'midiClock': {
+          const req = narrowMidiClockRequest(msg);
+          if (req) this.sendClock(req);
           break;
         }
         case 'noteOn':
@@ -102,6 +124,8 @@ export class MidiPanel {
     });
 
     this.panel.onDidDispose(() => {
+      // The clock's controls go away with the panel, so the clock stops too.
+      if (this.clock.running) this.sendClock({ action: 'stop', bpm: this.clock.bpm, target: 'uart' });
       this.msgDisposable?.dispose();
       this.msgDisposable = null;
       this.panel = null;
@@ -174,6 +198,17 @@ ${themeCss({ surface: 'editor' })}
     .sender-row select, .sender-row input { background: var(--ds-input-bg); border: 1px solid var(--ds-border); color: var(--ds-input-fg); padding: 3px 5px; font-family: monospace; font-size: 11px; width: 64px; }
     .sender-row button { background: var(--ds-button-bg); border: 1px solid var(--ds-border); color: var(--ds-button-fg); padding: 3px 10px; border-radius: 2px; cursor: pointer; font-family: monospace; font-size: 10px; margin-left: auto; }
     .sender-row button:hover { background: var(--ds-button-hover-bg); }
+    /* M103 (FR-MIDI-2): clock source box (docs/mockups/m103-midi-clock.html Variant B). */
+    #clock { flex-shrink: 0; border: 1px solid var(--ds-border); border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .box-title { font-size: 10px; color: var(--ds-text-muted); text-transform: uppercase; letter-spacing: .05em; display: flex; align-items: center; gap: 6px; }
+    #clock-status { margin-left: auto; text-transform: none; letter-spacing: 0; }
+    #clock-led { width: 8px; height: 8px; border-radius: 50%; background: var(--ds-border); display: inline-block; }
+    #clock-led.run { background: var(--ds-trace-in); animation: ds-beat 0.5s steps(1) infinite; }
+    @keyframes ds-beat { 50% { opacity: .25; } }
+    .clock-unit { font-size: 10px; color: var(--ds-text-muted); }
+    #clock .sender-row button { margin-left: 0; }
+    #clock .sender-row button:disabled { opacity: .4; cursor: default; }
+    #clock .sender-row button.active { outline: 1px solid var(--ds-focus); }
     #monitor { flex: 1; overflow-y: auto; border: 1px solid var(--ds-border); padding: 6px; font-size: 11px; }
     .monitor-row { white-space: pre; }
     .monitor-row.dir-rx { color: var(--ds-trace-in); }
@@ -181,6 +216,7 @@ ${themeCss({ surface: 'editor' })}
     #monitor-legend { flex-shrink: 0; display: flex; gap: 14px; font-size: 10px; color: var(--ds-text-muted); }
     #monitor-legend .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
     #monitor-legend .sw.rx { background: var(--ds-trace-in); } #monitor-legend .sw.tx { background: var(--ds-trace-out); }
+    #monitor-legend label { display: flex; align-items: center; gap: 4px; margin-left: auto; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -198,8 +234,22 @@ ${themeCss({ surface: 'editor' })}
       <button id="cc-send">Send CC</button>
     </div>
   </div>
+  <div id="clock">
+    <div class="box-title"><span id="clock-led"></span>Clock<span id="clock-status">stopped</span></div>
+    <div class="sender-row">
+      <label>Tempo</label>
+      <input id="clock-bpm" type="number" min="20" max="300" step="1" value="120"/>
+      <span class="clock-unit">BPM · 24 PPQN</span>
+    </div>
+    <div class="sender-row">
+      <label>Transport</label>
+      <button id="clock-start">▶ Start</button>
+      <button id="clock-continue">⏯ Continue</button>
+      <button id="clock-stop" disabled>■ Stop</button>
+    </div>
+  </div>
   <div id="monitor"></div>
-  <div id="monitor-legend"><span><span class="sw rx"></span>Rx</span><span><span class="sw tx"></span>Tx</span></div>
+  <div id="monitor-legend"><span><span class="sw rx"></span>Rx</span><span><span class="sw tx"></span>Tx</span><label><input id="hide-rt" type="checkbox" checked/>Hide Clock &amp; Active Sensing</label></div>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

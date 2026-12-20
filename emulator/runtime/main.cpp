@@ -1,6 +1,7 @@
 #include "audio_engine.h"
 #include "emulator_state.h"
 #include "ipc_server.h"
+#include "midi_clock.h"
 #include "engine_notify.h"
 #include "ipc_transport.h"
 #include <chrono>
@@ -138,6 +139,8 @@ int main(int argc, char* argv[]) {
             std::lock_guard<std::mutex> lk(daisy_emu::g_state.recorder_mutex);
             daisy_emu::g_state.recorder.stop();
         }
+        // M103: no more clock bytes into the MIDI input during the flush.
+        daisy_emu::midi_clock().shutdown();
         // FR-RTS-8: the flag was set without the engine's mutexes (signal
         // handler, effect_main() return), so a single notify could be lost
         // and audio_thread.join() would hang. Keep waking the engine, under

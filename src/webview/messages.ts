@@ -59,14 +59,18 @@ export type OledWebviewMessage =
 // value in libDaisy v9 order (see midi-monitor.ts MIDI_MESSAGE_TYPE_NAMES).
 export type MidiHostMessage =
   | { command: 'midiRx'; status: number; data1: number; data2: number; channel: number; midiType: number }
-  | { command: 'midiTx'; status: number; data1: number; data2: number; channel: number; midiType: number };
+  | { command: 'midiTx'; status: number; data1: number; data2: number; channel: number; midiType: number }
+  // M103 (FR-MIDI-2): the clock state the host last sent, for a (re)loaded webview.
+  | { command: 'clockState'; running: boolean; bpm: number };
 
 export type MidiWebviewMessage =
   | { command: 'webviewReady' }
   | { command: 'noteOn'; note: number; velocity: number }
   | { command: 'noteOff'; note: number; velocity: number }
   | { command: 'programChange'; program: number }
-  | { command: 'controlChange'; controller: number; value: number };
+  | { command: 'controlChange'; controller: number; value: number }
+  // M103 (FR-MIDI-2): clock source command, validated by narrowMidiClockRequest.
+  | { command: 'midiClock'; action: string; bpm: number };
 
 // ── Controls Editor ──────────────────────────────────────────────────────
 
