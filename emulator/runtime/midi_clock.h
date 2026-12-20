@@ -16,8 +16,9 @@
 //
 // Timing: each clock is due at an absolute deadline (`next += period`, the
 // same drift-free pattern as System::Delay), so scheduling jitter never adds
-// up. If the thread falls more than one period behind (e.g. the host was
-// suspended), it resynchronises instead of sending a burst.
+// up: clocks missed by a late wake-up are sent at once. Only when the thread
+// is more than kMaxCatchUp behind (e.g. the host was suspended) does it
+// resynchronise instead of sending a long burst.
 //
 // Not used by the RT audio thread. The sink is called on the clock thread
 // without the clock's mutex held.
@@ -53,6 +54,7 @@ public:
 
 private:
     using SteadyClock = std::chrono::steady_clock;
+    static constexpr std::chrono::seconds kMaxCatchUp{1};
 
     void run();
     void set_period_locked(double bpm);

@@ -55,6 +55,13 @@ struct Recorder {
 
 static void sleep_ms(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
+// Clocks expected between two instants at `bpm` — the tests compare against
+// the time that really passed, so a test thread that oversleeps on a loaded
+// CI runner does not make the check fail.
+static double expected_clocks(Clock::time_point from, Clock::time_point to, double bpm) {
+    return std::chrono::duration<double>(to - from).count() / daisy_emu::MidiClock::period_seconds(bpm);
+}
+
 static void test_period_for_bpm() {
     using daisy_emu::MidiClock;
     CHECK(std::abs(MidiClock::period_seconds(120.0) - 0.5 / 24.0) < 1e-12, "120 BPM: one clock every 1/48 s (24 PPQN)");
@@ -125,13 +132,15 @@ static void test_tempo_change_retimes_a_running_clock() {
     daisy_emu::MidiClock clock(rec.sink());
     clock.command(daisy_emu::MidiClock::Action::Start, 60.0);
     sleep_ms(300);
-    size_t before = rec.count(0xF8);
+    const auto changed = Clock::now();
     clock.command(daisy_emu::MidiClock::Action::Tempo, 240.0);
     sleep_ms(500);
     clock.shutdown();
-    size_t after = rec.count(0xF8) - before;
-    // 240 BPM = 96 clocks/s: ~48 in 500 ms (60 BPM would give ~12).
-    CHECK(after >= 40 && after <= 56, "a tempo change re-times a running clock at once");
+    std::vector<Recorder::Byte> after;
+    for (const auto& x : rec.snapshot()) if (x.b == 0xF8 && x.t >= changed) after.push_back(x);
+    const double mean   = mean_period(after, 1);
+    const double target = daisy_emu::MidiClock::period_seconds(240.0);
+    CHECK(mean > 0.0 && std::abs(mean / target - 1.0) <= 0.10, "a tempo change re-times a running clock at once");
     CHECK(rec.count(0xFA) == 1, "a tempo change sends no extra Start");
 }
 
@@ -139,15 +148,18 @@ static void test_tempo_change_retimes_a_running_clock() {
 static void test_period_accuracy_over_ten_seconds() {
     Recorder rec;
     daisy_emu::MidiClock clock(rec.sink());
+    const auto from = Clock::now();
     clock.command(daisy_emu::MidiClock::Action::Start, 120.0);
     sleep_ms(10000);
     clock.shutdown();
+    const auto to = Clock::now();
     const double target = daisy_emu::MidiClock::period_seconds(120.0);
     const double mean   = mean_period(rec.snapshot());
     std::printf("        120 BPM: %zu clocks, mean period %.6f s (target %.6f s, %+.3f %%)\n",
                 rec.count(0xF8), mean, target, (mean / target - 1.0) * 100.0);
     CHECK(std::abs(mean / target - 1.0) <= 0.01, "mean clock period within ±1 % of the target over 10 s");
-    CHECK(rec.count(0xF8) >= 475 && rec.count(0xF8) <= 485, "~480 clocks in 10 s (no drift, no burst)");
+    CHECK(std::abs(static_cast<double>(rec.count(0xF8)) - expected_clocks(from, to, 120.0)) <= 3.0,
+          "the clock count matches the elapsed time (~480 in 10 s, nothing lost)");
 }
 
 // Through the real input path: the clock reaches a StartReceiveRt callback on
@@ -182,6 +194,29 @@ static void test_clock_reaches_start_receive_rt_on_the_clock_thread() {
     CHECK(!handler.HasEvents(), "real-time bytes from the clock are not queued with StartReceiveRt");
 }
 
+// A late wake-up (loaded host, slow consumer) must not lose clocks: the
+// missed ones are sent at once, so the average rate stays exact. Found on a
+// CI runner whose timer wake-ups came more than one period late.
+static void test_late_wakeups_do_not_lose_clocks() {
+    Recorder rec;
+    int n = 0;
+    auto record = rec.sink();
+    daisy_emu::MidiClock clock([&](uint8_t b) {
+        record(b);
+        if (b == 0xF8 && ++n % 12 == 0) sleep_ms(70);  // stall > 3 periods at 120 BPM
+    });
+    const auto from = Clock::now();
+    clock.command(daisy_emu::MidiClock::Action::Start, 120.0);
+    sleep_ms(3000);
+    clock.shutdown();
+    const auto to = Clock::now();
+    const double clocks   = static_cast<double>(rec.count(0xF8));
+    const double expected = expected_clocks(from, to, 120.0);
+    std::printf("        120 BPM with 70 ms stalls: %.0f clocks, %.1f expected\n", clocks, expected);
+    // A stall can leave up to 4 clocks still owed when the clock is shut down.
+    CHECK(clocks >= expected - 5.0 && clocks <= expected + 1.0, "late wake-ups are caught up: no clocks lost");
+}
+
 int main() {
     std::printf("=== MIDI clock unit tests (M103, FR-MIDI-2) ===\n");
     test_period_for_bpm();
@@ -191,6 +226,7 @@ int main() {
     test_tempo_while_stopped_sends_nothing();
     test_tempo_change_retimes_a_running_clock();
     test_clock_reaches_start_receive_rt_on_the_clock_thread();
+    test_late_wakeups_do_not_lose_clocks();
     test_period_accuracy_over_ten_seconds();
     std::printf("\nResult: %s\n", failures == 0 ? "all passed" : "FAILURES");
     return failures == 0 ? 0 : 1;

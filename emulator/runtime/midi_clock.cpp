@@ -90,7 +90,11 @@ void MidiClock::run() {
         }
         last_tick_ = next_;
         next_ += period_;
-        if (now - next_ > period_) next_ = now + period_;  // fell behind: resync, no burst
+        // A late wake-up is normal on a loaded host: the missed clocks go out
+        // back to back on the next iterations, so the average rate stays
+        // exact. Only a real suspension (over kMaxCatchUp behind) resyncs,
+        // so a sleep/resume doesn't send a long burst.
+        if (now - next_ > kMaxCatchUp) next_ = now + period_;
         lk.unlock();
         sink_(kTimingClock);
         lk.lock();
