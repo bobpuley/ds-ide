@@ -27,6 +27,13 @@ public:
     // Override the audio block size.  Must be called before StartAudio().
     void SetAudioBlockSize(size_t block_size);
 
+    // Set the effect's sample rate (FR-DEV-52, v9 signature). The effect
+    // callback then runs at this rate; host audio is resampled to and from
+    // the device rate. v9 requires audio to be stopped first; the emulator
+    // applies a change made after StartAudio() on the next block and emits a
+    // `sample_rate_after_start` warning event.
+    void SetAudioSampleRate(SaiHandle::Config::SampleRate samplerate);
+
     // Return the configured sample rate in Hz.
     float AudioSampleRate();
 
