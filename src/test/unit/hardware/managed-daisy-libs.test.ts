@@ -21,17 +21,23 @@ import type { CancelToken } from '../../../toolchain/download';
 
 const body = Buffer.from('daisy-libs archive');
 const sha = crypto.createHash('sha256').update(body).digest('hex');
-const URL_ = 'https://github.com/bobpuley/ds-ide/releases/download/daisy-libs-1/daisy-libs-1.tar.gz';
+/** A daisy-libs manifest for bundle `daisy-libs-<n>` (FR-HW-7; n = 2 is libDaisy v9.0.0, FR-HW-10). */
+function makeManifest(n: string, libDaisy: string): ToolchainManifest {
+  const url = `https://github.com/bobpuley/ds-ide/releases/download/daisy-libs-${n}/daisy-libs-${n}.tar.gz`;
+  return {
+    schemaVersion: 1,
+    toolchainVersion: n,
+    components: [{
+      name: 'daisy-libs', version: `libDaisy-${libDaisy}+DaisySP-a0494a3adb67`, url, mirrorUrl: url,
+      sha256: sha, size: body.length, extractedSize: 1000, archiveRoot: `daisy-libs-${n}`, binDirs: [],
+      requiredFiles: ['libDaisy/Makefile', 'libDaisy/core/Makefile', 'DaisySP/Makefile'],
+    }],
+  };
+}
 
-const manifest: ToolchainManifest = {
-  schemaVersion: 1,
-  toolchainVersion: '1',
-  components: [{
-    name: 'daisy-libs', version: 'libDaisy-v8.1.0+DaisySP-a0494a3adb67', url: URL_, mirrorUrl: URL_,
-    sha256: sha, size: body.length, extractedSize: 1000, archiveRoot: 'daisy-libs-1', binDirs: [],
-    requiredFiles: ['libDaisy/Makefile', 'libDaisy/core/Makefile', 'DaisySP/Makefile'],
-  }],
-};
+const manifest = makeManifest('2', 'v9.0.0');
+/** The libDaisy v8.1.0 bundle that existing installs have. */
+const manifestV1 = makeManifest('1', 'v8.1.0');
 
 let storage: string;
 beforeEach(() => { storage = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-ide-dl-')); });
@@ -39,11 +45,11 @@ afterEach(() => fs.rmSync(storage, { recursive: true, force: true }));
 
 const offline = (): Error => Object.assign(new Error('getaddrinfo ENOTFOUND github.com'), { code: 'ENOTFOUND' });
 
-function installDeps(over: Partial<InstallDeps> = {}): InstallDeps & { download: ReturnType<typeof vi.fn> } {
+function installDeps(over: Partial<InstallDeps> = {}, m: ToolchainManifest = manifest): InstallDeps & { download: ReturnType<typeof vi.fn> } {
   const download = vi.fn(async (_u: string, dest: string) => { await fs.promises.writeFile(dest, body); });
   const extract = async (_a: string, dest: string): Promise<void> => {
-    for (const f of manifest.components[0]!.requiredFiles) {
-      const p = path.join(dest, 'daisy-libs-1', f);
+    for (const f of m.components[0]!.requiredFiles) {
+      const p = path.join(dest, m.components[0]!.archiveRoot!, f);
       await fs.promises.mkdir(path.dirname(p), { recursive: true });
       await fs.promises.writeFile(p, 'x');
     }
@@ -65,8 +71,8 @@ beforeEach(() => { goodMake.mockClear(); });
 describe('installDaisyLibs()', () => {
   it('downloads, extracts, builds libDaisy then DaisySP, and installs under <storage>/<n>/', async () => {
     const libs = await installDaisyLibs({ storageDir: storage, manifest, runMake: goodMake }, installDeps());
-    expect(libs.libDaisyDir).toBe(path.join(storage, '1', 'daisy-libs', 'libDaisy'));
-    expect(libs.daisySpDir).toBe(path.join(storage, '1', 'daisy-libs', 'DaisySP'));
+    expect(libs.libDaisyDir).toBe(path.join(storage, '2', 'daisy-libs', 'libDaisy'));
+    expect(libs.daisySpDir).toBe(path.join(storage, '2', 'daisy-libs', 'DaisySP'));
     expect(fs.existsSync(path.join(libs.libDaisyDir, 'build', 'libdaisy.a'))).toBe(true);
     expect(fs.existsSync(path.join(libs.daisySpDir, 'build', 'libdaisysp.a'))).toBe(true);
     expect(goodMake.mock.calls.map((c) => path.basename(c[0]))).toEqual(['libDaisy', 'DaisySP']);
@@ -84,12 +90,28 @@ describe('installDaisyLibs()', () => {
     expect(goodMake).not.toHaveBeenCalled();
   });
 
+  it('replaces an existing daisy-libs-1 (libDaisy v8.1.0) install with daisy-libs-2 (FR-HW-10)', async () => {
+    const old = await installDaisyLibs({ storageDir: storage, manifest: manifestV1, runMake: goodMake }, installDeps({}, manifestV1));
+    expect(old.libDaisyDir).toBe(path.join(storage, '1', 'daisy-libs', 'libDaisy'));
+    expect(await findDaisyLibs(storage, manifest)).toBeUndefined();
+    goodMake.mockClear();
+
+    const deps = installDeps();
+    const libs = await installDaisyLibs({ storageDir: storage, manifest, runMake: goodMake }, deps);
+    expect(deps.download.mock.calls[0]![0]).toBe(manifest.components[0]!.url);
+    expect(goodMake).toHaveBeenCalledTimes(2);
+    expect(libs.libDaisyDir).toBe(path.join(storage, '2', 'daisy-libs', 'libDaisy'));
+    expect(fs.existsSync(path.join(storage, '1'))).toBe(false);
+    expect(await findDaisyLibs(storage, manifest)).toEqual(libs);
+    expect(leftovers()).toEqual([]);
+  });
+
   it('a checksum mismatch installs nothing', async () => {
     const deps = installDeps({ download: vi.fn(async (_u: string, dest: string) => { await fs.promises.writeFile(dest, 'tampered!!!!!!!!!!'); }) });
     const err = await installDaisyLibs({ storageDir: storage, manifest, runMake: goodMake }, deps).catch((e: unknown) => e);
     expect((err as ManagedToolchainError).kind).toBe('hash-mismatch');
     expect(goodMake).not.toHaveBeenCalled();
-    expect(fs.existsSync(path.join(storage, '1'))).toBe(false);
+    expect(fs.existsSync(path.join(storage, '2'))).toBe(false);
     expect(leftovers()).toEqual([]);
   });
 
@@ -102,7 +124,7 @@ describe('installDaisyLibs()', () => {
     expect((err as ManagedToolchainError).kind).toBe('build-failed');
     expect((err as ManagedToolchainError).component).toBe('DaisySP');
     expect((err as ManagedToolchainError).detail).toMatch(/code 2/);
-    expect(fs.existsSync(path.join(storage, '1'))).toBe(false);
+    expect(fs.existsSync(path.join(storage, '2'))).toBe(false);
     expect(leftovers()).toEqual([]);
     expect(await findDaisyLibs(storage, manifest)).toBeUndefined();
   });
@@ -120,7 +142,7 @@ describe('installDaisyLibs()', () => {
     const make: RunMake = async () => { cancelled = true; throw new Error('make cancelled'); };
     const err = await installDaisyLibs({ storageDir: storage, manifest, runMake: make, token }, installDeps()).catch((e: unknown) => e);
     expect((err as ManagedToolchainError).kind).toBe('cancelled');
-    expect(fs.existsSync(path.join(storage, '1'))).toBe(false);
+    expect(fs.existsSync(path.join(storage, '2'))).toBe(false);
     expect(leftovers()).toEqual([]);
   });
 
@@ -186,7 +208,7 @@ describe('DaisyLibsService.ensure()', () => {
     const ui = fakeUi();
     const svc = new DaisyLibsService(config, ui, { loadManifest: async () => manifest, installDeps: installDeps() });
     const libs = await svc.ensure(goodMake);
-    expect(libs?.libDaisyDir).toBe(path.join(storage, '1', 'daisy-libs', 'libDaisy'));
+    expect(libs?.libDaisyDir).toBe(path.join(storage, '2', 'daisy-libs', 'libDaisy'));
     expect(ui.failures).toEqual([]);
   });
 

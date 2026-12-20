@@ -18,14 +18,14 @@ const mod = require('../../../../scripts/check-daisy-libs-updates.js') as {
 };
 
 const ROOT = path.join(__dirname, '../../../..');
-const pins: Pins = { libDaisyTag: 'v8.1.0', daisySpCommit: 'a0494a3adb67' };
-const current: Upstream = { libDaisyLatest: 'v8.1.0', daisySpLatest: 'V1.0.0', daisySpTagAhead: 0, daisySpBranchAhead: 12 };
+const pins: Pins = { libDaisyTag: 'v9.0.0', daisySpCommit: 'a0494a3adb67' };
+const current: Upstream = { libDaisyLatest: 'v9.0.0', daisySpLatest: 'V1.0.0', daisySpTagAhead: 0, daisySpBranchAhead: 12 };
 
 describe('readPins', () => {
   it('reads the libDaisy tag and DaisySP commit from the shipped manifest', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'resources', 'daisy-libs.json'), 'utf8')) as unknown;
     const p = mod.readPins(manifest);
-    expect(p.libDaisyTag).toMatch(/^v\d+\.\d+\.\d+$/);
+    expect(p.libDaisyTag).toBe('v9.0.0');
     expect(p.daisySpCommit).toMatch(/^[0-9a-f]{7,40}$/);
   });
 
@@ -49,22 +49,22 @@ describe('buildReport', () => {
   });
 
   it('flags a newer libDaisy release and names it in the key and body', () => {
-    const r = mod.buildReport(pins, { ...current, libDaisyLatest: 'v9.0.0', libDaisyPublished: '2026-09-29T17:11:03Z' });
+    const r = mod.buildReport(pins, { ...current, libDaisyLatest: 'v9.1.0', libDaisyPublished: '2027-03-02T10:00:00Z' });
     expect(r.outdated).toBe(true);
-    expect(r.key).toBe('libDaisy=v9.0.0 DaisySP=a0494a3adb67');
-    expect(r.body).toContain('<!-- daisy-libs-watch: libDaisy=v9.0.0 DaisySP=a0494a3adb67 -->');
-    expect(r.body).toContain('2026-09-29');
+    expect(r.key).toBe('libDaisy=v9.1.0 DaisySP=a0494a3adb67');
+    expect(r.body).toContain('<!-- daisy-libs-watch: libDaisy=v9.1.0 DaisySP=a0494a3adb67 -->');
+    expect(r.body).toContain('2027-03-02');
   });
 
   it('flags a DaisySP release that has commits the pin lacks', () => {
     const r = mod.buildReport(pins, { ...current, daisySpLatest: 'v1.1.0', daisySpTagAhead: 3 });
     expect(r.outdated).toBe(true);
-    expect(r.key).toBe('libDaisy=v8.1.0 DaisySP=v1.1.0');
+    expect(r.key).toBe('libDaisy=v9.0.0 DaisySP=v1.1.0');
   });
 });
 
 describe('planIssueAction', () => {
-  const outdated = mod.buildReport(pins, { ...current, libDaisyLatest: 'v9.0.0' });
+  const outdated = mod.buildReport(pins, { ...current, libDaisyLatest: 'v9.1.0' });
   const upToDate = mod.buildReport(pins, current);
 
   it('creates an issue when outdated and none is open', () => {
@@ -76,7 +76,7 @@ describe('planIssueAction', () => {
   });
 
   it('updates an open issue when upstream moved again', () => {
-    const older = mod.buildReport(pins, { ...current, libDaisyLatest: 'v8.2.0' });
+    const older = mod.buildReport(pins, { ...current, libDaisyLatest: 'v9.0.1' });
     expect(mod.planIssueAction(outdated, { number: 7, body: older.body })).toEqual({ action: 'update', number: 7 });
   });
 

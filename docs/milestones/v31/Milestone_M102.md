@@ -38,7 +38,7 @@ The manifest points to a GitHub release that has to exist before the change ship
 
 ---
 
-### [ ] test: Update tests and fixtures that hardcode the bundle version (FR-HW-10)
+### [x] test: Update tests and fixtures that hardcode the bundle version (FR-HW-10)
 
 **Affected files:** `src/test/unit/hardware/daisy-libs-manifest.test.ts`, `src/test/unit/hardware/managed-daisy-libs.test.ts`, `src/test/unit/scripts/check-daisy-libs-updates.test.ts`
 
