@@ -25,7 +25,7 @@ The bundle script pins `LIBDAISY_REF = 'v8.1.0'`; v9.0.0 has been out since 2026
 
 ---
 
-### [ ] chore: Publish the daisy-libs-2 release (owner step) (FR-HW-10)
+### [x] chore: Publish the daisy-libs-2 release (owner step) (FR-HW-10)
 
 The manifest points to a GitHub release that has to exist before the change ships (Risk R2). Publishing is outward-facing, so the owner does it.
 
