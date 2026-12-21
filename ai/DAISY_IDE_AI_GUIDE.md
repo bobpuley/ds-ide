@@ -155,7 +155,8 @@ leds:
 
 ## 7. What the emulator supports
 
-- Supported classes: `DaisySeed` (`Init`, `Configure`, `SetAudioBlockSize`, `SetAudioSampleRate`, `AudioSampleRate`, `AudioCallbackRate`, `GetPin`, `StartAudio`, `SetLed`, `PrintLine`), `AdcChannelConfig` and `AdcHandle`, `System::Delay`, `Switch`, `Switch3`, `Led`, `RgbLed`, `Encoder`, the MIDI, OLED and SD classes of section 5, and the pin constants `daisy::seed::D0`–`D30` and `A0`–`A11`.
+- Supported classes: `DaisySeed` (`Init`, `Configure`, `SetAudioBlockSize`, `SetAudioSampleRate`, `AudioSampleRate`, `AudioCallbackRate`, `GetPin`, `StartAudio`, `SetLed`, `PrintLine`, `CheckBoardVersion`), `AdcChannelConfig` and `AdcHandle`, `System::Delay`, `System::GetNow`, `Logger<LOGGER_NONE|INTERNAL|EXTERNAL|SEMIHOST|UART>` (all print to the `PrintLine` output except `LOGGER_NONE`), `DigitalControl`, `Switch`, `Switch3`, `Led`, `RgbLed`, `Encoder`, the MIDI, OLED and SD classes of section 5, and the pin constants `daisy::seed::D0`–`D30` and `A0`–`A11`.
+- `CheckBoardVersion()` returns the `ds-ide.boardVersion` setting (default `DAISY_SEED_1_1`), not a detected board.
 - DaisySP is available: include `"daisysp.h"`. A project can also carry its own copy in `DaisySP/Source`.
 - Anything else from libDaisy (DAC, SDRAM sections, Qspi, timers, USB serial, CV and gate helpers, other displays and drivers) is not provided. Code using it does not build in the emulator.
 - The emulator build defines no macro that tells your code it runs on the host. Do not invent one; ask the user before adding conditional code for hardware-only parts.
