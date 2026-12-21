@@ -3,6 +3,14 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.29.2 — 2026-12-21
+
+**More of libDaisy 9 works in the emulator.** Code that checks the board revision, logs through libDaisy's `Logger`, or debounces inputs with `DigitalControl` now builds and runs in the emulator as well as on the board.
+
+- `CheckBoardVersion()` works. The board detects its revision itself; in the emulator you choose it with the new **Board Version** setting (`ds-ide.boardVersion`, default Daisy Seed 1.1), which you can set per project. Changing it applies the next time the effect starts.
+- `Logger` works with every destination: internal USB, external USB, semihosting and UART (including `Configure()` for UART). Everything it prints appears in the same output as `PrintLine`; `LOGGER_NONE` stays silent. The `FLT_FMT`/`FLT_VAR` float helpers work too.
+- `DigitalControl` debounces inputs that don't come straight from a pin (an expander, a shift register, a value you compute), exactly as on the board, including `TimeHeldMs()`. `System::GetNow()` is available as well.
+
 ## 0.29.1 — 2026-12-20
 
 **Effects can choose their sample rate.** `SetAudioSampleRate()` from libDaisy 9 now works in the emulator, at every rate the board supports: 8, 16, 32, 48, 96 and 192 kHz. Your effect runs at the rate it asks for, and `AudioSampleRate()` and `AudioCallbackRate()` report it.
