@@ -61,6 +61,20 @@ public:
     // string is parameter 2 and varargs start at 3 (FR-QA-EMU-7) — lets the
     // compiler catch a mismatched format/argument pair at the call site.
     void PrintLine(const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+
+    // FR-DEV-53: v9's board revisions, in v9 order. Hardware detects the
+    // revision at Init(); the emulator reports the ds-ide.boardVersion
+    // setting, passed at launch (default DAISY_SEED_1_1).
+    enum class BoardVersion {
+        DAISY_SEED,
+        DAISY_SEED_1_1,
+        DAISY_SEED_2_DFM,
+        DAISY_SEED_1_2,
+        DAISY_SEED_3,
+    };
+
+    // Returns the board version set by the ds-ide.boardVersion setting.
+    BoardVersion CheckBoardVersion();
 };
 
 } // namespace daisy

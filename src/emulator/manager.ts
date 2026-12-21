@@ -12,6 +12,7 @@ import { PROTOCOL_VERSION } from '../ipc/protocol-version';
 import { detectCMake, detectCxxCompiler, detectNinja, cmakeNotFoundMessage, cxxCompilerNotFoundMessage } from '../hardware/toolchain';
 import { prependToPath } from '../hardware/path-env';
 import type { GeneratorId, GeneratorParams } from '../webview/scope/scope-generators';
+import { normalizeBoardVersion } from './board-version';
 
 const SOCKET_TIMEOUT_MS = 10_000;
 // Grace period between SIGTERM and SIGKILL escalation when reclaiming a
@@ -217,6 +218,9 @@ export interface EmulatorManagerDeps {
   offerToolchain?: () => Promise<boolean>;
   // The environment child processes inherit; defaults to process.env. For tests.
   env?: NodeJS.ProcessEnv;
+  // FR-DEV-53: reads ds-ide.boardVersion for the project folder at deploy
+  // time; passed to the emulator as `--board-version <NAME>`.
+  boardVersion?: (projectRoot: string) => unknown;
 }
 
 // FR-WIN-BLD-5: Ninja is pinned on Windows (no MSBuild; the toolchain is
@@ -280,6 +284,7 @@ export class EmulatorManager extends EventEmitter {
   private readonly platform: NodeJS.Platform;
   private readonly offerToolchain: (() => Promise<boolean>) | undefined;
   private readonly baseEnv: NodeJS.ProcessEnv | undefined;
+  private readonly readBoardVersion: ((projectRoot: string) => unknown) | undefined;
   private readonly detectCMake: () => Promise<string | undefined>;
   private readonly detectCompiler: () => Promise<string | undefined>;
   private readonly detectNinja: () => Promise<string | undefined>;
@@ -298,6 +303,7 @@ export class EmulatorManager extends EventEmitter {
     this.access = deps.access ?? fs.promises.access;
     this.platform = deps.platform ?? process.platform;
     this.offerToolchain = deps.offerToolchain;
+    this.readBoardVersion = deps.boardVersion;
     this.baseEnv = deps.env;
     this.detectCMake = deps.detectCMake ?? (() => detectCMake());
     this.detectCompiler = deps.detectCompiler ?? (() => detectCxxCompiler());
@@ -427,7 +433,10 @@ export class EmulatorManager extends EventEmitter {
       this.socketPath = useTcp
         ? null
         : path.join(runtimeDir, `emu-${crypto.randomBytes(4).toString('hex')}.sock`);
-      const spawnArgs = this.socketPath ? [this.socketPath] : ['--tcp'];
+      const spawnArgs = [
+        this.socketPath ?? '--tcp',
+        '--board-version', normalizeBoardVersion(this.readBoardVersion?.(this.projectRoot)),
+      ];
       // FR-WIN-IPC-2: a fresh per-session token for the TCP transport, sent
       // over stdin (never argv) and presented by the client on connect.
       const sessionToken = useTcp ? crypto.randomBytes(32).toString('hex') : undefined;

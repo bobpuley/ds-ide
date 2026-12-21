@@ -417,6 +417,26 @@
           "scope": "machine-overridable",
           "markdownDescription": "Path to your own built libDaisy checkout (it must contain `core/Makefile` and `build/libdaisy.a`) for **Build for Hardware**. `~` and paths relative to the project are accepted.\n\nLeave empty to use Daisy IDE's own copy: libDaisy v9.0.0 and DaisySP, downloaded and built once in the extension's storage on the first hardware build. DaisySP always comes from that copy.\n\nMachine-specific — excluded from Settings Sync; a workspace can still override it."
         },
+        "ds-ide.boardVersion": {
+          "type": "string",
+          "enum": [
+            "DAISY_SEED",
+            "DAISY_SEED_1_1",
+            "DAISY_SEED_2_DFM",
+            "DAISY_SEED_1_2",
+            "DAISY_SEED_3"
+          ],
+          "enumDescriptions": [
+            "Daisy Seed Rev4 (the original board, AK4430 codec)",
+            "Daisy Seed 1.1 (Rev5, WM8731 codec)",
+            "Daisy Seed 2 DFM (PCM3060 codec)",
+            "Daisy Seed 1.2 (Rev7, PCM3060 codec)",
+            "Daisy Seed 3"
+          ],
+          "default": "DAISY_SEED_1_1",
+          "scope": "resource",
+          "markdownDescription": "The board revision the emulator reports from `DaisySeed::CheckBoardVersion()`. Real hardware detects it at start-up; in the emulator you pick it here, so code that branches on the board version can be tried for each revision. Applied the next time the effect starts."
+        },
         "ds-ide.hardwareVariant": {
           "type": "string",
           "enum": [

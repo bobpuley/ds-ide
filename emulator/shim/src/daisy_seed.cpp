@@ -1,6 +1,7 @@
 #include "daisy/daisy_seed_class.h"
 #include "daisy/led.h"
 #include "emulator_state.h"
+#include "launch_args.h"
 #include "engine_notify.h"
 #include "status_json.h"
 #include <cstdarg>
@@ -110,6 +111,15 @@ void DaisySeed::StartAudio(AudioHandle::AudioCallback cb) {
     daisy_emu::g_state.block_cb.store(cb, std::memory_order_relaxed);
     daisy_emu::g_state.callback_set = true;
     daisy_emu::g_state.callback_cv.notify_one();
+}
+
+static_assert(static_cast<int>(DaisySeed::BoardVersion::DAISY_SEED_3) + 1 == daisy_emu::kBoardVersionCount,
+              "launch_args.h board names must match DaisySeed::BoardVersion");
+
+DaisySeed::BoardVersion DaisySeed::CheckBoardVersion() {
+    const int v = daisy_emu::g_state.board_version.load();
+    return (v >= 0 && v < daisy_emu::kBoardVersionCount) ? static_cast<BoardVersion>(v)
+                                                         : BoardVersion::DAISY_SEED_1_1;
 }
 
 void DaisySeed::SetLed(bool state) {

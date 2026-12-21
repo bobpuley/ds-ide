@@ -533,7 +533,7 @@ describe('EmulatorManager', () => {
     const opts = { projectRoot: '/proj', effectSrc: '/proj/e.cpp', emulatorSrc: '/ext/emulator' };
     const buildDir = path.join('/proj', '.ds-ide', 'build');
 
-    function managerAnnouncing(platform: NodeJS.Platform, announce: string) {
+    function managerAnnouncing(platform: NodeJS.Platform, announce: string, boardVersion?: (projectRoot: string) => unknown) {
       const child = { proc: null as ReturnType<typeof makeChildProcess> | null };
       spawnMock = vi.fn((cmd: string) => {
         if (cmd === 'cmake') return makeCmakeProcess(0);
@@ -548,6 +548,7 @@ describe('EmulatorManager', () => {
         mkdir: mkdirMock as unknown as typeof fs.promises.mkdir,
         access: (() => Promise.resolve()) as unknown as typeof fs.promises.access,
         platform,
+        ...(boardVersion ? { boardVersion } : {}),
       });
       return { mgr, child };
     }
@@ -557,7 +558,7 @@ describe('EmulatorManager', () => {
       await mgr.build(opts, () => undefined);
       await mgr.deploy(() => undefined);
       const args = spawnMock.mock.calls[2]![1] as string[];
-      expect(args).toHaveLength(1);
+      expect(args).toHaveLength(3);
       expect(path.dirname(args[0]!)).toBe(workspaceRuntimeDir(buildDir));
       expect(args[0]).toMatch(/emu-[0-9a-f]{8}\.sock$/);
       expect(mkdirMock).toHaveBeenCalledWith(workspaceRuntimeDir(buildDir), { recursive: true, mode: 0o700 });
@@ -568,9 +569,33 @@ describe('EmulatorManager', () => {
       const { mgr } = managerAnnouncing('win32', '127.0.0.1:50123');
       await mgr.build(opts, () => undefined);
       await mgr.deploy(() => undefined);
-      expect(spawnMock.mock.calls[2]![1]).toEqual(['--tcp']);
+      expect(spawnMock.mock.calls[2]![1]).toEqual(['--tcp', '--board-version', 'DAISY_SEED_1_1']);
       expect(mkdirMock).not.toHaveBeenCalledWith(workspaceRuntimeDir(buildDir), expect.anything());
       expect(ipcClientStub.connect).toHaveBeenCalledWith({ kind: 'tcp', host: '127.0.0.1', port: 50123 }, undefined, expect.any(String));
+    });
+
+    it('passes the default board version DAISY_SEED_1_1 when no setting reader is given (FR-DEV-53)', async () => {
+      const { mgr } = managerAnnouncing('darwin', '/tmp/announced.sock');
+      await mgr.build(opts, () => undefined);
+      await mgr.deploy(() => undefined);
+      expect((spawnMock.mock.calls[2]![1] as string[]).slice(1)).toEqual(['--board-version', 'DAISY_SEED_1_1']);
+    });
+
+    it.each(['DAISY_SEED', 'DAISY_SEED_1_1', 'DAISY_SEED_2_DFM', 'DAISY_SEED_1_2', 'DAISY_SEED_3'])(
+      'passes ds-ide.boardVersion %s at launch, read for the project folder (FR-DEV-53)', async (value) => {
+        const reader = vi.fn(() => value);
+        const { mgr } = managerAnnouncing('darwin', '/tmp/announced.sock', reader);
+        await mgr.build(opts, () => undefined);
+        await mgr.deploy(() => undefined);
+        expect(reader).toHaveBeenCalledWith('/proj');
+        expect((spawnMock.mock.calls[2]![1] as string[]).slice(1)).toEqual(['--board-version', value]);
+      });
+
+    it('falls back to DAISY_SEED_1_1 for an unknown board version setting (FR-DEV-53)', async () => {
+      const { mgr } = managerAnnouncing('win32', '127.0.0.1:50123', () => 'DAISY_PATCH');
+      await mgr.build(opts, () => undefined);
+      await mgr.deploy(() => undefined);
+      expect(spawnMock.mock.calls[2]![1]).toEqual(['--tcp', '--board-version', 'DAISY_SEED_1_1']);
     });
 
     it('on Windows: starts effect_emu with the compiler directory on PATH, where the MinGW runtime DLLs live (FR-WIN-TCH-5)', async () => {
