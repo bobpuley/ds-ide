@@ -52,4 +52,19 @@
 
 **Risk R5 — the Daisy knowledge corpus lags the bundled library.** `daisy-seed-knowledge/` and its graphify graph describe the older libDaisy. Answers about v9 APIs would be wrong until it is refreshed. *Mitigation:* refresh it in the bundle milestone.
 
+## E2E test improvements (intake 2026-12-21)
+
+**Bet B4 — VS Code UI calls can be stubbed inside the e2e extension host.**
+> ⚠️ ASSUMPTION: the M107 specs can replace `vscode.window.showQuickPick`, `showInformationMessage`, `showWarningMessage` and `showErrorMessage` on the `vscode` module object the extension sees, the same way `build-commands.test.ts` patches `child_process.spawn`. If that object turns out to be frozen, the fallback is a prompt/notification seam passed in through the gated test API (FR-TEST-6). Checked by the first M107 task.
+
+**Bet B5 — the real emulator runs headless in the e2e host.**
+> ⚠️ ASSUMPTION: `effect_emu` launched by `ds-ide.runEffect` runs on the generator input with no host audio device, as it already does in `tests/runtime/` on CI runners, so the M108 specs need no audio hardware.
+
+**Bet B6 — the test API never reaches users.**
+> ⚠️ ASSUMPTION: `activate()` returns the test API only when `DS_IDE_E2E=1` is set by the e2e runner. Without it, it returns `undefined`, so no other extension can drive the emulator through it.
+
+**Risk R6 — e2e is local-only and can go stale.** *Owner decision (2026-12-21):* `npm run test:e2e` is not added to CI (not even as a non-required job). Nothing stops a PR from breaking it; it is found at the next local run. *Accepted.*
+
+**Risk R7 — timing and signal assertions can flake.** The warm build→run budget (< 30 s), clock counts at 24 PPQN and scope-measured frequencies depend on machine load. *Mitigation:* tolerances are stated in each DoD (counts and frequencies within a range, not exact), and the cold first build only has to finish within the suite timeout.
+
 *Other v31 bets and risks to be defined during planning.*

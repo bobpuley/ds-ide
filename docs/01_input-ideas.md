@@ -113,4 +113,10 @@ Owner decisions at intake (2026-12-19): bring the emulator shim to v9 parity in 
 
 **Unscheduled (deferred at this intake):** shim support for the v9 devkit board support packages (`desktop_devkit`, `eurorack_devkit`, `pedal_devkit`). They need `AnalogControl`, `GateIn`, `DacHandle` (CV out), `LedDriverPca9685` and fixed board layouts, which overlaps the board-BSP / CV-gate work deferred since v14.
 
+## Intake 2026-12-21 — E2E test improvements, groups 1 and 2 (feature)
+
+Source: raw note `docs/raw/e2e_improvements.md` (sections 1 and 2 only; section 3, "leave manual", is not taken in).
+
+- Turn the manual test checklist into real end-to-end tests: (1) now, with the existing e2e harness (stubbed VS Code commands + the fixture's fake toolchain): hardware-variant prompt and persistence, hardware memory-budget alerting, DFU flash dispatch; (2) once an e2e fixture builds and runs a real `effect_emu`: build→run inner loop (< 30 s), pot→output, NaN/clipping diagnostic, sample rate (FR-DEV-52 steps 1, 5, 6), MIDI clock, on-screen keyboard→effect, OLED framebuffer, session record/replay determinism, SD card viewer, input generators, scope/spectrum follow the audio.
+
 *Other v31 ideas not yet captured.*

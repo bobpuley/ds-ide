@@ -52,4 +52,13 @@
 - Device registry: a bus-attached device can declare an `address`. The bus conflict check (`src/devices/attachment.ts`) allows several devices on one I2C bus when their addresses differ, and rejects a clash with a fix suggestion.
 - The TCA9534's 8 pins map onto the existing button/LED primitives. Expander state goes over the existing `controlValue`/`controlSnapshot`/LED-telemetry IPC with ids scoped to the instance. No new message type.
 
+## E2E test improvements — architecture impact (intake 2026-12-21)
+
+**M107 (FR-TEST-3/4/5) — no architecture change.** Test-only: the specs stub `vscode.window` prompts/notifications and `child_process.spawn` in the e2e extension host (Bet B4); the fake `make` output carries a linker memory-region table; a fake `dfu-util` sits in the fixture's fake toolchain.
+
+**M108 (FR-TEST-6/7/8) — one new extension seam.**
+- `activate()` changes from `void` to returning `DsIdeTestApi | undefined`: `{ onMessage(listener): Disposable, send(msg): void }` over the existing `EmulatorManager`. It is returned only when `process.env.DS_IDE_E2E === '1'`, which `.vscode-test.mjs` sets for the test host (Bet B6). No new IPC message, no emulator change.
+- New fixture `src/test/e2e/fixtures/real-emulator-project/` (effect source + `controllers.yaml`). The real-emulator specs open it as a second workspace folder or in a second test-cli config; the choice is made in M108's first task.
+- e2e stays out of `.github/workflows/test.yml` (Risk R6).
+
 *Other v31 architecture not yet defined.*
