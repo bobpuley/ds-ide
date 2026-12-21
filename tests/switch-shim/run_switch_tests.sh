@@ -32,3 +32,12 @@ BIN="${BUILD_DIR}/test_switch"
     "${RUNTIME_DIR}/session_recorder.cpp" "${RUNTIME_DIR}/platform_file.cpp" "${RUNTIME_DIR}/session_player.cpp" "${RUNTIME_DIR}/wav_reader.cpp"
 
 "${BIN}"
+
+# ---- DigitalControl (M105 / FR-DEV-55) -------------------------------------
+echo ""
+DC_BIN="${BUILD_DIR}/test_digital_control"
+"${CXX}" "${CXXFLAGS[@]}" -pthread -o "${DC_BIN}" \
+    "${REPO_ROOT}/tests/switch-shim/test_digital_control.cpp" "${SHIM_SRC}/system.cpp" \
+    "${RUNTIME_DIR}/session_recorder.cpp" "${RUNTIME_DIR}/platform_file.cpp" "${RUNTIME_DIR}/session_player.cpp" "${RUNTIME_DIR}/wav_reader.cpp"
+
+"${DC_BIN}"

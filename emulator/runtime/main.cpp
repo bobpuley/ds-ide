@@ -4,6 +4,7 @@
 #include "midi_clock.h"
 #include "engine_notify.h"
 #include "ipc_transport.h"
+#include "launch_args.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -59,6 +60,8 @@ int main(int argc, char* argv[]) {
     // (macOS, as before); `effect_emu --tcp` serves TCP loopback on an
     // ephemeral port. Windows has no Unix-socket transport and always uses TCP.
     const char* arg = (argc > 1) ? argv[1] : nullptr;
+    // FR-DEV-53: options after the transport argument (--board-version).
+    daisy_emu::apply_launch_args(argc, argv);
     std::string err;
     std::unique_ptr<daisy_emu::IpcListener> listener;
 #ifdef _WIN32

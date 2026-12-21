@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DaisySeed::PrintLine unit tests (M41 / FR-QA-EMU-7).
+# DaisySeed::PrintLine and Logger<> unit tests (M41 / FR-QA-EMU-7, M105 / FR-DEV-54).
 #
 # Two independent checks:
 #   1. Runtime: PrintLine() emits \r\n line endings (test_print_line.cpp).
@@ -39,6 +39,19 @@ BIN="${BUILD_DIR}/test_print_line"
     "${RUNTIME_DIR}/session_recorder.cpp" "${RUNTIME_DIR}/platform_file.cpp" "${RUNTIME_DIR}/session_player.cpp"
 
 if "${BIN}"; then
+    ((pass++)) || true
+else
+    ((fail++)) || true
+fi
+
+# ---- 1b. Runtime: Logger<> destinations (M105 / FR-DEV-54) ----------------
+
+LOGGER_BIN="${BUILD_DIR}/test_logger"
+"${CXX}" "${RUNTIME_CXXFLAGS[@]}" -Wextra -o "${LOGGER_BIN}" \
+    "${TESTS_DIR}/test_logger.cpp" "${SHIM_SRC_DIR}/daisy_seed.cpp" "${SHIM_SRC_DIR}/led.cpp" \
+    "${RUNTIME_DIR}/session_recorder.cpp" "${RUNTIME_DIR}/platform_file.cpp" "${RUNTIME_DIR}/session_player.cpp"
+
+if "${LOGGER_BIN}"; then
     ((pass++)) || true
 else
     ((fail++)) || true

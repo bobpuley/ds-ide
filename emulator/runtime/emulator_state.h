@@ -309,6 +309,11 @@ struct EmulatorState {
     // would silently go stale for the rest of the session.
     std::atomic<uint64_t> config_generation{0};
 
+    // FR-DEV-53: DaisySeed::BoardVersion as its v9 enum index, set once from
+    // the `--board-version` launch argument (launch_args.h) before the
+    // effect starts. Default 1 = DAISY_SEED_1_1.
+    std::atomic<int> board_version{1};
+
     // Transport
     std::atomic<bool> transport_running{false};
     std::atomic<bool> shutdown{false};

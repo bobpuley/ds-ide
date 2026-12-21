@@ -326,6 +326,28 @@
 
 <div class="test">
   <div class="test-header">
+    <h2 class="test-title">libDaisy 9 APIs: board version, Logger and DigitalControl</h2>
+    <select class="status status-pending" onchange="updateTestStatus(this)">
+      <option value="pending" selected>pending</option>
+      <option value="success">success</option>
+      <option value="fail">fail</option>
+    </select>
+  </div>
+  <p class="description">FR-DEV-53/54/55 (M105): <code>CheckBoardVersion()</code> returns the <code>ds-ide.boardVersion</code> setting; <code>Logger&lt;…&gt;</code> prints to the same output as <code>PrintLine</code> for every destination except <code>LOGGER_NONE</code>; <code>DigitalControl</code> debounces like v9.</p>
+  <p class="section-label">Steps</p>
+  <ol class="steps">
+    <li>Open Settings, search <code>ds-ide.boardVersion</code>: it is listed with five values (DAISY_SEED … DAISY_SEED_3), default DAISY_SEED_1_1, and can be set per folder.</li>
+    <li>In an effect, print the result of <code>hw.CheckBoardVersion()</code> as an int with <code>PrintLine</code> and run it: the output shows 1. Set the setting to DAISY_SEED_3 for that folder and run again: it shows 4. Try DAISY_SEED (0) too.</li>
+    <li>Add <code>Logger&lt;LOGGER_UART&gt;</code> with a <code>LoggerImpl&lt;LOGGER_UART&gt;::Config</code> (<code>cfg.tx_pin = seed::D13</code>), call <code>Configure(cfg)</code>, <code>StartLog()</code> and <code>PrintLine("x=%d", 1)</code>: the output shows "Daisy is online", a line of "=", then "x=1". Repeat with <code>LOGGER_INTERNAL</code>, <code>LOGGER_EXTERNAL</code> and <code>LOGGER_SEMIHOST</code>: same output. With <code>LOGGER_NONE</code> nothing is printed.</li>
+    <li>Add a <code>DigitalControl</code> fed from a placed button's <code>Switch::Pressed()</code> in the main loop (with <code>System::Delay(1)</code>), and print on <code>RisingEdge()</code>/<code>FallingEdge()</code> and <code>TimeHeldMs()</code> while pressed: one rising and one falling line per press, and the held time grows while the button is held.</li>
+    <li>Run Build for Hardware on the same code: it builds against libDaisy 9.</li>
+  </ol>
+  <p class="section-label">Expected result</p>
+  <p class="expected">Code that branches on the board version, logs through any Logger destination or debounces non-GPIO inputs builds and runs in the emulator and builds for the board.</p>
+</div>
+
+<div class="test">
+  <div class="test-header">
     <h2 class="test-title">MIDI: clock source, real-time messages and v9 message types</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>

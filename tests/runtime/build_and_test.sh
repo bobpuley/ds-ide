@@ -47,6 +47,7 @@ run_test "input generators (FR-GEN-3)" "test_generators.py"
 run_test "TCP transport (FR-WIN-IPC-1)" "test_tcp_transport.py"
 run_test "block size + two-thread telemetry (FR-EMU-12/13)" "test_block_telemetry.py"
 run_test "effect sample rate (FR-DEV-52)" "test_sample_rate.py"
+run_test "board version launch arg + Logger (FR-DEV-53/54)" "test_board_version.py"
 
 echo ""
 echo "Results: ${pass} passed, ${fail} failed."

@@ -1,7 +1,7 @@
 # M105 — Board Version, Logger & DigitalControl
 
 **Version:** 0.29.2
-**Status:** planned
+**Status:** in progress
 **Source:** feature intake 2026-12-19 — GitHub issue #35 (libDaisy v9.0.0 available) and owner decisions to bring the emulator shim to v9 parity (devkits deferred)
 
 ## Goal
@@ -10,7 +10,7 @@ Add the remaining small v9 APIs to the shim: `BoardVersion`/`CheckBoardVersion()
 
 ## Sprint Tasks
 
-### [ ] feat: Add BoardVersion, CheckBoardVersion and the ds-ide.boardVersion setting (FR-DEV-53)
+### [x] feat: Add BoardVersion, CheckBoardVersion and the ds-ide.boardVersion setting (FR-DEV-53)
 
 **Affected files:** `emulator/shim/include/daisy/daisy_seed_class.h`, `emulator/shim/src/daisy_seed.cpp`, `emulator/runtime/main.cpp`, `package.json`, `src/emulator/manager.ts`
 
@@ -21,7 +21,7 @@ Add the remaining small v9 APIs to the shim: `BoardVersion`/`CheckBoardVersion()
 
 ---
 
-### [ ] feat: Add Logger with every destination, including UART Configure (FR-DEV-54)
+### [x] feat: Add Logger with every destination, including UART Configure (FR-DEV-54)
 
 **Affected files:** `emulator/shim/include/daisy/logger.h`, `emulator/shim/src/daisy_seed.cpp`, `tests/print-line/`
 
@@ -32,7 +32,7 @@ Add the remaining small v9 APIs to the shim: `BoardVersion`/`CheckBoardVersion()
 
 ---
 
-### [ ] feat: Add the DigitalControl debouncer (FR-DEV-55)
+### [x] feat: Add the DigitalControl debouncer (FR-DEV-55)
 
 **Affected files:** `emulator/shim/include/hid/digital_control.h`, `tests/switch-shim/`
 

@@ -1168,7 +1168,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscodeToolchainUi(),
   );
 
-  const manager = new EmulatorManager({ offerToolchain: () => toolchain.offer() });
+  const manager = new EmulatorManager({
+    offerToolchain: () => toolchain.offer(),
+    // FR-DEV-53: resource-scoped, so read for the folder being deployed.
+    boardVersion: (projectRoot) =>
+      vscode.workspace.getConfiguration('ds-ide', projectRoot ? vscode.Uri.file(projectRoot) : undefined).get('boardVersion'),
+  });
 
   // FR-HW-7: the libDaisy + DaisySP copy Build for Hardware uses when
   // ds-ide.libDaisyPath is empty; fetched and built on the first hardware build.

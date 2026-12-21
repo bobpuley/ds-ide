@@ -1,6 +1,8 @@
 #include "daisy/daisy_seed_class.h"
 #include "daisy/led.h"
+#include "daisy/logger.h"
 #include "emulator_state.h"
+#include "launch_args.h"
 #include "engine_notify.h"
 #include "status_json.h"
 #include <cstdarg>
@@ -112,18 +114,33 @@ void DaisySeed::StartAudio(AudioHandle::AudioCallback cb) {
     daisy_emu::g_state.callback_cv.notify_one();
 }
 
+static_assert(static_cast<int>(DaisySeed::BoardVersion::DAISY_SEED_3) + 1 == daisy_emu::kBoardVersionCount,
+              "launch_args.h board names must match DaisySeed::BoardVersion");
+
+DaisySeed::BoardVersion DaisySeed::CheckBoardVersion() {
+    const int v = daisy_emu::g_state.board_version.load();
+    return (v >= 0 && v < daisy_emu::kBoardVersionCount) ? static_cast<BoardVersion>(v)
+                                                         : BoardVersion::DAISY_SEED_1_1;
+}
+
 void DaisySeed::SetLed(bool state) {
     emit_led_change(daisy_emu::EmulatorState::kOnboardLedPin, state);
+}
+
+// FR-DEV-54: the one output path for DaisySeed::PrintLine and every
+// printing Logger<> destination.
+void logger_detail::vprint(const char* format, va_list va, bool newline) {
+    std::vprintf(format, va);
+    // Hardware's UART/USB-CDC logger terminates lines with \r\n, not a bare
+    // \n (FR-QA-EMU-7).
+    if (newline) std::fputs(LOGGER_NEWLINE, stdout);
 }
 
 void DaisySeed::PrintLine(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    std::vprintf(fmt, args);
+    logger_detail::vprint(fmt, args, true);
     va_end(args);
-    // Hardware's UART/USB-CDC logger terminates lines with \r\n, not a bare
-    // \n (FR-QA-EMU-7).
-    std::fputs("\r\n", stdout);
 }
 
 }  // namespace daisy

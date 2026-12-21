@@ -6,6 +6,17 @@
 
 namespace daisy {
 
+namespace {
+// Set during static initialisation, before effect_main() runs.
+const std::chrono::steady_clock::time_point kStart = std::chrono::steady_clock::now();
+}  // namespace
+
+uint32_t System::GetNow() {
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - kStart).count();
+    return static_cast<uint32_t>(ms);
+}
+
 void System::Delay(uint32_t ms) {
     // FR-QA-EMU-4: compute the deadline once up front and sleep to
     // min(deadline, now + 1ms) each pass, instead of a fixed 1ms-per-iteration
