@@ -24,6 +24,31 @@ static inline int canonical_gpio_index(dsy_gpio_pin p) {
 }
 
 namespace daisy {
+
+// libDaisy v9 GPIO port names and Pin (daisy_core.h). The emulator does not
+// model STM32 ports; these exist so v9 code that builds a Pin (e.g. a
+// Logger<LOGGER_UART> Config's tx_pin, FR-DEV-54) compiles unchanged.
+enum GPIOPort {
+    PORTA, PORTB, PORTC, PORTD, PORTE, PORTF, PORTG, PORTH, PORTI, PORTJ, PORTK,
+    PORTX,  // dummy port: an invalid pin
+};
+
+struct Pin {
+    GPIOPort port;
+    uint8_t  pin;
+
+    constexpr Pin(const GPIOPort pt, const uint8_t pn) : port(pt), pin(pn) {}
+    constexpr Pin() : port(PORTX), pin(255) {}
+    // Host-only bridge: the shim's seed:: constants are dsy_gpio_pin (logical
+    // header numbers), where v9's are Pin, so `cfg.tx_pin = seed::D13` must
+    // still compile. The emulator never drives the resulting port/pin.
+    constexpr Pin(const dsy_gpio_pin p) : port(static_cast<GPIOPort>(p.port)), pin(p.pin) {}
+
+    constexpr bool IsValid() const { return port != PORTX && pin < 16; }
+    constexpr bool operator==(const Pin& rhs) const { return rhs.port == port && rhs.pin == pin; }
+    constexpr bool operator!=(const Pin& rhs) const { return !operator==(rhs); }
+};
+
 namespace seed {
     // Daisy Seed analogue input pin constants (ADC0-ADC11 / A0-A11).
     // Numeric values match libDaisy seed.h so code using seed::A0 etc. compiles

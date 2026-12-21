@@ -1,5 +1,6 @@
 #include "daisy/daisy_seed_class.h"
 #include "daisy/led.h"
+#include "daisy/logger.h"
 #include "emulator_state.h"
 #include "launch_args.h"
 #include "engine_notify.h"
@@ -126,14 +127,20 @@ void DaisySeed::SetLed(bool state) {
     emit_led_change(daisy_emu::EmulatorState::kOnboardLedPin, state);
 }
 
+// FR-DEV-54: the one output path for DaisySeed::PrintLine and every
+// printing Logger<> destination.
+void logger_detail::vprint(const char* format, va_list va, bool newline) {
+    std::vprintf(format, va);
+    // Hardware's UART/USB-CDC logger terminates lines with \r\n, not a bare
+    // \n (FR-QA-EMU-7).
+    if (newline) std::fputs(LOGGER_NEWLINE, stdout);
+}
+
 void DaisySeed::PrintLine(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    std::vprintf(fmt, args);
+    logger_detail::vprint(fmt, args, true);
     va_end(args);
-    // Hardware's UART/USB-CDC logger terminates lines with \r\n, not a bare
-    // \n (FR-QA-EMU-7).
-    std::fputs("\r\n", stdout);
 }
 
 }  // namespace daisy

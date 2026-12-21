@@ -42,6 +42,8 @@
 #include "daisy/oled_display.h"
 #include "daisy/midi_uart_handler.h"
 #include "daisy/midi_usb_handler.h"
+// FR-DEV-54: v9's daisy_seed.h brings in hid/logger.h.
+#include "daisy/logger.h"
 
 // Expose the daisy::seed pin aliases at namespace scope so effects using
 //   using namespace daisy;

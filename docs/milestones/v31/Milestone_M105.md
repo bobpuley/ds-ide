@@ -21,7 +21,7 @@ Add the remaining small v9 APIs to the shim: `BoardVersion`/`CheckBoardVersion()
 
 ---
 
-### [ ] feat: Add Logger with every destination, including UART Configure (FR-DEV-54)
+### [x] feat: Add Logger with every destination, including UART Configure (FR-DEV-54)
 
 **Affected files:** `emulator/shim/include/daisy/logger.h`, `emulator/shim/src/daisy_seed.cpp`, `tests/print-line/`
 
