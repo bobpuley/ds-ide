@@ -96,7 +96,7 @@
 > **v30 complete** — M99–M101 released (0.28.0–0.28.2), all ACs green.
 > Archived: [`docs/archived/v30/`](archived/v30/).
 
-*v31: libDaisy v9.0.0 — hardware-build bundle (M102), then emulator shim parity with v9 (M103–M106). Devkit board support packages deferred.*
+*v31: libDaisy v9.0.0 — hardware-build bundle (M102), then emulator shim parity with v9 (M103–M106), then e2e tests for the manual checklist (M107–M108). Devkit board support packages deferred.*
 
 ---
 
@@ -262,7 +262,7 @@ Full registry in [`docs/archived/v29/05_dev-plan.md`](archived/v29/05_dev-plan.m
 M99 Wiring Editor Board View Polish · M100 Pin Popover Owner Line · M101 User-Facing Changelog.
 Full registry in [`docs/archived/v30/05_dev-plan.md`](archived/v30/05_dev-plan.md).
 
-### v31 (0.28.4–0.29.3) — planned
+### v31 (0.28.4–0.29.5) — planned
 
 | ID  | Name | Status | Version | File |
 |-----|------|--------|---------|------|
@@ -271,3 +271,5 @@ Full registry in [`docs/archived/v30/05_dev-plan.md`](archived/v30/05_dev-plan.m
 | M104 | Selectable Sample Rate | **released** | 0.29.1 | [Milestone_M104.md](milestones/v31/Milestone_M104.md) |
 | M105 | Board Version, Logger & DigitalControl | **planned** | 0.29.2 | [Milestone_M105.md](milestones/v31/Milestone_M105.md) |
 | M106 | TCA9534 I/O Expander | **planned** | 0.29.3 | [Milestone_M106.md](milestones/v31/Milestone_M106.md) |
+| M107 | E2E: Hardware Commands | **planned** | 0.29.4 | [Milestone_M107.md](milestones/v31/Milestone_M107.md) |
+| M108 | E2E: Real Emulator | **planned** | 0.29.5 | [Milestone_M108.md](milestones/v31/Milestone_M108.md) |
