@@ -208,8 +208,12 @@ static void test_late_wakeups_do_not_lose_clocks() {
     const auto from = Clock::now();
     clock.command(daisy_emu::MidiClock::Action::Start, 120.0);
     sleep_ms(3000);
-    clock.shutdown();
+    // Take the end time before shutdown(): it joins the clock thread, which can
+    // be in the middle of a 70 ms stall, and the clocks for that wait are never
+    // sent (quit is already set), so counting it would charge up to 3.4 more
+    // clocks to the clock.
     const auto to = Clock::now();
+    clock.shutdown();
     const double clocks   = static_cast<double>(rec.count(0xF8));
     const double expected = expected_clocks(from, to, 120.0);
     std::printf("        120 BPM with 70 ms stalls: %.0f clocks, %.1f expected\n", clocks, expected);
