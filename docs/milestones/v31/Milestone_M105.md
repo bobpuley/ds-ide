@@ -32,7 +32,7 @@ Add the remaining small v9 APIs to the shim: `BoardVersion`/`CheckBoardVersion()
 
 ---
 
-### [ ] feat: Add the DigitalControl debouncer (FR-DEV-55)
+### [x] feat: Add the DigitalControl debouncer (FR-DEV-55)
 
 **Affected files:** `emulator/shim/include/hid/digital_control.h`, `tests/switch-shim/`
 
