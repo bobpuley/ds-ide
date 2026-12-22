@@ -1,7 +1,7 @@
 # M107 — E2E: Hardware Commands
 
 **Version:** 0.29.4
-**Status:** in progress
+**Status:** released
 **Source:** feature intake 2026-12-21 — `docs/raw/e2e_improvements.md` sections 1–2 (turn manual tests into e2e tests)
 
 ## Goal
