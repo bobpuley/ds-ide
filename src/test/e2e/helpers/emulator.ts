@@ -6,7 +6,7 @@ import type { DsIdeTestApi } from '../../../extension';
 import type { IpcMessage } from '../../../emulator/ipc-client';
 import { GENERATOR_DEFAULTS, type GeneratorId, type GeneratorParams } from '../../../webview/scope/scope-generators';
 import { getTestApi } from '../test-api';
-import { captureScopePanel, postToExtension } from './webview-tap';
+import { tapWebviews, postToExtension } from './webview-tap';
 
 // The real effect_emu, built from the real-emulator fixture and driven through the
 // extension's own commands. All spec files share one process: the first suite
@@ -158,7 +158,7 @@ export function realEmulatorSuite(title: string, body: () => void): void {
       }
       this.timeout(BUILD_TIMEOUT_MS);
       api = await getTestApi();
-      captureScopePanel();
+      tapWebviews();
       if (!built) {
         await build();
         built = true;

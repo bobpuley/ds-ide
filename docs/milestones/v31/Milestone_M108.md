@@ -38,7 +38,7 @@ Give the e2e harness a fixture that builds and runs the real `effect_emu` throug
 
 ---
 
-### [ ] test: Cover MIDI clock and keyboard, OLED, SD card and record/replay on the real emulator (FR-TEST-8)
+### [x] test: Cover MIDI clock and keyboard, OLED, SD card and record/replay on the real emulator (FR-TEST-8)
 
 **Affected files:** `src/test/e2e/real-emulator/midi.test.ts`, `src/test/e2e/real-emulator/oled-sd.test.ts`, `src/test/e2e/real-emulator/record-replay.test.ts`, `src/test/e2e/fixtures/real-emulator-project/`
 

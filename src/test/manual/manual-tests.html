@@ -61,46 +61,6 @@
 
 <div class="test">
   <div class="test-header">
-    <h2 class="test-title">Emulator build → run inner loop</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">The core edit→build→run loop must stay fast and require no source changes to target the emulator (AC-1, AC-7, non-negotiable: "Speed is the product").</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Open a ported effect (e.g. <code>tremolo</code>) unmodified from its hardware source.</li>
-    <li>Run "Daisy IDE: Build for Emulator", then Start.</li>
-    <li>Make a small DSP parameter change, save, and re-run the loop.</li>
-    <li>Time from save to audio running again.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">Builds and deploys without any source edits; audio starts running on Start; the full edit→…→recompile loop completes in under 30 seconds for a small change.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">On-screen potentiometer changes affect output (ADC)</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Simulated ADC input via on-screen pots must visibly reach the effect's audio callback (AC-2).</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Run an effect that reads a pot (e.g. feedback/mix control) and watch the scope panel.</li>
-    <li>Drag the on-screen pot through its full range while audio is running.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">The scope's output waveform visibly changes in response to the pot movement, tracking the pot's position with no perceptible lag.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
     <h2 class="test-title">Breakpoint in audio callback freezes simulated time</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>
@@ -123,21 +83,21 @@
 
 <div class="test">
   <div class="test-header">
-    <h2 class="test-title">NaN/clipping bug is flagged, not just inaudible</h2>
+    <h2 class="test-title">Clipping is flagged, not just inaudible</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>
       <option value="success">success</option>
       <option value="fail">fail</option>
     </select>
   </div>
-  <p class="description">Some DSP bugs (denormals, NaN propagation, silent clipping) are easy to miss by ear but must be surfaced explicitly (AC-5).</p>
+  <p class="description">Clipping is easy to miss by ear but must be surfaced explicitly (AC-5). NaN is covered by <code>npm run test:e2e</code> (FR-TEST-7).</p>
   <p class="section-label">Steps</p>
   <ol class="steps">
-    <li>Introduce a deliberate divide-by-zero or feedback-runaway bug into a test effect's audio path.</li>
+    <li>Introduce a deliberate feedback-runaway bug into a test effect's audio path, so its output exceeds ±1.</li>
     <li>Run the effect in the emulator and observe the output panel/diagnostics, not just by listening.</li>
   </ol>
   <p class="section-label">Expected result</p>
-  <p class="expected">ds-ide flags the NaN/clipping condition explicitly (diagnostic, warning banner, or scope indicator) even if the resulting audio glitch would be easy to miss by ear alone.</p>
+  <p class="expected">ds-ide flags the clipping explicitly (scope event and meter marker) even if the resulting audio glitch would be easy to miss by ear alone.</p>
 </div>
 
 <div class="test">
@@ -241,23 +201,22 @@
 
 <div class="test">
   <div class="test-header">
-    <h2 class="test-title">MIDI: on-screen keyboard and host MIDI bridge reach the effect</h2>
+    <h2 class="test-title">MIDI: the host MIDI bridge reaches the effect</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>
       <option value="success">success</option>
       <option value="fail">fail</option>
     </select>
   </div>
-  <p class="description">FR-DEV-18: on-screen keyboard, message monitor, and host MIDI bridge (macOS) must actually deliver events into the running effect.</p>
+  <p class="description">FR-DEV-18: the host MIDI bridge (macOS) must actually deliver events into the running effect. The on-screen keyboard is covered by <code>npm run test:e2e</code> (FR-TEST-8).</p>
   <p class="section-label">Steps</p>
   <ol class="steps">
     <li>Run a MIDI-enabled effect (e.g. <code>tremolo-filter-midi</code>) in the emulator.</li>
-    <li>Play notes on the on-screen keyboard; send a Control Change and a Program Change.</li>
-    <li>Connect a real/virtual MIDI source via the host MIDI bridge and repeat.</li>
-    <li>Watch the MIDI monitor panel while doing all of the above.</li>
+    <li>Connect a real/virtual MIDI source via the host MIDI bridge; play notes, send a Control Change and a Program Change.</li>
+    <li>Watch the MIDI monitor panel while doing so.</li>
   </ol>
   <p class="section-label">Expected result</p>
-  <p class="expected">Note On/Off, Control Change, and Program Change events audibly affect the running effect and appear correctly in the MIDI monitor panel, from both the on-screen keyboard and the host MIDI bridge.</p>
+  <p class="expected">Note On/Off, Control Change, and Program Change events audibly affect the running effect and appear correctly in the MIDI monitor panel.</p>
 </div>
 
 <div class="test">
@@ -269,15 +228,13 @@
       <option value="fail">fail</option>
     </select>
   </div>
-  <p class="description">FR-DEV-52 (M104): the effect runs at the rate it sets with <code>SetAudioSampleRate</code>; host audio is resampled to and from the device; scope, spectrum, generators, WAV and recording follow the effect rate.</p>
+  <p class="description">FR-DEV-52 (M104): the effect runs at the rate it sets with <code>SetAudioSampleRate</code>; host audio is resampled to and from the device; scope, spectrum, generators, WAV and recording follow the effect rate. The printed rates, the rate warnings and the measured frequency are covered by <code>npm run test:e2e</code> (FR-TEST-7); what is left needs ears or a look at the scope.</p>
   <p class="section-label">Steps</p>
   <ol class="steps">
-    <li>In a passthrough effect, call <code>hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ)</code> before <code>StartAudio()</code>, and print <code>AudioSampleRate()</code> / <code>AudioCallbackRate()</code> with <code>PrintLine</code>. Run it: the output shows 96000 and 2000 (block 48). The scope status bar shows 96000 Hz.</li>
+    <li>In a passthrough effect, call <code>hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ)</code> before <code>StartAudio()</code> and run it.</li>
     <li>Select the Sine generator at 1 kHz: the scope shows 1 ms per cycle at every time base, the spectrum peaks at 1 kHz, and the speaker tone sounds the same as at 48 kHz.</li>
     <li>Repeat with <code>SAI_8KHZ</code> and <code>SAI_192KHZ</code>: same 1 kHz on the scope and the spectrum, a smooth waveform at 8 kHz (no jagged 2-point cycles), and no glitches or xruns in either mode (Simulated and Live).</li>
     <li>Switch the audio source to a 48 kHz WAV file with a known pitch at 8 kHz and at 192 kHz: it plays at the right pitch.</li>
-    <li>Record a short session at 96 kHz, then replay it with the effect still at 96 kHz: no rate-mismatch warning. Replay it after changing the effect to 48 kHz: the replay warns about the rate.</li>
-    <li>Call <code>SetAudioSampleRate</code> again after <code>StartAudio()</code> (e.g. after a <code>System::Delay(2000)</code>): the rate changes after a short gap, the scope's event log shows SAMPLE_RATE_AFTER_START with the effect and device rates, and the status bar shows the new rate.</li>
     <li>Run <code>tests/resampler/run_tests.sh</code>, <code>tests/audio-engine/run_tests.sh</code> and <code>SANITIZE=thread bash tests/audio-engine/run_tests.sh</code>: all pass.</li>
   </ol>
   <p class="section-label">Expected result</p>
@@ -338,96 +295,19 @@
       <option value="fail">fail</option>
     </select>
   </div>
-  <p class="description">FR-DEV-50/51, FR-MIDI-2 (M103): the MIDI panel's Clock box drives an emulator-side clock at 24 PPQN; real-time messages reach <code>StartReceiveRt</code> callbacks or the queue; the monitor names every libDaisy 9 message type.</p>
+  <p class="description">FR-DEV-50/51, FR-MIDI-2 (M103): the MIDI panel's Clock box drives an emulator-side clock at 24 PPQN; real-time messages reach <code>StartReceiveRt</code> callbacks or the queue; the monitor names every libDaisy 9 message type. Start/Stop/Continue, the clock rate and a redeploy are covered by <code>npm run test:e2e</code> (FR-TEST-8).</p>
   <p class="section-label">Steps</p>
   <ol class="steps">
     <li>Run a MIDI effect (e.g. <code>midi-synth</code>) and open the MIDI panel.</li>
     <li>In the Clock box set 120 BPM and press Start: the beat LED blinks twice a second, the status reads "running · 120 BPM", Start and Continue are disabled. The monitor shows "↓ Rx Start".</li>
     <li>Untick "Hide Clock &amp; Active Sensing": "↓ Rx Clock" rows stream in. Tick it again: they stop being added and other rows stay visible.</li>
-    <li>Change the tempo to 90 while running, then press Stop ("↓ Rx Stop") and Continue ("↓ Rx Continue").</li>
-    <li>Redeploy the effect while the clock runs: the clock keeps running in the new emulator. Close the MIDI panel: the clock stops.</li>
+    <li>Close the MIDI panel while the clock runs: the clock stops.</li>
     <li>In an effect that calls <code>StartReceiveRt</code>, check the callback sees Clock/Start/Stop and <code>PopEvent()</code> does not. With plain <code>StartReceive()</code> they come out of <code>PopEvent()</code>.</li>
     <li>From a host MIDI device or DAW sending clock, check "Clock" and "Active Sensing" rows appear (filter off), and that pitch bend / aftertouch show as "PitchBend" / "ChannelPressure" / "PolyphonicKeyPressure".</li>
     <li>Send a Note On with velocity 0 from a host device: the monitor and the effect see a NoteOff, as on the board with libDaisy 9.</li>
   </ol>
   <p class="section-label">Expected result</p>
   <p class="expected">The clock runs steadily at the chosen tempo and follows Start/Stop/Continue; real-time messages reach the effect and the monitor; every message type is labelled with its libDaisy 9 name.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">OLED panel renders the simulated SSD1306 framebuffer</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">FR-DEV-15: the OLED viewer must accurately mirror what the effect draws to a simulated SSD1306 display.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Run an effect that draws text/shapes to the OLED display each frame.</li>
-    <li>Open the OLED viewer panel and watch it while the effect runs and while a bound pot changes on-screen content.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">The OLED panel accurately mirrors the framebuffer in real time, including updates driven by control changes, with no visible tearing or stale frames.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">Session recording captures and replays audio</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Recorded sessions should capture real audio I/O and play back deterministically.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Start a recording session while driving the effect with pots and/or MIDI.</li>
-    <li>Stop the recording and replay it.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">Replay reproduces the same audio output and control movements as the original run, without manual re-driving of controls.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">SD card viewer browses a simulated microSD card</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">FR-DEV-45-area: SD card device support should let a developer inspect files on the simulated card.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Configure an effect that reads/writes files via the simulated SD card device.</li>
-    <li>Open the SD card viewer panel while the effect runs and after it writes a file.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">The viewer correctly lists files present on the simulated card and reflects new files written during the run without requiring a restart.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">Scope and spectrum panels track real-time audio</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Waveform and FFT visualization must accurately and responsively reflect the live audio signal, not a stale snapshot.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Run an effect and open both the scope and spectrum panels.</li>
-    <li>Change input frequency/amplitude (sine generator settings or live input) and watch both panels update.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">Both panels update smoothly in real time; the spectrum panel's frequency peaks match the actual input/output content with no lag or frozen display.</p>
 </div>
 
 <div class="test">
@@ -565,62 +445,6 @@
 
 <div class="test">
   <div class="test-header">
-    <h2 class="test-title">Input generators: Impulse and Step repeat at their Period (FR-GEN-2)</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Impulse and Step switch exactly on their Period.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Select Impulse, set Period 100 ms and Time 20 ms/div, with an edge Trigger on In.</li>
-    <li>Change Period to 10 ms, then 5000 ms; repeat with Step.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">Impulse spikes are one period apart (100 ms is five divisions) and Step flips between 0 and Amp every period. Changing Period while running takes effect within a block, without restarting the stream or the emulator.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">Input generators: the sweep restarts (FR-GEN-2)</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">The log sweep rises exponentially and starts over after its Time.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Select Log sweep with From 20, To 20000, Time 5 s and watch the spectrum with Freeze off.</li>
-    <li>Set From 1000 and To 500, then From 20000.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">The frequency rises smoothly and the sweep restarts every 5 s. With To below From, or From at 20000, the fields are corrected so To stays above From and nothing breaks.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">Input generators: Silence reads −∞ on the meters (FR-GEN-2)</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Silence is exact digital zero.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Select Silence while an effect with a delay or reverb is running, then watch the Levels column.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">The In meter reads −∞ (or the floor) with no clip marker. The output shows only what the effect itself produces: its tail, noise floor or self-oscillation.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
     <h2 class="test-title">Input generators: live host output at the default Amp (FR-GEN-3)</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>
@@ -646,15 +470,14 @@
       <option value="fail">fail</option>
     </select>
   </div>
-  <p class="description">External inputs behave as before and generators hand the input back and forth cleanly.</p>
+  <p class="description">External inputs behave as before and generators hand the input back and forth cleanly. Remembered parameters and redeploys are covered by <code>npm run test:e2e</code> (FR-TEST-7).</p>
   <p class="section-label">Steps</p>
   <ol class="steps">
     <li>Select Noise, then Live (mic), then WAV (choose a file), then Impulse, then Sine.</li>
-    <li>Redeploy while Noise is selected, with its parameters changed from the defaults.</li>
     <li>Reload the window with the Scope open.</li>
   </ol>
   <p class="section-label">Expected result</p>
-  <p class="expected">Live shows the buffer and latency fields, WAV the file chooser and Loop, a generator only its own parameter row. After redeploying, the emulator resumes the selected generator with the changed parameters. Parameters are remembered per generator while switching, and Sine returns to its own Freq and Amp.</p>
+  <p class="expected">Live shows the buffer and latency fields, WAV the file chooser and Loop, a generator only its own parameter row. After the reload the Scope shows the same input and parameters again.</p>
 </div>
 
 <script>

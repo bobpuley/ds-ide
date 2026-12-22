@@ -58,7 +58,7 @@
 *Confirmed in M107 (2026-12-22):* the specs replace `vscode.window.showQuickPick`, `showInformationMessage`, `showWarningMessage` and `showErrorMessage` on the `vscode` module object the extension sees (`src/test/e2e/helpers/stub-window.ts`). The object is not frozen, so the fallback seam through the gated test API (FR-TEST-6) is not needed.
 
 **Bet B5 — the real emulator runs headless in the e2e host.**
-> ⚠️ ASSUMPTION: `effect_emu` launched by `ds-ide.runEffect` runs on the generator input with no host audio device, as it already does in `tests/runtime/` on CI runners, so the M108 specs need no audio hardware.
+*Confirmed in M108 (2026-12-22) for input:* the specs use the generators, a WAV file and recordings, never the microphone. With an output device present the emulator plays through it, so the specs are audible. Without one it falls back to its silent loop (`audio_engine.cpp`), which `tests/runtime/` relies on; the M108 specs themselves have so far only run on a developer Mac, not on a machine without an output device.
 
 **Bet B6 — the test API never reaches users.**
 *Confirmed in M108 (2026-12-22, unit test in `extension.test.ts`):* `activate()` returns the test API only when `DS_IDE_E2E=1` is set by the e2e runner. Without it, it returns `undefined`, so no other extension can drive the emulator through it.
