@@ -25,7 +25,7 @@ The existing build spec presets `ds-ide.hardwareVariant` so the prompt never sho
 
 ---
 
-### [ ] test: Cover hardware memory-budget alerting end to end (FR-TEST-4)
+### [x] test: Cover hardware memory-budget alerting end to end (FR-TEST-4)
 
 **Affected files:** `src/test/e2e/memory-budget.test.ts`, `src/test/e2e/helpers/stub-window.ts`
 
