@@ -7,6 +7,8 @@ import type { WiredPin, DeviceType } from '../wiring/wiring-panel';
 import type { ControlsPlacement } from './scope-panel';
 import type { PeripheralDisplayState } from '../wiring/peripheral-state';
 import type { SdEntry } from './sd-viewer';
+import type { ExpanderChange } from '../devices/codegen/tca9534';
+import type { ExpanderCardConfig } from './scope-panel';
 import type { GeneratorId, GeneratorParams } from './scope/scope-generators';
 
 // ── Daisy Scope panel ────────────────────────────────────────────────────
@@ -75,7 +77,7 @@ export type MidiWebviewMessage =
 // ── Controls Editor ──────────────────────────────────────────────────────
 
 export type ControlsHostMessage =
-  | { command: 'controlsConfig'; controls: ConventionControl[]; placements: ControlsPlacement[]; missingBlock: boolean }
+  | { command: 'controlsConfig'; controls: ConventionControl[]; placements: ControlsPlacement[]; missingBlock: boolean; expander?: ExpanderCardConfig }
   | { command: 'status'; running: boolean; sampleRate?: number; blockSize?: number }
   | { command: 'editorLoad'; cfg: ControllerConfig }
   | { command: 'led'; gpioPin: number; lit: boolean }
@@ -124,8 +126,11 @@ export type WiringWebviewMessage =
   // `replace` as for wirePin (FR-UDM-8).
   | { command: 'moveControl'; id: string; pinNumber: number; replace?: string[] }
   // FR-UDM-7: `bus` is the lane a drop landed on; omitted, the host uses
-  // the peripheral's current/default bus.
-  | { command: 'setPeripheralEnabled'; peripheralId: string; enabled: boolean; bus?: string; replace?: string[] }
+  // the peripheral's current/default bus. FR-DEV-57: `address` is the I2C
+  // address chosen in the placement popover.
+  | { command: 'setPeripheralEnabled'; peripheralId: string; enabled: boolean; bus?: string; address?: number; replace?: string[] }
+  // FR-DEV-57: the placed TCA9534 popover — a new address, or one pin's direction.
+  | { command: 'setExpander'; change: ExpanderChange }
   | { command: 'viewPeripheral'; peripheralId: string }
   // FR-UDM-4: the device popover's "Reveal in code" — `id` is a control's
   // instance id or a peripheral's registry id.

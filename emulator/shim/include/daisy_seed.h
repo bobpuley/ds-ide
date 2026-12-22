@@ -46,6 +46,9 @@
 #include "daisy/logger.h"
 // FR-DEV-55: v9's daisy.h brings in hid/digital_control.h.
 #include "hid/digital_control.h"
+// FR-DEV-56: v9's daisy.h brings in per/i2c.h and dev/tca9534.h.
+#include "daisy/i2c_handle.h"
+#include "dev/tca9534.h"
 
 // Expose the daisy::seed pin aliases at namespace scope so effects using
 //   using namespace daisy;

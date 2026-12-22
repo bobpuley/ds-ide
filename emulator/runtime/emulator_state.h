@@ -357,7 +357,26 @@ struct EmulatorState {
     // is resolved UI-side), so Switch::Pressed() returns it directly.
     // kNumGpioPins = 64: port=0 occupies 0–30 (D/A pins), port=1 occupies 32–37 (A6–A11).
     static constexpr int kNumGpioPins = 64;
-    std::atomic<bool> button_states[kNumGpioPins];
+
+    // FR-DEV-56: I/O-expander pins continue the same numbering after the
+    // board's slots — kNumGpioPins + slot * 8 + pin (expander_pin() below) — so
+    // an expander input is a `btn<N>` id and an expander output a `led`
+    // gpioPin, with no new message kind. One slot per I2C address a TCA9534
+    // (0x20–0x27) or TCA9534A (0x38–0x3F) can have. src/devices/expander-pins.ts
+    // mirrors this numbering.
+    static constexpr int kNumExpanders   = 16;
+    static constexpr int kExpanderPins   = 8;
+    static constexpr int kNumDigitalPins = kNumGpioPins + kNumExpanders * kExpanderPins;
+    std::atomic<bool> button_states[kNumDigitalPins];
+
+    // The chip's registers, at their power-on values: every pin an input,
+    // output register high. Written by the effect (any thread), read by the
+    // effect and by LedSampler on the drain thread.
+    struct ExpanderRegisters {
+        std::atomic<uint8_t> output{0xFF};
+        std::atomic<uint8_t> config{0xFF};  // 1 = input, 0 = output
+    };
+    ExpanderRegisters expanders[kNumExpanders];
 
     // v2 (M10) / FR-EMU-13: LED output is *state*, not an event stream. The
     // LED shim (SetLed / Led::Update) stores the latest level per pin here,
@@ -454,6 +473,10 @@ struct EmulatorState {
     // Audio engine calls this to emit scope/status/event JSON lines.
     std::mutex                        send_mutex;
     std::function<void(std::string)>  send_ipc;
+    // FR-DEV-56: bumped once a new client has received its handshake. The drain
+    // thread then starts a fresh LedSampler, so LEDs and expander outputs set
+    // before the client connected are reported to it too.
+    std::atomic<uint32_t> client_generation{0};
 
     // FR-SCI-14b: `scopeCapture` arm/cancel requests, posted by dispatch() and
     // consumed by the non-RT drain thread that owns the ScopeCapture ring.
@@ -535,5 +558,18 @@ struct EmulatorState {
 
 // Single global instance — defined in runtime/main.cpp.
 extern EmulatorState g_state;
+
+// FR-DEV-56: the expander slot of a 7-bit I2C address, or -1 when no TCA9534
+// or TCA9534A can have it.
+inline int expander_slot(uint8_t address) {
+    if (address >= 0x20 && address <= 0x27) return address - 0x20;
+    if (address >= 0x38 && address <= 0x3F) return address - 0x38 + 8;
+    return -1;
+}
+
+// The digital pin number of an expander pin (button_states index, `led` gpioPin).
+inline int expander_pin(int slot, int pin) {
+    return EmulatorState::kNumGpioPins + slot * EmulatorState::kExpanderPins + pin;
+}
 
 }  // namespace daisy_emu

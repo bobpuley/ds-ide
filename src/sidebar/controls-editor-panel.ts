@@ -332,6 +332,16 @@ ${ctrlCardCssRules()}
     .vled-dot.vled-lit [data-part="lens"] { opacity: 1; }
     .vled-dot.vled-lit [data-part="glow"] { opacity: 0.6; }
     .vrgb-dot [data-part="lens"] { fill: var(--c, black); fill-opacity: 1; opacity: var(--co, 0); }
+    /* TCA9534 card (FR-DEV-57): eight cells, inputs as buttons, outputs as LEDs. */
+    .exp-grid { width: 176px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; }
+    .exp-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border: none; color: var(--ds-text); font-family: monospace; font-size: 10px; user-select: none; }
+    .exp-in { cursor: pointer; }
+    .exp-in:focus-visible { outline: 1px solid var(--ds-focus); outline-offset: 2px; }
+    .exp-cap, .exp-lens { width: 26px; height: 26px; border: 2px solid var(--ds-accent-button); }
+    .exp-cap { border-radius: 6px; background: var(--ds-input-bg); }
+    .exp-in[aria-pressed="true"] .exp-cap { background: var(--ds-accent-button); transform: translateY(2px); }
+    .exp-lens { border-radius: 50%; border-color: var(--ds-accent-led); background: var(--ds-input-bg); }
+    .exp-out.vled-lit .exp-lens { background: var(--ds-accent-led); box-shadow: 0 0 10px var(--ds-accent-led); }
     .section-label { color: var(--ds-text-muted); align-self: center; }
     /* SD card content viewer (FR-SD-1) — inline accordion, mirrors the
        Wiring Editor's #peripherals section (.section-hdr/.periph rows). */
@@ -380,7 +390,7 @@ ${ctrlCardCssRules()}
     </div>
     <div id="sd-list"></div>
   </div>
-  <script id="yaml-init" type="application/json" nonce="${nonce}">${safeJson({ pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [] })}</script>
+  <script id="yaml-init" type="application/json" nonce="${nonce}">${safeJson({ pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [] })}</script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

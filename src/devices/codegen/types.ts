@@ -1,6 +1,8 @@
 // Codegen strategy types (FR-DEV-4) — see codegen/pot.ts for the one
 // concrete strategy that exists today.
 
+import type { ExpanderState } from './tca9534';
+
 export interface CodegenInstance {
   id: string;
   pin: number;
@@ -46,9 +48,10 @@ export interface PeripheralCodegenStrategy {
    * selection lives in its init line(s) rather than its declared type
    * (FR-DEV-17, e.g. MIDI USB's `INTERNAL`/`EXTERNAL` transport config) —
    * ignored by a peripheral whose Init() call is mode/bus-invariant (sdcard,
-   * oled, whose bus only affects declLine()'s declared type).
+   * oled, whose bus only affects declLine()'s declared type). `address` is
+   * the I2C address of a device that lets the user choose one (FR-DEV-57).
    */
-  initLines(bus?: string): string[];
+  initLines(bus?: string, address?: number): string[];
   /** Matches a line produced by initLines(), to find/remove it. */
   isInitLine(line: string): boolean;
   /**
@@ -66,4 +69,8 @@ export interface PeripheralCodegenStrategy {
    * missing, and left in place when it is disabled.
    */
   includes?: string[];
+  /** FR-DEV-57: an I/O expander's address and pin directions, read back from source. */
+  expanderOf?(source: string): ExpanderState;
+  /** FR-DEV-57: keep this peripheral's init lines after every other peripheral's. */
+  initLast?: boolean;
 }

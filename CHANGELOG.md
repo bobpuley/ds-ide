@@ -3,6 +3,14 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.29.3 — 2026-12-22
+
+- **TCA9534 I/O expander**: drag it from the Wiring Editor's palette onto the I2C1 bus to add eight digital pins. Choose its address (0x20–0x27) and make each pin an input or an output in its popover; the setup code is written for you and builds for the real board. It needs libDaisy 9.
+- In the Controls Editor the expander is one card: inputs are buttons you can press, outputs are LEDs that light up when your effect sets them high.
+- An I2C OLED and the expander can now share the same two pins, each at its own address. If two devices would use the same address, the message suggests a free one.
+- Effects that use libDaisy's `I2CHandle` now compile in the emulator. Transfers do nothing there: sends succeed and receives read zeros.
+- Fixed: LEDs that your effect set before the editor had connected could stay dark; they now show their real state.
+
 ## 0.29.2 — 2026-12-21
 
 **More of libDaisy 9 works in the emulator.** Code that checks the board revision, logs through libDaisy's `Logger`, or debounces inputs with `DigitalControl` now builds and runs in the emulator as well as on the board.

@@ -2,9 +2,11 @@ import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import {
   WiredPin, WirePinHandler, UnwirePinHandler, SetPeripheralEnabledHandler, ViewPeripheralHandler,
-  RevealInCodeHandler, MoveControlHandler, SetRgbLedPolarityHandler, PeripheralDisplayState, buildHtml,
+  RevealInCodeHandler, MoveControlHandler, SetRgbLedPolarityHandler, SetExpanderHandler, PeripheralDisplayState, buildHtml,
 } from '../wiring/wiring-panel';
-import { isDeviceType } from '../devices/registry';
+import { isDeviceType, REGISTRY } from '../devices/registry';
+import { EXPANDER_PINS, expanderSlot } from '../devices/expander-pins';
+import type { ExpanderChange } from '../devices/codegen/tca9534';
 import { peripheralIds } from '../wiring/peripheral-state';
 import { candidateBusesFor } from '../wiring/conflict-remedy';
 import { WiringWebviewMessage } from '../webview/messages';
@@ -15,7 +17,7 @@ import { hasKnownCommand, assertNever } from '../webview/message-guard';
 // Set only drives the runtime hasKnownCommand narrow.
 const WIRING_WEBVIEW_COMMANDS = new Set<WiringWebviewMessage['command']>([
   'wirePin', 'unwirePin', 'moveControl', 'setPeripheralEnabled', 'viewPeripheral', 'revealInCode',
-  'setRgbLedPolarity',
+  'setRgbLedPolarity', 'setExpander',
 ]);
 
 const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -26,6 +28,17 @@ const MAX_REPLACE = 16;
 function isReplaceList(v: unknown): v is string[] | undefined {
   return v === undefined ||
     (Array.isArray(v) && v.length <= MAX_REPLACE && v.every(x => typeof x === 'string' && ID_RE.test(x)));
+}
+
+// FR-DEV-57: exactly one of an address a TCA9534/TCA9534A can have, or a pin and its direction.
+function narrowExpanderChange(v: unknown): ExpanderChange | undefined {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const { address, pin, input } = v as Record<string, unknown>;
+  if (typeof address === 'number') return expanderSlot(address) !== null && Number.isInteger(address) ? { address } : undefined;
+  if (typeof pin === 'number' && Number.isInteger(pin) && pin >= 0 && pin < EXPANDER_PINS && typeof input === 'boolean') {
+    return { pin, input };
+  }
+  return undefined;
 }
 
 export class WiringViewProvider implements vscode.WebviewViewProvider {
@@ -42,6 +55,7 @@ export class WiringViewProvider implements vscode.WebviewViewProvider {
     private readonly onRevealInCode: RevealInCodeHandler,
     private readonly onMoveControl: MoveControlHandler,
     private readonly onSetRgbLedPolarity: SetRgbLedPolarityHandler,
+    private readonly onSetExpander: SetExpanderHandler,
   ) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
@@ -122,14 +136,16 @@ export class WiringViewProvider implements vscode.WebviewViewProvider {
           const peripheralId = msg.peripheralId;
           const enabled      = msg.enabled;
           const bus          = msg.bus;
+          const address      = msg.address;
           if (
             typeof peripheralId !== 'string' || !peripheralIds().includes(peripheralId) ||
             typeof enabled !== 'boolean' ||
             (bus !== undefined && (typeof bus !== 'string' || !candidateBusesFor(peripheralId).includes(bus))) ||
+            (address !== undefined && !REGISTRY[peripheralId]?.address?.choices.includes(address)) ||
             !isReplaceList(msg.replace)
           ) return;
           try {
-            await this.onSetPeripheralEnabled(peripheralId, enabled, bus, msg.replace);
+            await this.onSetPeripheralEnabled(peripheralId, enabled, bus, msg.replace, address);
           } catch (err) {
             void vscode.window.showErrorMessage(`ds-ide: could not update peripheral: ${String(err)}`);
           }
@@ -158,6 +174,16 @@ export class WiringViewProvider implements vscode.WebviewViewProvider {
             await this.onSetRgbLedPolarity(id, invert);
           } catch (err) {
             void vscode.window.showErrorMessage(`ds-ide: could not set the polarity of ${id}: ${String(err)}`);
+          }
+          break;
+        }
+        case 'setExpander': {
+          const change = narrowExpanderChange(msg.change);
+          if (!change) return;
+          try {
+            await this.onSetExpander(change);
+          } catch (err) {
+            void vscode.window.showErrorMessage(`ds-ide: could not update the TCA9534: ${String(err)}`);
           }
           break;
         }

@@ -9,7 +9,9 @@ import { computePinOverlayStates } from '../wiring/pin-overlay-state';
 import { buildPinPopoverModel, type PinOwner } from '../wiring/pin-popover';
 import {
   describePlacedDevice, peripheralOwningPin, describePlacement, placementMessage, type PopoverTarget,
+  type DevicePopoverModel,
 } from '../wiring/device-popover';
+import { formatAddress } from '../devices/attachment';
 import { computeDropTargets, type DropTarget } from '../wiring/drop-targets';
 import { targetKey, pinDragStates, previewSlots, dragLabel } from '../wiring/drag-view';
 import { hasKnownCommand } from './message-guard';
@@ -357,10 +359,75 @@ function hidePinPopover(): void {
 // describePlacedDevice(); this only renders it and wires the actions.
 
 let devicePopoverOpen = false;
+// FR-DEV-57: set while the popover shows a placed TCA9534. Its pins are
+// switched one after another, so host updates redraw it instead of closing it.
+let openExpander: { target: PopoverTarget; x: number; y: number } | null = null;
 
 function hideDevicePopover(): void {
   devicePopover.style.display = 'none';
   devicePopoverOpen = false;
+  openExpander = null;
+}
+
+// After a host update: an open expander popover is redrawn in place (or
+// closed, if the device is gone), any other popover closes.
+function refreshDevicePopover(): void {
+  if (!devicePopoverOpen) return;
+  if (!openExpander) { hideDevicePopover(); return; }
+  const { target, x, y } = openExpander;
+  const focused = document.activeElement?.id;
+  openDevicePopover(target, { clientX: x, clientY: y });
+  if (focused && devicePopoverOpen) document.getElementById(focused)?.focus();
+}
+
+function addressSelect(value: number, choices: number[]): HTMLSelectElement {
+  const select = document.createElement('select');
+  select.id = 'dp-address';
+  select.setAttribute('aria-label', 'I2C address');
+  for (const address of choices) {
+    const o = document.createElement('option');
+    o.value = String(address);
+    o.textContent = formatAddress(address);
+    o.selected = address === value;
+    select.append(o);
+  }
+  return select;
+}
+
+// FR-DEV-57: address choice and one IN/OUT button per pin. Each change is
+// posted on its own; the host rewrites the init line and sends the new state.
+function expanderSettings(x: NonNullable<DevicePopoverModel['expander']>): HTMLElement[] {
+  const select = addressSelect(x.address, x.choices);
+  select.addEventListener('change', () => {
+    vscode.postMessage({ command: 'setExpander', change: { address: Number(select.value) } });
+  });
+  const key = document.createElement('div');
+  key.className = 'dp-key';
+  key.textContent = 'pins — click to switch';
+  const grid = document.createElement('div');
+  grid.className = 'dp-pins';
+  x.inputs.forEach((input, pin) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = `dp-pin-${pin}`;
+    b.className = input ? 'in' : 'out';
+    b.setAttribute('aria-label', `P${pin}: ${input ? 'input' : 'output'}`);
+    const name = document.createElement('small');
+    name.textContent = `P${pin}`;
+    b.append(name, input ? 'IN' : 'OUT');
+    b.addEventListener('click', () => {
+      vscode.postMessage({ command: 'setExpander', change: { pin, input: !input } });
+    });
+    grid.append(b);
+  });
+  return [popoverRow('address', select), key, grid];
+}
+
+function popoverHint(text: string): HTMLElement {
+  const hint = document.createElement('div');
+  hint.className = 'dp-hint';
+  hint.textContent = text;
+  return hint;
 }
 
 // FR-DEV-48: Common cathode / Common anode. Clicking the other choice posts
@@ -394,7 +461,7 @@ function polarityChoice(id: string, invert: boolean, common: string): HTMLElemen
   return wrap;
 }
 
-function openDevicePopover(target: PopoverTarget, e: MouseEvent): void {
+function openDevicePopover(target: PopoverTarget, e: { clientX: number; clientY: number }): void {
   hideTooltip();
   hidePinPopover();
   const m = describePlacedDevice(target, wiredPins, peripherals);
@@ -437,6 +504,8 @@ function openDevicePopover(target: PopoverTarget, e: MouseEvent): void {
     // FR-DEV-47: where the common terminal goes.
     body.append(popoverRow('common', m.common));
   }
+  if (m.expander) body.append(...expanderSettings(m.expander));
+  if (m.hint !== null) body.append(popoverHint(m.hint));
   // FR-DEV-47: a legacy short footprint.
   if (m.warning !== null) {
     const warn = document.createElement('div');
@@ -481,10 +550,8 @@ function openDevicePopover(target: PopoverTarget, e: MouseEvent): void {
   actions.append(revealBtn, removeBtn);
 
   devicePopover.append(hdr, body, actions);
-  devicePopover.style.display = 'block';
-  devicePopoverOpen = true;
-  devicePopover.style.left = Math.min(e.clientX + 12, window.innerWidth - 280) + 'px';
-  devicePopover.style.top  = Math.max(10, Math.min(e.clientY + 12, window.innerHeight - 180)) + 'px';
+  openExpander = m.expander ? { target, x: e.clientX, y: e.clientY } : null;
+  showPopoverAt(e);
 }
 
 // Redraws every enabled peripheral's collapsed bracket (FR-DEV-12) — one
@@ -507,7 +574,10 @@ function renderBusBrackets(): void {
     const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     label.classList.add('bus-bracket-label');
     label.textContent = b.label;
-    label.setAttribute('y', String((y0 + y1) / 2 + 3));
+    // FR-DEV-57: devices sharing a bus split its bracket — one label and one click area each.
+    const slotH = (y1 - y0 + 8) / b.slots;
+    const slotY = y0 - 4 + b.slot * slotH;
+    label.setAttribute('y', String(slotY + slotH / 2 + 3));
 
     if (b.side === 'L') {
       hit.setAttribute('x', '150');
@@ -522,8 +592,8 @@ function renderBusBrackets(): void {
       label.setAttribute('x', '404');
       label.setAttribute('text-anchor', 'start');
     }
-    hit.setAttribute('y', String(y0 - 4));
-    hit.setAttribute('height', String(y1 - y0 + 8));
+    hit.setAttribute('y', String(slotY));
+    hit.setAttribute('height', String(slotH));
 
     g.append(hit, path, label);
     g.addEventListener('click', (e) => {
@@ -814,7 +884,7 @@ function popoverRow(key: string, value: string | HTMLElement): HTMLElement {
   return row;
 }
 
-function showPopoverAt(e: MouseEvent): void {
+function showPopoverAt(e: { clientX: number; clientY: number }): void {
   devicePopover.style.display = 'block';
   devicePopoverOpen = true;
   devicePopover.style.left = Math.min(e.clientX + 12, window.innerWidth - 280) + 'px';
@@ -827,13 +897,17 @@ function openPlacementPopover(
   deviceId: string, target: DropTarget, e: MouseEvent, moving = false, moveId?: string,
 ): void {
   hideTooltip();
-  const m = describePlacement(deviceId, target, wiredPins, moving);
+  openExpander = null;
+  const m = describePlacement(deviceId, target, wiredPins, moving, peripherals);
   devicePopover.innerHTML = '';
 
   const body = document.createElement('div');
   body.className = 'dp-body';
   body.append(popoverRow(m.rowKey, m.rowValue));
   if (m.common !== null) body.append(popoverRow('common', m.common));
+  const address = m.address ? addressSelect(m.address.value, m.address.choices) : null;
+  if (address) body.append(popoverRow('address', address));
+  if (m.hint !== null) body.append(popoverHint(m.hint));
 
   const addBtn = document.createElement('button');
   addBtn.type = 'button';
@@ -885,7 +959,7 @@ function openPlacementPopover(
       const msg = validateId(id, m.idPool);
       if (msg) { if (idError) idError.textContent = msg; return; }
     }
-    vscode.postMessage(placementMessage(deviceId, target, id, moveId));
+    vscode.postMessage(placementMessage(deviceId, target, id, moveId, address ? Number(address.value) : undefined));
     hideDevicePopover();
   });
 
@@ -924,13 +998,13 @@ window.addEventListener('message', (e: MessageEvent<unknown>) => {
   if (msg.command === 'wiredPins') {
     applyWiredPins(msg.pins || []);
     applyPeripheralPins();
-    if (devicePopoverOpen) hideDevicePopover();
+    refreshDevicePopover();
   } else if (msg.command === 'peripherals') {
     peripherals = msg.peripherals || [];
     renderPeripherals();
     // An externally-driven change (another view, a reload) can update the
     // very device this webview's popover is open for — closing it rather
     // than leaving stale content on screen is simplest.
-    if (devicePopoverOpen) hideDevicePopover();
+    refreshDevicePopover();
   }
 });

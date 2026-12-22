@@ -1,3 +1,5 @@
+import { NUM_DIGITAL_PINS } from '../devices/expander-pins';
+
 // Wire-level id scheme for controlValue/controlSnapshot (FR-DEV-1). Device
 // identity now lives in this id field instead of the message kind (formerly
 // pot/potSnapshot/button/buttonSnapshot). The pot<N>/btn<N> scheme here is a
@@ -10,7 +12,9 @@
 // distinguishes the *kind*, not the range.
 // FR-DEV-9: 'enc' added for the encoder's accumulated position, keyed by its
 // primary (A-channel) pin — same gpio-pin range again.
-const CONTROL_ID_MAX: Record<string, number> = { pot: 12, btn: 64, tgl: 64, enc: 64 };
+// FR-DEV-56: 'btn' ids also cover I/O-expander inputs, numbered after the
+// board's pins (devices/expander-pins.ts).
+const CONTROL_ID_MAX: Record<string, number> = { pot: 12, btn: NUM_DIGITAL_PINS, tgl: 64, enc: 64 };
 
 export function potControlId(channel: number): string {
   return `pot${channel}`;

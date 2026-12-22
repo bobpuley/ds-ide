@@ -14,9 +14,11 @@ export type Attachment =
   /**
    * `device` (a registry id) selects that device's own footprint on `bus`
    * when its registry entry declares one (FR-DEV-46, `busFootprints`);
-   * without it the generic bus-namespace footprint is used.
+   * without it the generic bus-namespace footprint is used. `address` is
+   * the device's 7-bit I2C address (FR-DEV-56): devices at different
+   * addresses share an I2C bus. Build one with busAttachment().
    */
-  | { kind: 'bus'; bus: string; device?: string }
+  | { kind: 'bus'; bus: string; device?: string; address?: number }
   | { kind: 'connector'; id: string };
 
 // Not yet exposed in any UI (connectors like this are M47's USB MIDI target)
@@ -69,6 +71,43 @@ export function resolveDeviceBusFootprint(
   return resolveBusFootprint(busName, pinDefs);
 }
 
+// Only I2C selects its devices by address; every other bus has one owner.
+function isAddressedBus(bus: string): boolean {
+  return /^I2C\d+$/.test(bus);
+}
+
+/**
+ * The attachment of registry device `deviceId` on `bus` (FR-DEV-56). On an
+ * I2C bus it carries `address`, or the registry default when omitted; on any
+ * other bus, or for a device with no address, none.
+ */
+export function busAttachment(deviceId: string, bus: string, address?: number): Attachment {
+  const resolved = isAddressedBus(bus) ? address ?? REGISTRY[deviceId]?.address?.default : undefined;
+  return { kind: 'bus', bus, device: deviceId, ...(resolved !== undefined ? { address: resolved } : {}) };
+}
+
+function addressesOnOneBus(a: Attachment, b: Attachment): [number, number] | null {
+  if (a.kind !== 'bus' || b.kind !== 'bus' || a.bus !== b.bus || !isAddressedBus(a.bus)) return null;
+  return a.address !== undefined && b.address !== undefined ? [a.address, b.address] : null;
+}
+
+/** True when both devices can use the same bus pins: one I2C bus, two different addresses (FR-DEV-56). */
+export function sharesBus(a: Attachment, b: Attachment): boolean {
+  const pair = addressesOnOneBus(a, b);
+  return pair !== null && pair[0] !== pair[1];
+}
+
+/** True when both devices claim the same address on one I2C bus (FR-DEV-56). */
+export function sameBusAddress(a: Attachment, b: Attachment): boolean {
+  const pair = addressesOnOneBus(a, b);
+  return pair !== null && pair[0] === pair[1];
+}
+
+/** An I2C address as shown to the user and written in source, e.g. `0x3C`. */
+export function formatAddress(address: number): string {
+  return `0x${address.toString(16).toUpperCase().padStart(2, '0')}`;
+}
+
 // Resolves any attachment kind to its current set of occupied pins.
 // Connectors occupy no numbered GPIO pin, so they resolve to an empty pin
 // footprint — collisions on a connector are tracked separately (see
@@ -116,8 +155,9 @@ export interface ConflictReport {
 // alike — a wired control's single-pin attachment and a bus peripheral's
 // derived footprint are checked the same way) and reports each pin or
 // connector occupied by more than one device, naming every owner (FR-DEV-3).
+// Devices that share an I2C bus at different addresses don't conflict (FR-DEV-56).
 export function findConflicts(devices: AttachedDevice[], pinDefs: PinDef[] = PIN_DEFS): ConflictReport {
-  const pinOwners = new Map<number, { signal: string | null; owners: string[] }>();
+  const pinOwners = new Map<number, { signal: string | null; owners: AttachedDevice[] }>();
   const connectorOwners = new Map<string, string[]>();
 
   for (const device of devices) {
@@ -130,14 +170,15 @@ export function findConflicts(devices: AttachedDevice[], pinDefs: PinDef[] = PIN
     for (const { pin, signal } of resolveFootprint(device.attachment, pinDefs)) {
       const entry = pinOwners.get(pin) ?? { signal, owners: [] };
       if (signal && !entry.signal) entry.signal = signal;
-      entry.owners.push(device.owner);
+      entry.owners.push(device);
       pinOwners.set(pin, entry);
     }
   }
 
   const pinConflicts: PinConflict[] = [];
   for (const [pin, { signal, owners }] of pinOwners) {
-    if (owners.length > 1) pinConflicts.push({ pin, signal, owners });
+    const clash = owners.some((a, i) => owners.slice(i + 1).some(b => !sharesBus(a.attachment, b.attachment)));
+    if (clash) pinConflicts.push({ pin, signal, owners: owners.map(o => o.owner) });
   }
 
   const connectorConflicts: ConnectorConflict[] = [];

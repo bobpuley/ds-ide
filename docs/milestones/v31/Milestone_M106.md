@@ -1,7 +1,7 @@
 # M106 — TCA9534 I/O Expander
 
 **Version:** 0.29.3
-**Status:** planned
+**Status:** in progress
 **Source:** feature intake 2026-12-19 — GitHub issue #35 (libDaisy v9.0.0 available) and owner decisions to bring the emulator shim to v9 parity (devkits deferred)
 
 ## Goal
@@ -10,7 +10,7 @@ Support the TCA9534 I2C GPIO expander from libDaisy v9 end to end: a shim `Tca95
 
 ## Sprint Tasks
 
-### [ ] feat: Add shim Tca9534 and a minimal I2CHandle (FR-DEV-56)
+### [x] feat: Add shim Tca9534 and a minimal I2CHandle (FR-DEV-56)
 
 **Affected files:** `emulator/shim/include/dev/tca9534.h`, `emulator/shim/include/daisy/i2c_handle.h`, `emulator/shim/src/`, `tests/shim-compile/`
 
@@ -21,7 +21,7 @@ Support the TCA9534 I2C GPIO expander from libDaisy v9 end to end: a shim `Tca95
 
 ---
 
-### [ ] feat: Allow several I2C devices on one bus at distinct addresses (FR-DEV-56)
+### [x] feat: Allow several I2C devices on one bus at distinct addresses (FR-DEV-56)
 
 **Affected files:** `src/devices/registry.ts`, `src/devices/attachment.ts`, `src/test/unit/devices/`
 
@@ -32,7 +32,7 @@ Support the TCA9534 I2C GPIO expander from libDaisy v9 end to end: a shim `Tca95
 
 ---
 
-### [ ] feat: Add TCA9534 as a registry device with editor UI and codegen (FR-DEV-57)
+### [x] feat: Add TCA9534 as a registry device with editor UI and codegen (FR-DEV-57)
 
 **Affected files:** `src/devices/registry.ts`, `src/devices/codegen/tca9534.ts`, `src/webview/wiring-webview.ts`, `src/webview/controls/`, `src/controllers/`, `emulator/runtime/ipc_server.cpp`
 

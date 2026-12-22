@@ -8,6 +8,7 @@
 import { REGISTRY } from '../devices/registry';
 import { resolveDeviceBusFootprint } from '../devices/attachment';
 import type { ResolvedPin } from '../devices/attachment';
+import type { ExpanderState } from '../devices/codegen/tca9534';
 
 export interface PeripheralDisplayState {
   id: string;
@@ -29,6 +30,8 @@ export interface PeripheralDisplayState {
    * already uses — defaulting to `busChoices[0]` before it's ever enabled.
    */
   bus: string | null;
+  /** FR-DEV-57: an enabled I/O expander's address and pin directions. */
+  expander?: ExpanderState;
 }
 
 // The bus a peripheral currently resolves against (FR-DEV-14). A single-bus
@@ -76,6 +79,8 @@ export function computePeripheralDisplayStates(source: string): PeripheralDispla
     const d = REGISTRY[id]!;
     const bus = currentBusOf(source, id);
     const pins = bus ? resolveDeviceBusFootprint(id, bus) : [];
-    return { id, label: d.label, enabled: isPeripheralEnabled(source, id), pins, bus };
+    const enabled = isPeripheralEnabled(source, id);
+    const expander = enabled ? d.peripheralCodegen?.expanderOf?.(source) : undefined;
+    return { id, label: d.label, enabled, pins, bus, ...(expander ? { expander } : {}) };
   });
 }

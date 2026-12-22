@@ -6,7 +6,7 @@
 // hand-placed control automatically.
 import type { PinDef } from '../devices/pin-table.gen';
 import type { Attachment } from '../devices/attachment';
-import { resolveFootprint } from '../devices/attachment';
+import { busAttachment, formatAddress, resolveFootprint, sameBusAddress, sharesBus } from '../devices/attachment';
 import { REGISTRY } from '../devices/registry';
 import { parseControlsConvention } from '../controllers/controls-convention-parser';
 import { computePeripheralDisplayStates, peripheralIds, isPeripheralEnabled } from './peripheral-state';
@@ -23,14 +23,18 @@ export interface Occupant {
 
 export type Blocker =
   | { kind: 'pin'; pin: number; signal: string | null; occupant: Occupant }
-  | { kind: 'connector'; connectorId: string; occupant: Occupant };
+  | { kind: 'connector'; connectorId: string; occupant: Occupant }
+  /** FR-DEV-56: the I2C bus is shareable, but this address on it is taken. */
+  | { kind: 'address'; bus: string; address: number; occupant: Occupant };
 
 export interface Remedy {
   /** Human-readable action description, e.g. "Move OLED to I2C1 instead". */
   description: string;
-  /** The blocking occupant this remedy would move. */
+  /** The blocking occupant: the one this remedy would move, or whose address the candidate should avoid. */
   occupantId: string;
   targetBus: string;
+  /** FR-DEV-56: set when the fix is another address for the candidate, on the same bus. */
+  targetAddress?: number;
 }
 
 export interface Rejection {
@@ -62,27 +66,29 @@ function collides(
   const pins = new Set(resolveFootprint(attachment, pinDefs).map(rp => rp.pin));
   if (pins.size === 0) return false;
 
-  const candidatePins = resolveFootprint(candidateAttachment, pinDefs).map(rp => rp.pin);
-  if (candidatePins.some(p => pins.has(p))) return true;
+  const blockedBy = (other: Attachment): boolean =>
+    !sharesBus(attachment, other) && resolveFootprint(other, pinDefs).some(rp => pins.has(rp.pin));
+  return blockedBy(candidateAttachment) || others.some(o => o.id !== excludeId && blockedBy(o.attachment));
+}
 
-  for (const o of others) {
-    if (o.id === excludeId) continue;
-    const otherPins = resolveFootprint(o.attachment, pinDefs).map(rp => rp.pin);
-    if (otherPins.some(p => pins.has(p))) return true;
-  }
-  return false;
+// FR-DEV-56: the first of the candidate's own addresses that no device on its bus uses.
+function freeAddress(candidate: Attachment, existing: Occupant[], choices: number[]): number | undefined {
+  if (candidate.kind !== 'bus') return undefined;
+  return choices.find(address => !existing.some(o => sameBusAddress({ ...candidate, address }, o.attachment)));
 }
 
 // Checks whether `candidateAttachment` collides with anything in `existing`.
 // Returns null when clear. `candidateBusesFor(occupantId)` reports the buses
 // a *blocking peripheral occupant* could be moved to instead — a hand-wired
 // control is never offered as a move target, so this is only consulted for
-// peripheral blockers.
+// peripheral blockers. `candidateAddresses` are the I2C addresses the
+// candidate itself could use (FR-DEV-56), for suggesting a free one.
 export function checkConflict(
   candidateAttachment: Attachment,
   existing: Occupant[],
   pinDefs: PinDef[],
   candidateBusesFor: (occupantId: string) => string[],
+  candidateAddresses: number[] = [],
 ): Rejection | null {
   const blockers: Blocker[] = [];
 
@@ -101,6 +107,12 @@ export function checkConflict(
     const candidatePins = new Set(candidateResolved.map(rp => rp.pin));
     const candidateSignalByPin = new Map(candidateResolved.map(rp => [rp.pin, rp.signal]));
     for (const occ of existing) {
+      if (sharesBus(candidateAttachment, occ.attachment)) continue;
+      if (candidateAttachment.kind === 'bus' && candidateAttachment.address !== undefined
+        && sameBusAddress(candidateAttachment, occ.attachment)) {
+        blockers.push({ kind: 'address', bus: candidateAttachment.bus, address: candidateAttachment.address, occupant: occ });
+        continue;
+      }
       for (const rp of resolveFootprint(occ.attachment, pinDefs)) {
         if (!candidatePins.has(rp.pin)) continue;
         const signal = rp.signal ?? candidateSignalByPin.get(rp.pin) ?? null;
@@ -118,10 +130,22 @@ export function checkConflict(
   for (const b of blockers) {
     if (b.occupant.kind !== 'peripheral' || seen.has(b.occupant.id)) continue;
     seen.add(b.occupant.id);
-    const currentBus = b.occupant.attachment.kind === 'bus' ? b.occupant.attachment.bus : null;
+    if (b.kind === 'address') {
+      const address = freeAddress(candidateAttachment, existing, candidateAddresses);
+      if (address !== undefined) {
+        remedies.push({
+          description: `Use address ${formatAddress(address)} instead`,
+          occupantId: b.occupant.id,
+          targetBus: b.bus,
+          targetAddress: address,
+        });
+        continue;
+      }
+    }
+    const current = b.occupant.attachment.kind === 'bus' ? b.occupant.attachment : null;
     for (const bus of candidateBusesFor(b.occupant.id)) {
-      if (bus === currentBus) continue;
-      const moved: Attachment = { kind: 'bus', bus, device: b.occupant.id };
+      if (bus === current?.bus) continue;
+      const moved = busAttachment(b.occupant.id, bus, current?.address);
       if (!collides(moved, b.occupant.id, existing, candidateAttachment, pinDefs)) {
         remedies.push({
           description: `Move ${b.occupant.label} to ${bus} instead`,
@@ -141,10 +165,14 @@ export function checkConflict(
 // control is among the blockers (FR-DEV-13) — the editor never relocates a
 // hand-placed control automatically.
 export function formatRejection(peripheralLabel: string, rejection: Rejection): string {
-  const why = rejection.blockers.map(b => b.kind === 'pin'
-    ? `D${b.pin}${b.signal ? ` (${b.signal})` : ''} — in use by ${b.occupant.label}`
-    : `${b.connectorId} connector — in use by ${b.occupant.label}`,
-  ).join('; ');
+  const what = (b: Blocker): string => {
+    switch (b.kind) {
+      case 'pin': return `D${b.pin}${b.signal ? ` (${b.signal})` : ''}`;
+      case 'connector': return `${b.connectorId} connector`;
+      case 'address': return `address ${formatAddress(b.address)} on ${b.bus}`;
+    }
+  };
+  const why = rejection.blockers.map(b => `${what(b)} — in use by ${b.occupant.label}`).join('; ');
 
   const guidance = rejection.hasControlBlocker
     ? ' Move or remove the conflicting control from the board first — controls are not relocated automatically.'
@@ -191,7 +219,7 @@ export function buildOccupants(source: string, excludingPeripheralId?: string): 
       id: p.id,
       label: p.label,
       kind: 'peripheral',
-      attachment: { kind: 'bus', bus: p.bus!, device: p.id },
+      attachment: busAttachment(p.id, p.bus!, p.expander?.address),
     }));
 
   return [...controlOccupants, ...peripheralOccupants];

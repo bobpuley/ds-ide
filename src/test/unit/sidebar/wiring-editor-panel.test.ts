@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as vscode from 'vscode';
 import { WiringViewProvider } from '../../../sidebar/wiring-editor-panel';
-import type { WirePinHandler, UnwirePinHandler, SetPeripheralEnabledHandler, ViewPeripheralHandler, RevealInCodeHandler, MoveControlHandler, SetRgbLedPolarityHandler } from '../../../wiring/wiring-panel';
+import type { WirePinHandler, UnwirePinHandler, SetPeripheralEnabledHandler, ViewPeripheralHandler, RevealInCodeHandler, MoveControlHandler, SetRgbLedPolarityHandler, SetExpanderHandler } from '../../../wiring/wiring-panel';
 
 function makeWebviewViewMock() {
   const onDisposeHandlers: Array<() => void> = [];
@@ -46,6 +46,7 @@ describe('WiringViewProvider', () => {
   let onRevealInCode: ReturnType<typeof vi.fn>;
   let onMoveControl: ReturnType<typeof vi.fn>;
   let onSetRgbLedPolarity: ReturnType<typeof vi.fn>;
+  let onSetExpander: ReturnType<typeof vi.fn>;
   let provider: WiringViewProvider;
 
   beforeEach(() => {
@@ -57,6 +58,7 @@ describe('WiringViewProvider', () => {
     onRevealInCode = vi.fn().mockResolvedValue(undefined);
     onMoveControl = vi.fn().mockResolvedValue(undefined);
     onSetRgbLedPolarity = vi.fn().mockResolvedValue(undefined);
+    onSetExpander = vi.fn().mockResolvedValue(undefined);
     provider = new WiringViewProvider(
       { fsPath: '/ext' } as unknown as vscode.Uri,
       onWirePin as unknown as WirePinHandler,
@@ -66,7 +68,37 @@ describe('WiringViewProvider', () => {
       onRevealInCode as unknown as RevealInCodeHandler,
       onMoveControl as unknown as MoveControlHandler,
       onSetRgbLedPolarity as unknown as SetRgbLedPolarityHandler,
+      onSetExpander as unknown as SetExpanderHandler,
     );
+  });
+
+  // ── FR-DEV-57: TCA9534 ──────────────────────────────────────────────────
+  const resolved = (): ((msg: unknown) => Promise<void>) => {
+    const view = makeWebviewViewMock();
+    provider.resolveWebviewView(view as unknown as vscode.WebviewView);
+    return (view.webview.onDidReceiveMessage as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (msg: unknown) => Promise<void>;
+  };
+
+  it('passes a valid expander change on, and drops malformed ones (FR-DEV-57)', async () => {
+    const handler = resolved();
+    await handler({ command: 'setExpander', change: { address: 0x24 } });
+    await handler({ command: 'setExpander', change: { pin: 7, input: false } });
+    expect(onSetExpander.mock.calls).toEqual([[{ address: 0x24 }], [{ pin: 7, input: false }]]);
+    onSetExpander.mockClear();
+    for (const change of [undefined, null, {}, { address: 0x3c + 4 }, { address: 0x20.valueOf() + 0.5 }, { address: '0x20' }, { pin: 8, input: true }, { pin: 0 }, { pin: 1.5, input: true }]) {
+      await handler({ command: 'setExpander', change });
+    }
+    expect(onSetExpander).not.toHaveBeenCalled();
+  });
+
+  it('passes a chosen address when placing, and drops one outside the device\'s choices (FR-DEV-57)', async () => {
+    const handler = resolved();
+    await handler({ command: 'setPeripheralEnabled', peripheralId: 'tca9534', enabled: true, bus: 'I2C1', address: 0x26 });
+    expect(onSetPeripheralEnabled).toHaveBeenCalledWith('tca9534', true, 'I2C1', undefined, 0x26);
+    onSetPeripheralEnabled.mockClear();
+    await handler({ command: 'setPeripheralEnabled', peripheralId: 'tca9534', enabled: true, bus: 'I2C1', address: 0x3c });
+    await handler({ command: 'setPeripheralEnabled', peripheralId: 'sdcard', enabled: true, address: 0x20 });
+    expect(onSetPeripheralEnabled).not.toHaveBeenCalled();
   });
 
   // ── FR-DEV-48: RGB LED polarity ─────────────────────────────────────────
@@ -294,7 +326,7 @@ describe('WiringViewProvider', () => {
     provider.resolveWebviewView(view as unknown as vscode.WebviewView);
     const handler = (view.webview.onDidReceiveMessage as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (msg: unknown) => Promise<void>;
     await handler({ command: 'setPeripheralEnabled', peripheralId: 'sdcard', enabled: true });
-    expect(onSetPeripheralEnabled).toHaveBeenCalledWith('sdcard', true, undefined, undefined);
+    expect(onSetPeripheralEnabled).toHaveBeenCalledWith('sdcard', true, undefined, undefined, undefined);
   });
 
   it('passes a dropped lane\'s bus through to onSetPeripheralEnabled (FR-UDM-7)', async () => {
@@ -302,7 +334,7 @@ describe('WiringViewProvider', () => {
     provider.resolveWebviewView(view as unknown as vscode.WebviewView);
     const handler = (view.webview.onDidReceiveMessage as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (msg: unknown) => Promise<void>;
     await handler({ command: 'setPeripheralEnabled', peripheralId: 'oled', enabled: true, bus: 'I2C1' });
-    expect(onSetPeripheralEnabled).toHaveBeenCalledWith('oled', true, 'I2C1', undefined);
+    expect(onSetPeripheralEnabled).toHaveBeenCalledWith('oled', true, 'I2C1', undefined, undefined);
   });
 
   it('passes a replace list through, and drops a malformed one (FR-UDM-8)', async () => {
@@ -312,7 +344,7 @@ describe('WiringViewProvider', () => {
     await handler({ command: 'wirePin', pinNumber: 15, deviceType: 'button', id: 'b1', replace: ['vol'] });
     expect(onWirePin).toHaveBeenCalledWith({ pinNumber: 15, deviceType: 'button', id: 'b1' }, ['vol']);
     await handler({ command: 'setPeripheralEnabled', peripheralId: 'oled', enabled: true, bus: 'I2C1', replace: ['b1', 'l1'] });
-    expect(onSetPeripheralEnabled).toHaveBeenCalledWith('oled', true, 'I2C1', ['b1', 'l1']);
+    expect(onSetPeripheralEnabled).toHaveBeenCalledWith('oled', true, 'I2C1', ['b1', 'l1'], undefined);
     onWirePin.mockClear();
     await handler({ command: 'wirePin', pinNumber: 15, deviceType: 'button', id: 'b1', replace: ['a b'] });
     await handler({ command: 'wirePin', pinNumber: 15, deviceType: 'button', id: 'b1', replace: Array(17).fill('x') });

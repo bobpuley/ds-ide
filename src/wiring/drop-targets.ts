@@ -5,7 +5,7 @@
 // previewed footprint is exactly the one the host writes.
 import type { PinDef } from '../devices/pin-table.gen';
 import { REGISTRY } from '../devices/registry';
-import { resolveDeviceBusFootprint } from '../devices/attachment';
+import { busAttachment, resolveDeviceBusFootprint, sharesBus } from '../devices/attachment';
 import { parseControlsConvention } from '../controllers/controls-convention-parser';
 import type { WiredPin } from './wiring-panel';
 import type { PeripheralDisplayState } from './peripheral-state';
@@ -67,7 +67,8 @@ function lanePins(peripherals: PeripheralDisplayState[], exceptId?: string): Set
  *   allocateAdjacentPins succeeds (occupied pins and lanes are skipped), so
  *   these targets never conflict.
  * - bus peripherals: one lane per candidate bus (a zero-pin bus is the usb
- *   target), naming every control and other peripheral it overlaps. An
+ *   target), naming every control and other peripheral it overlaps — except
+ *   one it can share an I2C bus with (FR-DEV-56). An
  *   already-placed peripheral omits its current bus: dropping there is no move.
  */
 export function computeDropTargets(
@@ -119,6 +120,7 @@ export function computeDropTargets(
         if (onLane.has(wp.pinNumber) && !conflicts.some(c => c.id === wp.id)) conflicts.push(controlConflict(wp));
       }
       for (const p of others) {
+        if (p.bus && sharesBus(busAttachment(deviceId, bus), busAttachment(p.id, p.bus, p.expander?.address))) continue;
         const overlaps = pins.length === 0 ? p.bus === bus : p.pins.some(rp => onLane.has(rp.pin));
         if (overlaps) conflicts.push({ id: p.id, label: p.label, kind: 'peripheral' });
       }

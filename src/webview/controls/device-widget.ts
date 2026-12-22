@@ -9,6 +9,8 @@
 // element-like with `style.setProperty`, so it is unit-testable without a DOM.
 import { deviceIconSvg } from '../../wiring/device-icons';
 import { accentVar } from '../../devices/registry';
+import { EXPANDER_PINS, expanderPin } from '../../devices/expander-pins';
+import type { ExpanderState } from '../../devices/codegen/tca9534';
 
 // The dial shows a coarser detent count than the wire resolution, purely for
 // legibility (see convention-canvas.ts's encoder comment, FR-DEV-9).
@@ -47,6 +49,22 @@ export function rgbState(r: number, g: number, b: number): { vars: WidgetVars } 
 
 export function applyVars(el: { style: { setProperty(name: string, value: string): void } }, vars: WidgetVars): void {
   for (const [name, value] of Object.entries(vars)) el.style.setProperty(name, value);
+}
+
+/** An I/O expander's pins (FR-DEV-57); none when no emulated chip can have its address. */
+export function expanderCells(state: ExpanderState): { label: string; gpioPin: number; input: boolean }[] {
+  return Array.from({ length: EXPANDER_PINS }, (_, i) => i).flatMap(i => {
+    const gpioPin = expanderPin(state.address, i);
+    return gpioPin === null ? [] : [{ label: `P${i}`, gpioPin, input: ((state.inputs >> i) & 1) === 1 }];
+  });
+}
+
+/** Inputs as buttons, outputs as LEDs (`vled-dot`, so the `led` message lights them). */
+export function expanderCellsHtml(state: ExpanderState): string {
+  return expanderCells(state).map(c => (c.input
+    ? `<button class="exp-cell exp-in" type="button" data-pin="${c.gpioPin}" aria-pressed="false" aria-label="${c.label} input"><span class="exp-cap"></span><small>${c.label}</small></button>`
+    : `<div class="exp-cell exp-out vled-dot" data-pin="${c.gpioPin}"><span class="exp-lens"></span><small>${c.label}</small></div>`
+  )).join('');
 }
 
 /** The widget markup for a control kind; an unknown kind renders as an LED, as the old card body did. */

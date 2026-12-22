@@ -45,7 +45,7 @@ export function createYamlEditorCanvas(
 ): YamlEditorCanvas {
   let yamlCfg: ControllerConfig = {
     pots: initialYamlInit.pots || [], buttons: initialYamlInit.buttons || [], leds: initialYamlInit.leds || [],
-    encoders: initialYamlInit.encoders || [], toggles: initialYamlInit.toggles || [], rgbleds: initialYamlInit.rgbleds || [],
+    encoders: initialYamlInit.encoders || [], toggles: initialYamlInit.toggles || [], rgbleds: initialYamlInit.rgbleds || [], expanders: initialYamlInit.expanders || [],
     errors: [],
   };
   let editorControls: EditorControl[] = [];
@@ -111,7 +111,7 @@ export function createYamlEditorCanvas(
     editorLoad(cfg: Partial<ControllerConfig>): void {
       yamlCfg = {
         pots: cfg.pots || [], buttons: cfg.buttons || [], leds: cfg.leds || [],
-        encoders: cfg.encoders || [], toggles: cfg.toggles || [], rgbleds: cfg.rgbleds || [],
+        encoders: cfg.encoders || [], toggles: cfg.toggles || [], rgbleds: cfg.rgbleds || [], expanders: cfg.expanders || [],
         errors: [],
       };
       editorControls = [];

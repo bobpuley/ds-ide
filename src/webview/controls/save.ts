@@ -8,6 +8,7 @@ import type { ConventionControl } from '../../controllers/controls-convention-pa
 import type { ControlsWebviewMessage } from '../messages';
 import type { EditorControl } from './yaml-editor-canvas';
 import { el } from '../dom-lookup';
+import { EXPANDER_CARD_ID } from './expander-card';
 import { adcChannelFromPin } from './adc-channel';
 import { createDebouncedSaver } from './auto-save';
 
@@ -31,6 +32,15 @@ export interface LayoutAutoSave {
 
 export function wireAutoSave(deps: SaveDeps): LayoutAutoSave {
   const { vscode, isConventionMissing, getConventionControls, getYamlCfg, getEditorControls } = deps;
+
+  // FR-DEV-57: the expander's card is on both canvases. With no card, the
+  // stored position is kept for when the device is placed again.
+  const expanderPositions = (): ControllerConfig['expanders'] => {
+    const card = document.querySelector<HTMLElement>(`#canvas-area .ctrl-card[data-kind="tca9534"]`);
+    return card
+      ? [{ id: EXPANDER_CARD_ID, pos: [parseInt(card.style.left, 10) || 0, parseInt(card.style.top, 10) || 0] }]
+      : getYamlCfg().expanders;
+  };
 
   const saveNow = (): void => {
     let cfg: ControllerConfig;
@@ -84,7 +94,7 @@ export function wireAutoSave(deps: SaveDeps): LayoutAutoSave {
       });
       cfg = {
         pots: updatedPots, buttons: updatedButtons, leds: updatedLeds,
-        encoders: updatedEncoders, toggles: updatedToggles, rgbleds: updatedRgbLeds,
+        encoders: updatedEncoders, toggles: updatedToggles, rgbleds: updatedRgbLeds, expanders: expanderPositions(),
         errors: [],
       };
     } else {
@@ -98,7 +108,7 @@ export function wireAutoSave(deps: SaveDeps): LayoutAutoSave {
       // — carry the last-loaded values through unchanged rather than dropping
       // them, so a stray save while missingBlock can't silently wipe positions
       // saved earlier in convention mode.
-      cfg = { pots, buttons, leds, encoders: yamlCfg.encoders, toggles: yamlCfg.toggles, rgbleds: yamlCfg.rgbleds, errors: [] };
+      cfg = { pots, buttons, leds, encoders: yamlCfg.encoders, toggles: yamlCfg.toggles, rgbleds: yamlCfg.rgbleds, expanders: expanderPositions(), errors: [] };
     }
     vscode.postMessage({ command: 'editorSave', cfg });
     const st = el<HTMLElement>('save-status');

@@ -85,7 +85,7 @@ The IDE writes the `Init` calls for the declared controls between these markers 
 
 ## 5. Other peripherals
 
-SD card, OLED and MIDI are declared in a separate block, and the IDE generates their setup as well:
+SD card, OLED, MIDI and the TCA9534 I/O expander are declared in a separate block, and the IDE generates their setup as well:
 
 ```cpp
 #include "daisy_seed.h"
@@ -96,6 +96,7 @@ SD card, OLED and MIDI are declared in a separate block, and the IDE generates t
   MidiUartHandler ds_ide_midi_trs;
   MidiUsbHandler ds_ide_midi_usb;
   OledDisplay<SSD130xI2c128x64Driver> ds_ide_oled;
+  Tca9534 ds_ide_tca9534;
 // ds-ide:peripherals:end
 
 // in main(), generated as well:
@@ -109,6 +110,11 @@ SD card, OLED and MIDI are declared in a separate block, and the IDE generates t
   ds_ide_midi_usb_cfg.transport_config.periph = MidiUsbTransport::Config::INTERNAL;
   ds_ide_midi_usb.Init(ds_ide_midi_usb_cfg);
   ds_ide_oled.Init(decltype(ds_ide_oled)::Config());
+  Tca9534::Config ds_ide_tca9534_cfg;
+  ds_ide_tca9534_cfg.Defaults();
+  ds_ide_tca9534_cfg.i2c_address = 0x20;
+  ds_ide_tca9534.Init(ds_ide_tca9534_cfg);
+  ds_ide_tca9534.SetConfig(0xFF); // pin directions, P0 = bit 0: 1 = input, 0 = output
 // ds-ide:peripherals:init:end
 ```
 
@@ -117,10 +123,11 @@ SD card, OLED and MIDI are declared in a separate block, and the IDE generates t
 - Supported: `MidiUsbHandler`, `MidiUartHandler` (TRS), `OledDisplay` (128x64 SSD130x), `SdmmcHandler` with `FatFSInterface` and the FatFs file functions.
 - MIDI: `Listen()`, then `while (midi.HasEvents()) { auto e = midi.PopEvent(); ... }`; switch on `e.type` (every libDaisy 9 `MidiMessageType`: `NoteOff`, `NoteOn`, `PolyphonicKeyPressure`, `ControlChange`, `ProgramChange`, `ChannelPressure`, `PitchBend`, `SystemCommon`, `SystemRealTime`, `ChannelMode`) and read it with the matching `As*()` method (`AsNoteOn()`, `AsControlChange()`, `AsPitchBend()`, ...). A Note On with velocity 0 arrives as `NoteOff`. In libDaisy the `As*()` methods are non-const: keep the event in a non-const variable or pass it by value, never by const reference.
 - MIDI clock: `midi.StartReceiveRt(callback)` sends real-time messages (`e.srt_type`: `TimingClock`, `Start`, `Stop`, `Continue`, ...) to `callback` instead of the queue; keep the callback short. With `StartReceive()` (or no call) they are queued like other events. The MIDI panel's Clock box sends clock to the emulator.
+- TCA9534 (needs libDaisy 9): eight extra digital pins on I2C1 (D11 SCL, D12 SDA), address 0x20–0x27, one per project. It shares the bus with an I2C OLED; keep its `Init` after the OLED's, because the last `Init` sets the bus speed. The IDE reads the address and the `SetConfig` literal back from these lines, so keep them as number literals. Use `ReadPin(pin, high)` or `ReadInput(value)` for inputs and `WritePin(pin, high)` for outputs. A pressed input reads low (the chip needs external pull-ups).
 - MIDI TRS is USART1: TX D13, RX D14.
 - The SD card is the project's `sdcard/` folder on the computer.
 - Pins used by SD, OLED and MIDI-TRS conflict with each other and with GPIO controls; the Wiring Editor flags conflicts. Do not assign these pins to controls by hand.
-- Do MIDI, SD and OLED work in `main()`'s loop, never in the audio callback.
+- Do MIDI, SD, OLED and TCA9534 work in `main()`'s loop, never in the audio callback.
 
 ## 6. `controllers.yaml`
 
@@ -149,13 +156,13 @@ leds:
 - `controllers:` (pots): `id`, `label`, `adc_channel` (integer 0–11, unique), `range: [min, max]`, `taper` (`linear`, `log` or `antilog`), `default` (0–1). `range` maps the slider to the value the emulator gives your code.
 - `buttons:`: `id`, `label`, `gpio_pin` (0–30, unique), `mode` (`momentary` or `toggle`, default `momentary`), `active_level` (`high` or `low`, default `low`).
 - `leds:`: `id`, `label`, `gpio_pin` (0–30, unique).
-- `encoders:`, `toggles:` and `rgbleds:` hold only `id` and `editor_pos`; their pins come from the code annotation.
+- `encoders:`, `toggles:`, `rgbleds:` and `expanders:` (the TCA9534) hold only `id` and `editor_pos`; their pins come from the code annotation.
 - `editor_pos: [x, y]` is written by the editor when the user drags a control. Never edit it by hand.
 - Ids must match the code annotations exactly. Rename an id in the source and the YAML together or not at all.
 
 ## 7. What the emulator supports
 
-- Supported classes: `DaisySeed` (`Init`, `Configure`, `SetAudioBlockSize`, `SetAudioSampleRate`, `AudioSampleRate`, `AudioCallbackRate`, `GetPin`, `StartAudio`, `SetLed`, `PrintLine`, `CheckBoardVersion`), `AdcChannelConfig` and `AdcHandle`, `System::Delay`, `System::GetNow`, `Logger<LOGGER_NONE|INTERNAL|EXTERNAL|SEMIHOST|UART>` (all print to the `PrintLine` output except `LOGGER_NONE`), `DigitalControl`, `Switch`, `Switch3`, `Led`, `RgbLed`, `Encoder`, the MIDI, OLED and SD classes of section 5, and the pin constants `daisy::seed::D0`–`D30` and `A0`–`A11`.
+- Supported classes: `DaisySeed` (`Init`, `Configure`, `SetAudioBlockSize`, `SetAudioSampleRate`, `AudioSampleRate`, `AudioCallbackRate`, `GetPin`, `StartAudio`, `SetLed`, `PrintLine`, `CheckBoardVersion`), `AdcChannelConfig` and `AdcHandle`, `System::Delay`, `System::GetNow`, `Logger<LOGGER_NONE|INTERNAL|EXTERNAL|SEMIHOST|UART>` (all print to the `PrintLine` output except `LOGGER_NONE`), `DigitalControl`, `Switch`, `Switch3`, `Led`, `RgbLed`, `Encoder`, `I2CHandle` (transfers do nothing: sends succeed, receives read zeros), the MIDI, OLED, SD and `Tca9534` classes of section 5, and the pin constants `daisy::seed::D0`–`D30` and `A0`–`A11`.
 - `CheckBoardVersion()` returns the `ds-ide.boardVersion` setting (default `DAISY_SEED_1_1`), not a detected board.
 - DaisySP is available: include `"daisysp.h"`. A project can also carry its own copy in `DaisySP/Source`.
 - Anything else from libDaisy (DAC, SDRAM sections, Qspi, timers, USB serial, CV and gate helpers, other displays and drivers) is not provided. Code using it does not build in the emulator.

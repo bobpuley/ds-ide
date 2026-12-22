@@ -41,7 +41,10 @@ export function computePinOverlayStates(
   const defByPin = new Map(pinDefs.filter(d => d.pin !== null).map(d => [d.pin as number, d] as const));
   const owned = new Map<number, { signal: string | null; owner: string }>();
   for (const b of computeBusBrackets(peripherals, pinDefs)) {
-    for (const rp of b.pins) owned.set(rp.pin, { signal: rp.signal, owner: b.label });
+    for (const rp of b.pins) {
+      const sharing = owned.get(rp.pin);
+      owned.set(rp.pin, { signal: rp.signal, owner: sharing ? `${sharing.owner} + ${b.label}` : b.label });
+    }
   }
 
   return computePinDisplayStates(pinDefs, wiredPins).map(ws => {

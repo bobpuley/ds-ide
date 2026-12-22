@@ -14,6 +14,9 @@ export interface BusBracket {
   minRow: number;
   maxRow: number;
   pins: ResolvedPin[];
+  /** FR-DEV-57: this bracket's place among the `slots` devices sharing its bus, so each stays clickable. */
+  slot: number;
+  slots: number;
 }
 
 export interface SideSegment {
@@ -55,6 +58,7 @@ export function computeBusBrackets(
 
   for (const p of peripherals) {
     if (!p.enabled || p.pins.length === 0) continue;
+    const sharing = peripherals.filter(o => o.enabled && o.pins.length > 0 && o.bus === p.bus);
 
     for (const seg of splitPinsBySide(p.pins.map(rp => rp.pin), pinDefs)) {
       brackets.push({
@@ -64,6 +68,8 @@ export function computeBusBrackets(
         minRow: seg.minRow,
         maxRow: seg.maxRow,
         pins: seg.pins.map(pin => p.pins.find(rp => rp.pin === pin)!),
+        slot: sharing.indexOf(p),
+        slots: sharing.length,
       });
     }
   }

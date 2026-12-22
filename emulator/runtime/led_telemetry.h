@@ -47,6 +47,7 @@ class LedSampler {
 public:
     LedSampler() {
         std::fill(std::begin(led_sent_), std::end(led_sent_), int8_t(-1));
+        std::fill(std::begin(expander_sent_), std::end(expander_sent_), int8_t(-1));
         std::fill(std::begin(rgb_sent_), std::end(rgb_sent_), uint64_t(0));
     }
 
@@ -56,14 +57,7 @@ public:
         size_t sent = 0;
         char buf[128];
         for (int pin = 0; pin < EmulatorState::kNumGpioPins; ++pin) {
-            const int8_t lit = g_state.led_state[pin].load(std::memory_order_relaxed);
-            if (lit >= 0 && lit != led_sent_[pin]) {
-                led_sent_[pin] = lit;
-                std::snprintf(buf, sizeof(buf), "{\"type\":\"led\",\"gpioPin\":%d,\"lit\":%s}",
-                              pin, lit ? "true" : "false");
-                emit(static_cast<const char*>(buf));
-                ++sent;
-            }
+            sent += emit_led(pin, g_state.led_state[pin].load(std::memory_order_relaxed), led_sent_[pin], buf, emit);
             const uint64_t rgb = g_state.rgb_state[pin].load(std::memory_order_relaxed);
             if ((rgb & kRgbSetBit) && rgb != rgb_sent_[pin]) {
                 rgb_sent_[pin] = rgb;
@@ -76,11 +70,35 @@ public:
                 ++sent;
             }
         }
+        // FR-DEV-56: an expander output pin is an LED at its level. An input
+        // pin has none, but one that was a lit output is reported off once.
+        for (int slot = 0; slot < EmulatorState::kNumExpanders; ++slot) {
+            const uint8_t output = g_state.expanders[slot].output.load(std::memory_order_relaxed);
+            const uint8_t config = g_state.expanders[slot].config.load(std::memory_order_relaxed);
+            for (int pin = 0; pin < EmulatorState::kExpanderPins; ++pin) {
+                int8_t&    last     = expander_sent_[slot * EmulatorState::kExpanderPins + pin];
+                const bool is_input = (config >> pin) & 1;
+                const int8_t lit    = is_input ? (last < 0 ? int8_t(-1) : int8_t(0))
+                                               : static_cast<int8_t>((output >> pin) & 1);
+                sent += emit_led(expander_pin(slot, pin), lit, last, buf, emit);
+            }
+        }
         return sent;
     }
 
 private:
+    // Emits a `led` message when `lit` is set (>= 0) and differs from `last`; returns 1 if it did.
+    template <size_t N, typename Emit>
+    static size_t emit_led(int pin, int8_t lit, int8_t& last, char (&buf)[N], Emit&& emit) {
+        if (lit < 0 || lit == last) return 0;
+        last = lit;
+        std::snprintf(buf, N, "{\"type\":\"led\",\"gpioPin\":%d,\"lit\":%s}", pin, lit ? "true" : "false");
+        emit(static_cast<const char*>(buf));
+        return 1;
+    }
+
     int8_t   led_sent_[EmulatorState::kNumGpioPins];
+    int8_t   expander_sent_[EmulatorState::kNumExpanders * EmulatorState::kExpanderPins];
     uint64_t rgb_sent_[EmulatorState::kNumGpioPins];
 };
 

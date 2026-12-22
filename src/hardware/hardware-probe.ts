@@ -48,6 +48,7 @@ export const PROBES: ProbeSpec[] = [
     peripherals: [
       { id: 'sdcard' },
       { id: 'midiTrs' },
+      { id: 'tca9534' },
       { id: 'oled', bus: 'I2C1' },
       { id: 'midiUsb', bus: 'INTERNAL' },
     ],
