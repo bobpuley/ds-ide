@@ -3,6 +3,11 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.29.5 — 2026-12-22
+
+- Fixed: text your effect prints with `PrintLine` or `Logger` now appears in the output as soon as it is printed. Before, it could stay hidden until a lot of text had piled up or the emulator stopped.
+- Behind the scenes, the emulator is now tested automatically from build to sound: controls, input generators, sample rates, MIDI, OLED, SD card, and recording and replay.
+
 ## 0.29.4 — 2026-12-22
 
 - No changes to how Daisy IDE works. This release extends the automated tests behind the scenes: the board-variant question, the memory-usage warnings and the start of a board flash are now checked automatically.
