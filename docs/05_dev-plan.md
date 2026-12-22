@@ -272,4 +272,4 @@ Full registry in [`docs/archived/v30/05_dev-plan.md`](archived/v30/05_dev-plan.m
 | M105 | Board Version, Logger & DigitalControl | **released** | 0.29.2 | [Milestone_M105.md](milestones/v31/Milestone_M105.md) |
 | M106 | TCA9534 I/O Expander | **released** | 0.29.3 | [Milestone_M106.md](milestones/v31/Milestone_M106.md) |
 | M107 | E2E: Hardware Commands | **released** | 0.29.4 | [Milestone_M107.md](milestones/v31/Milestone_M107.md) |
-| M108 | E2E: Real Emulator | **planned** | 0.29.5 | [Milestone_M108.md](milestones/v31/Milestone_M108.md) |
+| M108 | E2E: Real Emulator | **in progress** | 0.29.5 | [Milestone_M108.md](milestones/v31/Milestone_M108.md) |

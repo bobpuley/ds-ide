@@ -58,7 +58,7 @@
 
 **M108 (FR-TEST-6/7/8) — one new extension seam.**
 - `activate()` changes from `void` to returning `DsIdeTestApi | undefined`: `{ onMessage(listener): Disposable, send(msg): void }` over the existing `EmulatorManager`. It is returned only when `process.env.DS_IDE_E2E === '1'`, which `.vscode-test.mjs` sets for the test host (Bet B6). No new IPC message, no emulator change.
-- New fixture `src/test/e2e/fixtures/real-emulator-project/` (effect source + `controllers.yaml`). The real-emulator specs open it as a second workspace folder or in a second test-cli config; the choice is made in M108's first task.
+- New fixture `src/test/e2e/fixtures/real-emulator-project/` (effect source + `controllers.yaml`). The real-emulator specs (`src/test/e2e/real-emulator/`) open it in a second test-cli configuration (*decided in M108, 2026-12-22*), not as a second workspace folder: a multi-root window would change which folder and which settings scope the M107 specs run against, and those specs stub `spawn`, which the real build needs. `vscode-test` runs both configurations (`stubbed`, `real-emulator`), each in its own VS Code and test profile.
 - e2e stays out of `.github/workflows/test.yml` (Risk R6).
 
 *Other v31 architecture not yet defined.*

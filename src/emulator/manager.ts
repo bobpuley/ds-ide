@@ -553,6 +553,12 @@ export class EmulatorManager extends EventEmitter {
     return deployPromise;
   }
 
+  // FR-TEST-6: one unchecked message, for the gated e2e test API only; the
+  // extension itself uses the typed senders below.
+  send(msg: IpcMessage): void {
+    this.ipcClient?.send(msg);
+  }
+
   sendTransport(action: 'start' | 'stop'): void {
     this.ipcClient?.send({ type: 'transport', action });
     // Explicit stop resets the running flag so the next scope burst after

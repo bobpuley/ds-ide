@@ -16,6 +16,8 @@ out/
 # e2e build-commands.test.ts's suiteSetup writes workspace settings (absolute,
 # machine-specific armToolchainPath) into this fixture folder on every run
 src/test/e2e/fixtures/basic-effect-project/.vscode/
+# The real-emulator fixture runs in place: its virtual SD card
+src/test/e2e/fixtures/real-emulator-project/sdcard/
 
 # generated from resources/Daisy_Seed_Rev4_Pinout.csv — run `npm run gen:pins`
 src/devices/pin-table.gen.ts

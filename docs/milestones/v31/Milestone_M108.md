@@ -1,7 +1,7 @@
 # M108 — E2E: Real Emulator
 
 **Version:** 0.29.5
-**Status:** planned
+**Status:** in progress
 **Source:** feature intake 2026-12-21 — `docs/raw/e2e_improvements.md` sections 1–2 (turn manual tests into e2e tests)
 
 ## Goal
@@ -10,7 +10,7 @@ Give the e2e harness a fixture that builds and runs the real `effect_emu` throug
 
 ## Sprint Tasks
 
-### [ ] feat: Add the gated test API and the real-emulator fixture (FR-TEST-6)
+### [x] feat: Add the gated test API and the real-emulator fixture (FR-TEST-6)
 
 **Affected files:** `src/extension.ts`, `src/test/e2e/test-api.ts`, `.vscode-test.mjs`, `src/test/e2e/fixtures/real-emulator-project/`, `src/test/e2e/real-emulator/inner-loop.test.ts`
 

@@ -61,7 +61,7 @@
 > ⚠️ ASSUMPTION: `effect_emu` launched by `ds-ide.runEffect` runs on the generator input with no host audio device, as it already does in `tests/runtime/` on CI runners, so the M108 specs need no audio hardware.
 
 **Bet B6 — the test API never reaches users.**
-> ⚠️ ASSUMPTION: `activate()` returns the test API only when `DS_IDE_E2E=1` is set by the e2e runner. Without it, it returns `undefined`, so no other extension can drive the emulator through it.
+*Confirmed in M108 (2026-12-22, unit test in `extension.test.ts`):* `activate()` returns the test API only when `DS_IDE_E2E=1` is set by the e2e runner. Without it, it returns `undefined`, so no other extension can drive the emulator through it.
 
 **Risk R6 — e2e is local-only and can go stale.** *Owner decision (2026-12-21):* `npm run test:e2e` is not added to CI (not even as a non-required job). Nothing stops a PR from breaking it; it is found at the next local run. *Accepted.*
 
