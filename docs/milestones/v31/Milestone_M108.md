@@ -24,7 +24,7 @@ Give the e2e harness a fixture that builds and runs the real `effect_emu` throug
 
 ---
 
-### [ ] test: Cover pot, NaN, generators, scope/spectrum and sample rate on the real emulator (FR-TEST-7)
+### [x] test: Cover pot, NaN, generators, scope/spectrum and sample rate on the real emulator (FR-TEST-7)
 
 **Affected files:** `src/test/e2e/real-emulator/signal-path.test.ts`, `src/test/e2e/real-emulator/sample-rate.test.ts`, `src/test/e2e/helpers/scope-analysis.ts`, `src/test/e2e/fixtures/real-emulator-project/`
 

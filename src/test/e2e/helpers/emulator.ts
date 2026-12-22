@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { DsIdeTestApi } from '../../../extension';
 import type { IpcMessage } from '../../../emulator/ipc-client';
+import { GENERATOR_DEFAULTS, type GeneratorId, type GeneratorParams } from '../../../webview/scope/scope-generators';
 import { getTestApi } from '../test-api';
 import { captureScopePanel, postToExtension } from './webview-tap';
 
@@ -125,12 +126,12 @@ export async function redeploy(): Promise<void> {
 }
 
 /** Selects an input in the Scope panel, as its Input menu does. */
-export function selectInput(input: string, params?: Record<string, unknown>): void {
+export function selectInput(input: GeneratorId, params?: Partial<GeneratorParams>): void {
   if (input === 'sine') {
     const { freq = 440, amp = 0.5 } = params ?? {};
     postToExtension({ command: 'sine', freq, amplitude: amp });
   } else if (params) {
-    postToExtension({ command: 'generator', kind: input, params });
+    postToExtension({ command: 'generator', kind: input, params: { ...GENERATOR_DEFAULTS, ...params } });
   }
   postToExtension({ command: 'audioSource', input, sampleRate: 48000, bufferSize: 256, wavLoop: true });
 }
