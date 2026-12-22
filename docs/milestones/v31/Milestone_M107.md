@@ -37,7 +37,7 @@ The existing build spec presets `ds-ide.hardwareVariant` so the prompt never sho
 
 ---
 
-### [ ] test: Cover DFU flash dispatch end to end (FR-TEST-5)
+### [x] test: Cover DFU flash dispatch end to end (FR-TEST-5)
 
 **Affected files:** `src/test/e2e/dfu-flash.test.ts`, `src/test/e2e/fixtures/basic-effect-project/fake-toolchain/dfu-util`
 

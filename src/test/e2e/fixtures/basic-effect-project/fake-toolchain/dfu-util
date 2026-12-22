@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stand-in for dfu-util: the DFU flash spec puts this folder first on PATH so the
+# extension finds it like a real install. It does nothing and never sees a board.
+exit 0

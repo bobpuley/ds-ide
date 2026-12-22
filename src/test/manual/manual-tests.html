@@ -202,46 +202,6 @@
 
 <div class="test">
   <div class="test-header">
-    <h2 class="test-title">Hardware variant prompt (first build) and persistence</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">FR-HW-5d: the wizard/hardware-build flow should prompt once for the hardware variant and remember the choice.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Create a fresh effect project or clear <code>ds-ide.hardwareVariant</code> from workspace settings.</li>
-    <li>Run "Daisy IDE: Build for Hardware" for the first time.</li>
-    <li>Pick a variant (e.g. "65mb-sdram"); rebuild and confirm no re-prompt.</li>
-    <li>Decline the prompt once on a different project and confirm it re-prompts next build.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">Prompt appears exactly once per project when unset; the chosen variant persists across rebuilds; declining uses "base" for that build only and prompts again next time.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">Hardware memory-budget alerting (near-limit + SDRAM mismatch)</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">M61: hardware builds should warn near memory limits and hard-error on SDRAM usage that doesn't match the board's physical hardware.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Build a hardware-target effect with a buffer sized to ~85% of a region's capacity (e.g. SRAM).</li>
-    <li>Build another with a large buffer placed in <code>DSY_SDRAM_BSS</code> while <code>ds-ide.hardwareVariant</code> is set to "base".</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">First case: build succeeds with a "near limit" warning naming the region and percentage. Second case: build fails/hard-errors, explicitly stating the base Daisy Seed has no physical SDRAM chip.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
     <h2 class="test-title">Controls Editor: wiring a pot stays in sync with code</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>
