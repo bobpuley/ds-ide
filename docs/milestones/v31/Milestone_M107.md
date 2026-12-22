@@ -1,7 +1,7 @@
 # M107 — E2E: Hardware Commands
 
 **Version:** 0.29.4
-**Status:** planned
+**Status:** in progress
 **Source:** feature intake 2026-12-21 — `docs/raw/e2e_improvements.md` sections 1–2 (turn manual tests into e2e tests)
 
 ## Goal
@@ -10,7 +10,7 @@ Cover the three hardware-command manual tests that the existing e2e harness can 
 
 ## Sprint Tasks
 
-### [ ] test: Cover the hardware-variant prompt and its persistence end to end (FR-TEST-3)
+### [x] test: Cover the hardware-variant prompt and its persistence end to end (FR-TEST-3)
 
 The existing build spec presets `ds-ide.hardwareVariant` so the prompt never shows; nothing checks the prompt itself. This task also confirms that `vscode.window` can be stubbed in the e2e host (Bet B4).
 
@@ -25,7 +25,7 @@ The existing build spec presets `ds-ide.hardwareVariant` so the prompt never sho
 
 ---
 
-### [ ] test: Cover hardware memory-budget alerting end to end (FR-TEST-4)
+### [x] test: Cover hardware memory-budget alerting end to end (FR-TEST-4)
 
 **Affected files:** `src/test/e2e/memory-budget.test.ts`, `src/test/e2e/helpers/stub-window.ts`
 
@@ -37,7 +37,7 @@ The existing build spec presets `ds-ide.hardwareVariant` so the prompt never sho
 
 ---
 
-### [ ] test: Cover DFU flash dispatch end to end (FR-TEST-5)
+### [x] test: Cover DFU flash dispatch end to end (FR-TEST-5)
 
 **Affected files:** `src/test/e2e/dfu-flash.test.ts`, `src/test/e2e/fixtures/basic-effect-project/fake-toolchain/dfu-util`
 

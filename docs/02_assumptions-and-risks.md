@@ -55,7 +55,7 @@
 ## E2E test improvements (intake 2026-12-21)
 
 **Bet B4 — VS Code UI calls can be stubbed inside the e2e extension host.**
-> ⚠️ ASSUMPTION: the M107 specs can replace `vscode.window.showQuickPick`, `showInformationMessage`, `showWarningMessage` and `showErrorMessage` on the `vscode` module object the extension sees, the same way `build-commands.test.ts` patches `child_process.spawn`. If that object turns out to be frozen, the fallback is a prompt/notification seam passed in through the gated test API (FR-TEST-6). Checked by the first M107 task.
+*Confirmed in M107 (2026-12-22):* the specs replace `vscode.window.showQuickPick`, `showInformationMessage`, `showWarningMessage` and `showErrorMessage` on the `vscode` module object the extension sees (`src/test/e2e/helpers/stub-window.ts`). The object is not frozen, so the fallback seam through the gated test API (FR-TEST-6) is not needed.
 
 **Bet B5 — the real emulator runs headless in the e2e host.**
 > ⚠️ ASSUMPTION: `effect_emu` launched by `ds-ide.runEffect` runs on the generator input with no host audio device, as it already does in `tests/runtime/` on CI runners, so the M108 specs need no audio hardware.
