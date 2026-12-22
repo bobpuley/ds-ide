@@ -590,9 +590,9 @@ static void test_control_value_button_sets_state() {
     CHECK(g_state.button_states[1].load() == true,
           "a NaN value is rejected — the previous state is left in place");
 
-    dispatch(R"({"type":"controlValue","id":"btn64","value":1})");
+    dispatch(R"({"type":"controlValue","id":"btn192","value":1})");
     CHECK(g_state.button_states[0].load() == false,
-          "an id past the button range (btn64, kNumGpioPins==64) is rejected");
+          "an id past the button range (btn192, kNumDigitalPins==192) is rejected");
 }
 
 static void test_control_snapshot_mixed_pot_and_button() {
@@ -623,9 +623,10 @@ static void test_decode_control_id() {
     CHECK(!decode_control_id("pot12", kind, idx), "\"pot12\" is out of range (max 12 pots)");
     CHECK(decode_control_id("btn0", kind, idx) && kind == 'B' && idx == 0,
           "\"btn0\" decodes to button index 0");
-    CHECK(decode_control_id("btn63", kind, idx) && kind == 'B' && idx == 63,
-          "\"btn63\" decodes to button index 63 (last valid button)");
-    CHECK(!decode_control_id("btn64", kind, idx), "\"btn64\" is out of range (kNumGpioPins==64)");
+    CHECK(decode_control_id("btn191", kind, idx) && kind == 'B' && idx == 191,
+          "\"btn191\" decodes to button index 191 (last expander input, FR-DEV-56)");
+    CHECK(!decode_control_id("btn192", kind, idx), "\"btn192\" is out of range (kNumDigitalPins==192)");
+    CHECK(!decode_control_id("tgl64", kind, idx), "\"tgl64\" is out of range (toggles sit on board pins only)");
     CHECK(!decode_control_id("led3", kind, idx), "an unrecognized prefix is rejected");
     CHECK(!decode_control_id("pot", kind, idx), "a bare prefix with no numeric suffix is rejected");
     CHECK(!decode_control_id("potX", kind, idx), "a non-numeric suffix is rejected");

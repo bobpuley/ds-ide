@@ -266,7 +266,7 @@ bool decode_control_id(const std::string& id, char& kind, int& index) {
     char k;
     int max;
     if (id.rfind("pot", 0) == 0) { prefix_len = 3; k = 'P'; max = 12; }
-    else if (id.rfind("btn", 0) == 0) { prefix_len = 3; k = 'B'; max = EmulatorState::kNumGpioPins; }
+    else if (id.rfind("btn", 0) == 0) { prefix_len = 3; k = 'B'; max = EmulatorState::kNumDigitalPins; }
     else if (id.rfind("tgl", 0) == 0) { prefix_len = 3; k = 'T'; max = EmulatorState::kNumGpioPins; }
     else if (id.rfind("enc", 0) == 0) { prefix_len = 3; k = 'E'; max = EmulatorState::kNumGpioPins; }
     else return false;
@@ -851,6 +851,7 @@ void run_ipc_server(std::unique_ptr<IpcListener> listener, std::string session_t
             std::lock_guard<std::mutex> lk(g_state.send_mutex);
             send_line(*conn, build_status_json());
         }
+        g_state.client_generation.fetch_add(1, std::memory_order_release);
 
         // Read messages from client until disconnect, or until shutdown AND
         // the audio drain thread has finished flushing pending telemetry

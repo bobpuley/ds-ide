@@ -601,7 +601,7 @@ static void run_simulated(float sample_rate,
                         if (ev.channel_or_pin < 12)
                             g_state.pot_values[ev.channel_or_pin].store(ev.value);
                     } else if (ev.type == kRecTypeButtonEvent) {
-                        if (ev.channel_or_pin < EmulatorState::kNumGpioPins)
+                        if (ev.channel_or_pin < EmulatorState::kNumDigitalPins)
                             g_state.button_states[ev.channel_or_pin].store(ev.pressed != 0);
                     }
                 }
@@ -1044,6 +1044,7 @@ void run_audio_engine() {
         std::string msg;
         std::string oled_msg;
         LedSampler  led_sampler;
+        uint32_t    led_client = g_state.client_generation.load(std::memory_order_acquire);
         auto send_led = [](const char* m) {
             std::lock_guard<std::mutex> lk(g_state.send_mutex);
             if (g_state.send_ipc) g_state.send_ipc(m);
@@ -1132,6 +1133,11 @@ void run_audio_engine() {
                 std::lock_guard<std::mutex> lk(g_state.send_mutex);
                 if (g_state.send_ipc) g_state.send_ipc(oled_msg);
                 did_work = true;
+            }
+            const uint32_t client = g_state.client_generation.load(std::memory_order_acquire);
+            if (client != led_client) {
+                led_client  = client;
+                led_sampler = LedSampler();
             }
             if (led_sampler.collect(send_led) > 0) did_work = true;
             if (g_state.midi_tx_queue.pop(midi_tx_msg)) {
