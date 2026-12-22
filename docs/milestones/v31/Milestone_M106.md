@@ -21,7 +21,7 @@ Support the TCA9534 I2C GPIO expander from libDaisy v9 end to end: a shim `Tca95
 
 ---
 
-### [ ] feat: Allow several I2C devices on one bus at distinct addresses (FR-DEV-56)
+### [x] feat: Allow several I2C devices on one bus at distinct addresses (FR-DEV-56)
 
 **Affected files:** `src/devices/registry.ts`, `src/devices/attachment.ts`, `src/test/unit/devices/`
 

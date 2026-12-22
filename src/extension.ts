@@ -21,7 +21,7 @@ import { WiredPin, DeviceType, PIN_DEFS, expandToWiredPins } from './wiring/wiri
 import { insertIntoSource, removeFromSource, insertInitIntoSource, removeInitFromSource, setRgbLedInvertInSource } from './wiring/controls-writer';
 import { computeDropTargets, occupancyFromSource } from './wiring/drop-targets';
 import { REGISTRY } from './devices/registry';
-import type { Attachment } from './devices/attachment';
+import { busAttachment, type Attachment } from './devices/attachment';
 import { peripheralEditText } from './wiring/peripheral-config';
 import { createEditQueue, runSourceEdit, type ComputeEdit } from './wiring/source-edit-runner';
 import {
@@ -802,7 +802,9 @@ function createWiringProvider(context: vscode.ExtensionContext, deps: WiringProv
         const bus = requestedBus ?? currentBusOf(oldText, peripheralId);
         if (enabled && bus) {
           const occupants = buildOccupants(baseText, peripheralId);
-          const rejection = checkConflict({ kind: 'bus', bus, device: peripheralId }, occupants, PIN_DEFS, candidateBusesFor);
+          const rejection = checkConflict(
+            busAttachment(peripheralId, bus), occupants, PIN_DEFS, candidateBusesFor, REGISTRY[peripheralId]?.address?.choices,
+          );
           if (rejection) {
             void vscode.window.showErrorMessage(formatRejection(REGISTRY[peripheralId]!.label, rejection));
             return null;

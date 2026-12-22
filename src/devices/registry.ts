@@ -120,6 +120,12 @@ export interface DeviceDescriptor {
    */
   busFootprints?: Record<string, { pin: number; signal: string }[]>;
   /**
+   * FR-DEV-56: the 7-bit I2C addresses this device can have when it is on an
+   * I2C bus. Devices at different addresses share the bus (attachment.ts's
+   * sharesBus). Undefined for a device that never sits on I2C.
+   */
+  address?: { default: number; choices: number[] };
+  /**
    * Required for attachmentKind 'pins' (FR-DEV-8) — how many pins one
    * instance occupies (e.g. rgbled: 3, for r/g/b). Lets the Wiring Editor's
    * auto-adjacent-pin allocator (multi-pin-alloc.ts) stay generic rather than
@@ -315,6 +321,9 @@ export const REGISTRY: Record<string, DeviceDescriptor> = {
         { pin: 30, signal: 'OLED_RESET' },
       ],
     },
+    // FR-DEV-56: SSD130xI2CTransport::Config::Defaults(); the generated init
+    // line uses it as is, so it is the only choice.
+    address: { default: 0x3c, choices: [0x3c] },
     initArgs: null,
     peripheralCodegen: oledCodegen,
     hasLiveView: true,
