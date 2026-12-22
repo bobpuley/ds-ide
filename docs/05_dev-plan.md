@@ -270,6 +270,6 @@ Full registry in [`docs/archived/v30/05_dev-plan.md`](archived/v30/05_dev-plan.m
 | M103 | MIDI Real-Time & Message Parity | **released** | 0.29.0 | [Milestone_M103.md](milestones/v31/Milestone_M103.md) |
 | M104 | Selectable Sample Rate | **released** | 0.29.1 | [Milestone_M104.md](milestones/v31/Milestone_M104.md) |
 | M105 | Board Version, Logger & DigitalControl | **released** | 0.29.2 | [Milestone_M105.md](milestones/v31/Milestone_M105.md) |
-| M106 | TCA9534 I/O Expander | **in progress** | 0.29.3 | [Milestone_M106.md](milestones/v31/Milestone_M106.md) |
+| M106 | TCA9534 I/O Expander | **released** | 0.29.3 | [Milestone_M106.md](milestones/v31/Milestone_M106.md) |
 | M107 | E2E: Hardware Commands | **planned** | 0.29.4 | [Milestone_M107.md](milestones/v31/Milestone_M107.md) |
 | M108 | E2E: Real Emulator | **planned** | 0.29.5 | [Milestone_M108.md](milestones/v31/Milestone_M108.md) |

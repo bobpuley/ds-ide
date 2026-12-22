@@ -1,7 +1,7 @@
 # M106 — TCA9534 I/O Expander
 
 **Version:** 0.29.3
-**Status:** in progress
+**Status:** released
 **Source:** feature intake 2026-12-19 — GitHub issue #35 (libDaisy v9.0.0 available) and owner decisions to bring the emulator shim to v9 parity (devkits deferred)
 
 ## Goal
