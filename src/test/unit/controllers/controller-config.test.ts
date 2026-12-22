@@ -679,7 +679,7 @@ leds:
   it('quotes a pot id containing a colon so it round-trips intact', () => {
     const cfg: ControllerConfig = {
       pots: [{ id: 'foo:bar', label: 'L', adcChannel: 0, range: [0, 1], taper: 'linear', default: 0.5 }],
-      buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [],
+      buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [],
     };
     const out = serializeControllerConfig(cfg);
     expect(out).toContain('id: "foo:bar"');
@@ -692,7 +692,7 @@ leds:
     const cfg: ControllerConfig = {
       pots: [], leds: [],
       buttons: [{ id: 'foo#bar', label: 'L', gpioPin: 5, mode: 'momentary', activeLevel: 'low' }],
-      encoders: [], toggles: [], rgbleds: [],
+      encoders: [], toggles: [], rgbleds: [], expanders: [],
       errors: [],
     };
     const out = serializeControllerConfig(cfg);
@@ -706,7 +706,7 @@ leds:
     const cfg: ControllerConfig = {
       pots: [], buttons: [],
       leds: [{ id: 'foo#bar', label: 'L', gpioPin: 5 }],
-      encoders: [], toggles: [], rgbleds: [],
+      encoders: [], toggles: [], rgbleds: [], expanders: [],
       errors: [],
     };
     const out = serializeControllerConfig(cfg);
@@ -721,7 +721,7 @@ leds:
   it('quotes and escapes a label containing an embedded newline so it round-trips intact', () => {
     const cfg: ControllerConfig = {
       pots: [{ id: 'osc_pitch', label: 'Line one\nLine two', adcChannel: 0, range: [0, 1], taper: 'linear', default: 0.5 }],
-      buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [],
+      buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [],
     };
     const out = serializeControllerConfig(cfg);
     // The escaped label must not introduce an actual newline into the file —
@@ -739,7 +739,7 @@ leds:
     const cfg: ControllerConfig = {
       pots: [],
       buttons: [{ id: 'a', label: 'A\rB', gpioPin: 5, mode: 'momentary', activeLevel: 'low' }],
-      leds: [], encoders: [], toggles: [], rgbleds: [], errors: [],
+      leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [],
     };
     const out = serializeControllerConfig(cfg);
     const reparsed = parseControllerConfig(out);
@@ -750,7 +750,7 @@ leds:
   it('leaves plain identifier ids unquoted', () => {
     const cfg: ControllerConfig = {
       pots: [{ id: 'osc_pitch', label: 'L', adcChannel: 0, range: [0, 1], taper: 'linear', default: 0.5 }],
-      buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [],
+      buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [],
     };
     const out = serializeControllerConfig(cfg);
     expect(out).toContain('id: osc_pitch');

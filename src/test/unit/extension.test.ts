@@ -753,7 +753,7 @@ describe('controllers.yaml read robustness (FR-IPC-4)', () => {
 
     const handler = getControlsEditorMessageHandler();
     promisesMock['writeFile']!.mockClear();
-    handler({ command: 'editorSave', cfg: { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [] } });
+    handler({ command: 'editorSave', cfg: { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [] } });
     await Promise.resolve();
     expect(promisesMock['writeFile']).not.toHaveBeenCalled();
   });
@@ -771,7 +771,7 @@ describe('controllers.yaml read robustness (FR-IPC-4)', () => {
 
     const handler = getControlsEditorMessageHandler();
     promisesMock['writeFile']!.mockClear();
-    handler({ command: 'editorSave', cfg: { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [] } });
+    handler({ command: 'editorSave', cfg: { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [] } });
     await Promise.resolve();
     expect(promisesMock['writeFile']).toHaveBeenCalledWith(
       expect.stringMatching(/controllers\.yaml$/), expect.anything(), 'utf8',
@@ -792,7 +792,7 @@ describe('controllers.yaml read robustness (FR-IPC-4)', () => {
     const { handler, mockView } = getControlsEditorHandlerAndView();
     const savedCfg = {
       pots: [{ id: 'pot1', label: 'Pot 1', adcChannel: 0, range: [0, 1], taper: 'linear', default: 0, pos: [10, 20] }],
-      buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [],
+      buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [],
     };
     handler({ command: 'editorSave', cfg: savedCfg });
     // Allow the writeFile().then() chain (and the buildControlsConfig() await inside it) to settle.
@@ -836,7 +836,7 @@ describe('controllers.yaml read robustness (FR-IPC-4)', () => {
     const { handler, mockView } = getControlsEditorHandlerAndView();
     const savedCfg = {
       pots: [], buttons: [], leds: [],
-      encoders: [{ id: 'enc1', pos: [15, 25] }], toggles: [], rgbleds: [],
+      encoders: [{ id: 'enc1', pos: [15, 25] }], toggles: [], rgbleds: [], expanders: [],
       errors: [],
     };
     handler({ command: 'editorSave', cfg: savedCfg });
@@ -925,7 +925,7 @@ describe('controllers.yaml read robustness (FR-IPC-4)', () => {
     const { handler, mockView } = getControlsEditorHandlerAndView();
     mockView.webview.postMessage.mockClear();
     const savedCfg = {
-      pots: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [],
+      pots: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [],
       buttons: [{ id: 'selectBtn', label: 'Select Effect', gpioPin: 11, mode: 'momentary', activeLevel: 'low', pos: [20, 20] }],
     };
     handler({ command: 'editorSave', cfg: savedCfg });

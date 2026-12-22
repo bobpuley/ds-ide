@@ -7,7 +7,7 @@ import { declarationLine } from '../../../wiring/controls-writer';
 
 describe('REGISTRY (FR-DEV-2)', () => {
   it('lists pot, button, led, toggle, rgbled, encoder, sdcard, oled, midiTrs and midiUsb', () => {
-    expect([...DEVICE_TYPES].sort()).toEqual(['button', 'encoder', 'led', 'midiTrs', 'midiUsb', 'oled', 'pot', 'rgbled', 'sdcard', 'toggle']);
+    expect([...DEVICE_TYPES].sort()).toEqual(['button', 'encoder', 'led', 'midiTrs', 'midiUsb', 'oled', 'pot', 'rgbled', 'sdcard', 'tca9534', 'toggle']);
   });
 
   it('isDeviceType recognizes registered kinds and rejects others', () => {

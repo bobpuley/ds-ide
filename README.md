@@ -82,7 +82,7 @@ Run Daisy Effect does three things in one go. If you prefer the steps one at a t
 - **Session record and replay**: record a run to a file and play it back.
 - **Controls Editor**: virtual pots, buttons, toggles, encoders, LEDs and RGB LEDs that you can drag, turn and click while the effect runs.
 - **Wiring Editor**: place devices on a Daisy Seed pinout and the extension writes the matching C++ declarations and init code for you.
-- **Peripherals**: SD card, OLED display and MIDI (USB and TRS), each with a viewer, plus an on-screen MIDI keyboard.
+- **Peripherals**: SD card, OLED display and MIDI (USB and TRS), each with a viewer, plus an on-screen MIDI keyboard. The TCA9534 I/O expander adds eight virtual buttons or LEDs.
 - **Breakpoint debugging**: stop inside your audio callback, step, inspect variables and the call stack.
 - **Hardware build and DFU flash**: build the same project for a real Daisy Seed and flash it over USB.
 - **Six examples** to learn from, with a README each.
@@ -130,7 +130,7 @@ The Wiring Editor shows the Daisy Seed's pin layout. Drag a device from the pale
 - **Button** (`Switch`), **Toggle** (an on-off-on `Switch3`, two pins, middle terminal to GND) and **Encoder** (`Encoder`, three pins).
 - **LED** (`Led`) and **RGB LED** (`RgbLed`, three pins). Click a placed RGB LED to choose **Common cathode** (common leg to GND, the default) or **Common anode** (common leg to 3V3).
 
-The **Peripherals** section switches on the bus devices: **SD card**, **OLED** (SPI or I2C), **MIDI over TRS** and **MIDI over USB** (the board's USB port or an external USB connection).
+The **Peripherals** section switches on the bus devices: **SD card**, **OLED** (SPI or I2C), **MIDI over TRS**, **MIDI over USB** (the board's USB port or an external USB connection) and the **TCA9534** I/O expander (I2C, can share the bus with an I2C OLED; needs libDaisy 9).
 
 Each device needs a unique **id** (pre-filled as `pot1`, `button1`, `led1` and so on). On confirm, the extension writes the declaration into the `ds-ide:controls` block (and the init lines into its init block) of your effect source, as an undoable edit: `Cmd+Z` (`Ctrl+Z` on Windows) restores the original. Click a placed device for its type and id, **Show panel** (OLED and MIDI), **Reveal in code**, and **Remove**. The Controls Editor updates automatically after any change.
 

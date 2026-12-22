@@ -219,7 +219,7 @@ export function buildOccupants(source: string, excludingPeripheralId?: string): 
       id: p.id,
       label: p.label,
       kind: 'peripheral',
-      attachment: busAttachment(p.id, p.bus!),
+      attachment: busAttachment(p.id, p.bus!, p.expander?.address),
     }));
 
   return [...controlOccupants, ...peripheralOccupants];

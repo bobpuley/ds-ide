@@ -24,6 +24,7 @@ import { sdcardCodegen } from './codegen/sdcard';
 import { oledCodegen } from './codegen/oled';
 import { midiTrsCodegen } from './codegen/midi-trs';
 import { midiUsbCodegen } from './codegen/midi-usb';
+import { tca9534Codegen } from './codegen/tca9534';
 
 // Fixed rendering vocabulary (FR-DEV-2) — a device picks one of these rather
 // than shipping bespoke webview code.
@@ -176,7 +177,7 @@ export type PinRequirement = 'adc' | 'i2c' | 'uart' | 'spi' | 'sdmmc';
 // plain, freely-indexable runtime object — the architecture is a compiled-in
 // registry, not a plugin system, but tests exercising "adding a registry
 // entry" (FR-DEV-2's own acceptance bullet) need to do that by assignment.
-export const DEVICE_TYPES = ['pot', 'button', 'led', 'toggle', 'rgbled', 'encoder', 'sdcard', 'oled', 'midiTrs', 'midiUsb'] as const;
+export const DEVICE_TYPES = ['pot', 'button', 'led', 'toggle', 'rgbled', 'encoder', 'sdcard', 'oled', 'midiTrs', 'midiUsb', 'tca9534'] as const;
 
 export type DeviceType = typeof DEVICE_TYPES[number];
 
@@ -365,6 +366,22 @@ export const REGISTRY: Record<string, DeviceDescriptor> = {
     initArgs: null,
     peripheralCodegen: midiUsbCodegen,
     hasLiveView: true,
+  },
+  // FR-DEV-57: an I2C I/O expander, one per project. The first device that
+  // shares its bus (with an I2C OLED, at another address) and the first bus
+  // peripheral with a card in the Controls Editor: its input pins are virtual
+  // buttons, its output pins virtual LEDs (controls/expander-card.ts).
+  tca9534: {
+    id: 'tca9534',
+    label: 'TCA9534',
+    accent: { dark: '#d7ba7d', light: '#7a5c00' },
+    pinFill: '#4a3f1a',
+    declaredClassName: null,
+    attachmentKind: 'bus',
+    bus: 'I2C1',
+    address: { default: 0x20, choices: [0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27] },
+    initArgs: null,
+    peripheralCodegen: tca9534Codegen,
   },
 };
 

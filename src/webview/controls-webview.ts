@@ -16,6 +16,7 @@ import { createYamlEditorCanvas } from './controls/yaml-editor-canvas';
 import { wireAutoSave, type LayoutAutoSave } from './controls/save';
 import { wireLayoutButtons } from './controls/layout-actions';
 import { createSdCardPanel } from './controls/sd-card-panel';
+import { createExpanderCard } from './controls/expander-card';
 import { createOledStrip } from './controls/oled-strip';
 import { rgbState, applyVars } from './controls/device-widget';
 
@@ -33,7 +34,7 @@ document.getElementById('open-wiring-btn')?.addEventListener('click', () => {
 function isPartialControllerConfig(v: unknown): v is Partial<ControllerConfig> {
   if (typeof v !== 'object' || v === null) return false;
   const obj = v as Record<string, unknown>;
-  return (['pots', 'buttons', 'leds', 'encoders', 'toggles', 'rgbleds'] as const)
+  return (['pots', 'buttons', 'leds', 'encoders', 'toggles', 'rgbleds', 'expanders'] as const)
     .every(field => obj[field] === undefined || Array.isArray(obj[field]));
 }
 
@@ -67,6 +68,7 @@ const conventionCanvas = createConventionCanvas(
 
 const sdCardPanel = createSdCardPanel(vscode);
 const oledStrip = createOledStrip(vscode);
+const expanderCard = createExpanderCard(vscode, docListeners.add, layoutHooks);
 
 let conventionMissing = true;
 
@@ -94,10 +96,12 @@ function applyControlsConfig(msg: ControlsConfigMsg): void {
   } else {
     yamlEditorCanvas.render();
   }
+  expanderCard.render(msg.expander);
 }
 
 // ── LED state from emulator ───────────────────────────────────────────────
 function applyLed(gpioPin: number, lit: boolean): void {
+  expanderCard.noteLed(gpioPin, lit);
   document.querySelectorAll('.vled-dot[data-pin="' + gpioPin + '"]').forEach(dot => {
     dot.classList.toggle('vled-lit', !!lit);
   });
@@ -124,6 +128,7 @@ window.addEventListener('message', (e: MessageEvent<unknown>) => {
     applyControlsConfig(msg);
   } else if (msg.command === 'status') {
     conventionCanvas.setEmulatorRunning(!!msg.running);
+    expanderCard.setEmulatorRunning(!!msg.running);
   } else if (msg.command === 'editorLoad') {
     yamlEditorCanvas.editorLoad(msg.cfg || {});
   } else if (msg.command === 'led') {

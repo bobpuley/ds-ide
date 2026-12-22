@@ -45,7 +45,8 @@ describe('isValidControlId', () => {
   });
 
   it('rejects a button id at/past the 64-pin bound', () => {
-    expect(isValidControlId('btn64')).toBe(false);
+    expect(isValidControlId('btn191')).toBe(true); // last I/O-expander input (FR-DEV-56)
+    expect(isValidControlId('btn192')).toBe(false);
   });
 
   it('accepts every valid toggle id (0-63) and rejects at the bound (FR-DEV-7)', () => {

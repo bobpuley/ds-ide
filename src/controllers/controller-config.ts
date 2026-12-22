@@ -50,6 +50,8 @@ export interface PosOnlyDef {
 export type EncoderPosDef = PosOnlyDef;
 export type TogglePosDef = PosOnlyDef;
 export type RgbLedPosDef = PosOnlyDef;
+// FR-DEV-57: the TCA9534's card; its address and pin directions come from the code.
+export type ExpanderPosDef = PosOnlyDef;
 
 export interface ParseResult {
   defs: ControllerDef[];
@@ -65,6 +67,7 @@ export interface ControllerConfig {
   encoders: EncoderPosDef[];
   toggles: TogglePosDef[];
   rgbleds: RgbLedPosDef[];
+  expanders: ExpanderPosDef[];
   errors: string[];
 }
 
@@ -410,9 +413,10 @@ export function parseControllerConfig(text: string): ControllerConfig {
   const { entries: encoders, errors: encoderErrors } = parsePosOnlyEntries(sections['encoders'] ?? [], 'encoder');
   const { entries: toggles, errors: toggleErrors } = parsePosOnlyEntries(sections['toggles'] ?? [], 'toggle');
   const { entries: rgbleds, errors: rgbledErrors } = parsePosOnlyEntries(sections['rgbleds'] ?? [], 'rgbled');
+  const { entries: expanders, errors: expanderErrors } = parsePosOnlyEntries(sections['expanders'] ?? [], 'expander');
   return {
-    pots, buttons, leds, encoders, toggles, rgbleds,
-    errors: [...sectionErrors, ...potErrors, ...buttonErrors, ...ledErrors, ...encoderErrors, ...toggleErrors, ...rgbledErrors],
+    pots, buttons, leds, encoders, toggles, rgbleds, expanders,
+    errors: [...sectionErrors, ...potErrors, ...buttonErrors, ...ledErrors, ...encoderErrors, ...toggleErrors, ...rgbledErrors, ...expanderErrors],
   };
 }
 
@@ -462,6 +466,7 @@ export function serializeControllerConfig(cfg: ControllerConfig): string {
   serializePosOnlySection(lines, 'encoders', cfg.encoders);
   serializePosOnlySection(lines, 'toggles', cfg.toggles);
   serializePosOnlySection(lines, 'rgbleds', cfg.rgbleds);
+  serializePosOnlySection(lines, 'expanders', cfg.expanders);
 
   return lines.join('\n') + '\n';
 }

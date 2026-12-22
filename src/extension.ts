@@ -22,6 +22,7 @@ import { insertIntoSource, removeFromSource, insertInitIntoSource, removeInitFro
 import { computeDropTargets, occupancyFromSource } from './wiring/drop-targets';
 import { REGISTRY } from './devices/registry';
 import { busAttachment, type Attachment } from './devices/attachment';
+import { changeTca9534InSource, tca9534StateOf, type ExpanderChange } from './devices/codegen/tca9534';
 import { peripheralEditText } from './wiring/peripheral-config';
 import { createEditQueue, runSourceEdit, type ComputeEdit } from './wiring/source-edit-runner';
 import {
@@ -263,7 +264,11 @@ async function buildControlsConfig(folder: string, yamlCfg: ControllerConfig): P
   try {
     const text = await fs.promises.readFile(effectPath, 'utf8');
     const { controls, missingBlock } = parseControlsConvention(text);
-    return { controls, placements, missingBlock };
+    // FR-DEV-57: the expander is a peripheral, so it travels apart from the controls.
+    const state = computePeripheralDisplayStates(text).find(p => p.expander)?.expander;
+    const pos = yamlCfg.expanders[0]?.pos;
+    const expander = state ? { ...state, ...(pos ? { pos } : {}) } : undefined;
+    return { controls, placements, missingBlock, ...(expander ? { expander } : {}) };
   } catch {
     return { controls: [], placements, missingBlock: true };
   }
@@ -779,7 +784,7 @@ function createWiringProvider(context: vscode.ExtensionContext, deps: WiringProv
       const cfg = await loadControllerConfig();
       await refreshControlsView(activeFolderPath(), cfg);
     }),
-    (peripheralId: string, enabled: boolean, requestedBus?: string, replace?: string[]) => editQueue.run(async () => {
+    (peripheralId: string, enabled: boolean, requestedBus?: string, replace?: string[], address?: number) => editQueue.run(async () => {
       const newText = await editEffectSource((oldText) => {
         // FR-UDM-8: same one-edit replace as placeControl above.
         let baseText = replace?.length ? removeOccupantsFromSource(oldText, replace) : oldText;
@@ -803,14 +808,14 @@ function createWiringProvider(context: vscode.ExtensionContext, deps: WiringProv
         if (enabled && bus) {
           const occupants = buildOccupants(baseText, peripheralId);
           const rejection = checkConflict(
-            busAttachment(peripheralId, bus), occupants, PIN_DEFS, candidateBusesFor, REGISTRY[peripheralId]?.address?.choices,
+            busAttachment(peripheralId, bus, address), occupants, PIN_DEFS, candidateBusesFor, REGISTRY[peripheralId]?.address?.choices,
           );
           if (rejection) {
             void vscode.window.showErrorMessage(formatRejection(REGISTRY[peripheralId]!.label, rejection));
             return null;
           }
         }
-        return peripheralEditText(baseText, peripheralId, enabled, bus ?? undefined);
+        return peripheralEditText(baseText, peripheralId, enabled, bus ?? undefined, address);
       }, 'peripheral');
       if (newText === undefined) return;
       wiringProvider?.postPeripherals(computePeripheralDisplayStates(newText));
@@ -865,6 +870,38 @@ function createWiringProvider(context: vscode.ExtensionContext, deps: WiringProv
       });
       if (newText === undefined) return;
       wiringProvider?.postWiredPins(expandToWiredPins(parseControlsConvention(newText).controls));
+    }),
+    // FR-DEV-57: the placed TCA9534 popover rewrites its address or one pin's
+    // direction in the init lines; the save then refreshes the Controls Editor.
+    (change: ExpanderChange) => editQueue.run(async () => {
+      const newText = await editEffectSource((oldText) => {
+        const label = REGISTRY['tca9534']!.label;
+        if (!isPeripheralEnabled(oldText, 'tca9534')) {
+          void vscode.window.showErrorMessage(`ds-ide: can't change the ${label} — it is no longer in the effect source.`);
+          return null;
+        }
+        const bus = currentBusOf(oldText, 'tca9534');
+        if ('address' in change && bus) {
+          const rejection = checkConflict(
+            busAttachment('tca9534', bus, change.address), buildOccupants(oldText, 'tca9534'), PIN_DEFS,
+            candidateBusesFor, REGISTRY['tca9534']!.address?.choices,
+          );
+          if (rejection) {
+            void vscode.window.showErrorMessage(formatRejection(label, rejection));
+            return null;
+          }
+        }
+        const newSource = changeTca9534InSource(oldText, change);
+        if (newSource !== oldText) return newSource;
+        const now = tca9534StateOf(oldText);
+        const isSet = 'address' in change ? now.address === change.address : ((now.inputs >> change.pin) & 1) === Number(change.input);
+        if (!isSet) {
+          void vscode.window.showErrorMessage(`ds-ide: can't change the ${label} — its generated init line is missing or was edited. Remove it and add it again.`);
+        }
+        return null;
+      }, 'peripheral');
+      if (newText === undefined) return;
+      wiringProvider?.postPeripherals(computePeripheralDisplayStates(newText));
     }),
   );
 
@@ -1126,7 +1163,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const folder = resolveActiveFolder(context.workspaceState);
     if (!folder) {
       controllerConfigUnreadable = false;
-      return { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [] };
+      return { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [] };
     }
     const yamlPath = path.join(folder.uri.fsPath, 'controllers.yaml');
     try {
@@ -1153,13 +1190,13 @@ export function activate(context: vscode.ExtensionContext): void {
       // with an empty config (FR-IPC-4).
       if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
         controllerConfigUnreadable = false;
-        return { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [] };
+        return { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [] };
       }
       controllerConfigUnreadable = true;
       void vscode.window.showWarningMessage(
         `ds-ide: could not read controllers.yaml (${(err as NodeJS.ErrnoException)?.code ?? String(err)}) — treating as unreadable, not empty; edits will not be saved until this is resolved.`,
       );
-      return { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], errors: [] };
+      return { pots: [], buttons: [], leds: [], encoders: [], toggles: [], rgbleds: [], expanders: [], errors: [] };
     }
   }
 

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { EmulatorManager } from '../emulator/manager';
 import { IpcMessage } from '../emulator/ipc-client';
+import type { ExpanderState } from '../devices/codegen/tca9534';
 import { startAudio, stopAudio } from '../commands/transport';
 import { getBoolean, getNumber, narrowScopeCaptureRequest } from '../ipc/narrow';
 import { formatEventDetail } from './scope/scope-events';
@@ -33,6 +34,13 @@ export interface ControlsConfig {
   controls: import('../controllers/controls-convention-parser').ConventionControl[];
   placements: ControlsPlacement[];
   missingBlock: boolean;
+  /** FR-DEV-57: the placed TCA9534's card; absent when there is none. */
+  expander?: ExpanderCardConfig;
+}
+
+export interface ExpanderCardConfig extends ExpanderState {
+  /** Saved canvas position (controllers.yaml `expanders:`). */
+  pos?: [number, number];
 }
 
 const PANEL_ID = 'daisy-scope';

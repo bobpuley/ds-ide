@@ -348,6 +348,29 @@
 
 <div class="test">
   <div class="test-header">
+    <h2 class="test-title">TCA9534 I/O expander</h2>
+    <select class="status status-pending" onchange="updateTestStatus(this)">
+      <option value="pending" selected>pending</option>
+      <option value="success">success</option>
+      <option value="fail">fail</option>
+    </select>
+  </div>
+  <p class="description">FR-DEV-56/57 (M106): a TCA9534 shares I2C1 with an I2C OLED; its inputs are virtual buttons and its outputs virtual LEDs on one Controls Editor card.</p>
+  <p class="section-label">Steps</p>
+  <ol class="steps">
+    <li>In a project with an I2C OLED, drag TCA9534 from the palette onto the I2C1 lane: the lane is not marked as occupied. The popover offers addresses 0x20–0x27 and says it shares the bus with the OLED (0x3C). Pick 0x21 and press Add.</li>
+    <li>The bracket at D11/D12 has two labels, OLED and TCA9534; each opens its own popover. The generated init code has address 0x21 and comes after the OLED's.</li>
+    <li>In the TCA9534 popover switch P7 to OUT, then P6: the popover stays open and <code>SetConfig(0x3F)</code> is in the code. Change the address: the code follows. Undo works.</li>
+    <li>In the main loop add <code>bool high; if (ds_ide_tca9534.ReadPin(0, high)) ds_ide_tca9534.WritePin(7, !high);</code> and run: holding P0 on the TCA9534 card lights P7.</li>
+    <li>Drag the card, reload the window: it is where you left it. <code>controllers.yaml</code> has an <code>expanders:</code> section.</li>
+    <li>Run Build for Hardware with libDaisy 9: it builds. Remove the TCA9534: its code and card are gone, the OLED stays.</li>
+  </ol>
+  <p class="section-label">Expected result</p>
+  <p class="expected">The expander can be placed next to the OLED, configured, played and built for the board.</p>
+</div>
+
+<div class="test">
+  <div class="test-header">
     <h2 class="test-title">MIDI: clock source, real-time messages and v9 message types</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>

@@ -10,6 +10,7 @@ import { deviceIconSvg } from './device-icons';
 import { BOARD_ART_CSS } from './board-art';
 import { themeCss } from '../webview/theme/theme-css';
 import type { DeviceType } from '../devices/registry';
+import type { ExpanderChange } from '../devices/codegen/tca9534';
 import type { PeripheralDisplayState } from './peripheral-state';
 import { safeJson } from '../webview/html-safe';
 
@@ -27,8 +28,10 @@ export interface WiredPin {
 export type WirePinHandler   = (pin: WiredPin, replace?: string[]) => Promise<void>;
 export type UnwirePinHandler = (pinNumber: number, id: string) => Promise<void>;
 export type SetPeripheralEnabledHandler = (
-  peripheralId: string, enabled: boolean, bus?: string, replace?: string[],
+  peripheralId: string, enabled: boolean, bus?: string, replace?: string[], address?: number,
 ) => Promise<void>;
+// FR-DEV-57: rewrites the placed TCA9534's address or one pin's direction in its init lines.
+export type SetExpanderHandler = (change: ExpanderChange) => Promise<void>;
 // FR-DEV-15: opens or reveals a peripheral's live view (today: only oled has one).
 export type ViewPeripheralHandler = (peripheralId: string) => void;
 // FR-UDM-9: re-places a wired control from `pinNumber`, keeping its id.
@@ -288,6 +291,14 @@ ${pinDeviceCssRules()}
     #device-popover .dp-seg button:focus-visible { outline: 1px solid var(--ds-focus); outline-offset: 1px; }
     #device-popover .dp-hint { color: var(--ds-text-muted); font-size: 9.5px; line-height: 1.5; }
     /* Labels */
+    /* TCA9534 (FR-DEV-57): address select and the P0-P7 direction buttons. */
+    #device-popover select { background: var(--ds-input-bg); border: 1px solid var(--ds-border); color: var(--ds-input-fg);
+                             font-family: monospace; font-size: 11px; padding: 2px 4px; border-radius: 2px; }
+    #device-popover select:focus-visible, #device-popover .dp-pins button:focus-visible { outline: 1px solid var(--ds-focus); outline-offset: 1px; }
+    #device-popover .dp-pins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 4px; }
+    #device-popover .dp-pins button { display: flex; flex-direction: column; align-items: center; padding: 3px; font-size: 10px; line-height: 1.4; border-color: var(--ds-accent-led); }
+    #device-popover .dp-pins button.in { border-color: var(--ds-accent-button); }
+    #device-popover .dp-pins small { color: var(--ds-text-muted); font-size: 9px; }
     .pin-label { font-size: 10px; fill: var(--ds-text); font-family: monospace; }
     .a-label   { font-size: 8px;  fill: var(--ds-accent-pot); font-family: monospace; }
     .pin-power-label { fill: var(--ds-text-muted); }

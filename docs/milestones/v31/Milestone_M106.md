@@ -32,7 +32,7 @@ Support the TCA9534 I2C GPIO expander from libDaisy v9 end to end: a shim `Tca95
 
 ---
 
-### [ ] feat: Add TCA9534 as a registry device with editor UI and codegen (FR-DEV-57)
+### [x] feat: Add TCA9534 as a registry device with editor UI and codegen (FR-DEV-57)
 
 **Affected files:** `src/devices/registry.ts`, `src/devices/codegen/tca9534.ts`, `src/webview/wiring-webview.ts`, `src/webview/controls/`, `src/controllers/`, `emulator/runtime/ipc_server.cpp`
 

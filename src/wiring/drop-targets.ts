@@ -120,7 +120,7 @@ export function computeDropTargets(
         if (onLane.has(wp.pinNumber) && !conflicts.some(c => c.id === wp.id)) conflicts.push(controlConflict(wp));
       }
       for (const p of others) {
-        if (p.bus && sharesBus(busAttachment(deviceId, bus), busAttachment(p.id, p.bus))) continue;
+        if (p.bus && sharesBus(busAttachment(deviceId, bus), busAttachment(p.id, p.bus, p.expander?.address))) continue;
         const overlaps = pins.length === 0 ? p.bus === bus : p.pins.some(rp => onLane.has(rp.pin));
         if (overlaps) conflicts.push({ id: p.id, label: p.label, kind: 'peripheral' });
       }

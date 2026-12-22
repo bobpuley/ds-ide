@@ -20,13 +20,13 @@ import { createCascade } from './layout-helpers';
 import { widgetHtml, potState, encoderState, toggleState, applyVars } from './device-widget';
 
 // sdcard (FR-DEV-10), oled (FR-DEV-14), midiTrs (FR-DEV-16) and midiUsb
-// (FR-DEV-17) are bus-attached peripherals and never appear as a control card
+// (FR-DEV-17) and tca9534 (FR-DEV-57, drawn by expander-card.ts) are bus-attached peripherals and never appear as a control card
 // here (they have no ConventionControl entry — see wiredControlIds() in
 // devices/registry.ts) — their labels exist only to satisfy DeviceType's
 // exhaustiveness.
 const KIND_LABELS: Record<DeviceType, string> = {
   pot: 'Pot', button: 'Button', led: 'LED', toggle: 'Toggle', rgbled: 'RGB LED', encoder: 'Encoder',
-  sdcard: 'SD Card', oled: 'OLED', midiTrs: 'MIDI TRS', midiUsb: 'MIDI USB',
+  sdcard: 'SD Card', oled: 'OLED', midiTrs: 'MIDI TRS', midiUsb: 'MIDI USB', tca9534: 'TCA9534',
 };
 
 // Encoder rotary dial (FR-DEV-9) — endless rotation, so unlike the pot's
