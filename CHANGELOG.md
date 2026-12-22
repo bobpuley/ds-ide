@@ -3,6 +3,10 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.29.4 — 2026-12-22
+
+- No changes to how Daisy IDE works. This release extends the automated tests behind the scenes: the board-variant question, the memory-usage warnings and the start of a board flash are now checked automatically.
+
 ## 0.29.3 — 2026-12-22
 
 - **TCA9534 I/O expander**: drag it from the Wiring Editor's palette onto the I2C1 bus to add eight digital pins. Choose its address (0x20–0x27) and make each pin an input or an output in its popover; the setup code is written for you and builds for the real board. It needs libDaisy 9.
