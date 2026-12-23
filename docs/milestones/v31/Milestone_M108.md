@@ -1,7 +1,7 @@
 # M108 — E2E: Real Emulator
 
 **Version:** 0.29.5
-**Status:** in progress
+**Status:** released
 **Source:** feature intake 2026-12-21 — `docs/raw/e2e_improvements.md` sections 1–2 (turn manual tests into e2e tests)
 
 ## Goal
