@@ -130,7 +130,7 @@ With a fake `dfu-util` (found the way the real one is) and a `.bin` in the fixtu
 - A new fixture project with a pot, a button, MIDI TRS and USB, an I2C OLED and an SD card wired in `controllers.yaml` and its source is built with the real CMake toolchain through `ds-ide.build` and started through `ds-ide.runEffect`, once per suite.
 - Inner-loop check: after the first build, edit the effect source, then build → run → IPC handshake completes in under 30 s. The cold first build only has to finish within the suite timeout.
 - The suite runs on macOS; on other platforms its specs are skipped with a message saying why.
-> ⚠️ ASSUMPTION: the real-emulator specs run with `npm run test:e2e` next to the M107 specs (no separate script); if the cold build makes the default run too slow, a separate script is decided in M108.
+*Decided in M108 (2026-12-22):* the real-emulator specs run with `npm run test:e2e` next to the M107 specs, with no separate script; the cold build takes only seconds. One group alone: `npm run test:e2e -- --label real-emulator` (or `stubbed`).
 
 **FR-TEST-7 — Signal-path behaviour is tested against the real emulator.**
 Through the test API and the scope/telemetry data:

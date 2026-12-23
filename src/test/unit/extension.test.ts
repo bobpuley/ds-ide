@@ -37,6 +37,7 @@ vi.mock('../../emulator/manager', () => {
     deploy = vi.fn();
     adoptExistingBuild = vi.fn(async () => true);
     sendControlSnapshot = vi.fn();
+    send = vi.fn();
     sendPot = vi.fn();
     sendTransport = vi.fn();
     sendSine = vi.fn();
@@ -110,6 +111,31 @@ describe('extension', () => {
     const ext = await import('../../extension');
     activate = ext.activate;
     deactivate = ext.deactivate;
+  });
+
+  describe('gated e2e test API (FR-TEST-6)', () => {
+    afterEach(() => { vi.unstubAllEnvs(); });
+
+    it.each([undefined, '', '0', 'true'])('activate returns undefined when DS_IDE_E2E is %j', (value) => {
+      vi.stubEnv('DS_IDE_E2E', value);
+      expect(activate(makeContext())).toBeUndefined();
+    });
+
+    it('DS_IDE_E2E=1 returns the emulator message stream and a raw send', () => {
+      vi.stubEnv('DS_IDE_E2E', '1');
+      const api = activate(makeContext());
+      const manager = managerInstances.at(-1) as EventEmitter & { send: ReturnType<typeof vi.fn> };
+      const seen: unknown[] = [];
+      const subscription = api!.onMessage((msg) => seen.push(msg));
+
+      manager.emit('message', { type: 'replayDone' });
+      subscription.dispose();
+      manager.emit('message', { type: 'replayDone' });
+      expect(seen).toEqual([{ type: 'replayDone' }]);
+
+      api!.send({ type: 'transport', action: 'start' });
+      expect(manager.send).toHaveBeenCalledExactlyOnceWith({ type: 'transport', action: 'start' });
+    });
   });
 
   it('exports activate and deactivate', () => {

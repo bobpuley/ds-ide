@@ -1,7 +1,7 @@
 # M108 — E2E: Real Emulator
 
 **Version:** 0.29.5
-**Status:** planned
+**Status:** in progress
 **Source:** feature intake 2026-12-21 — `docs/raw/e2e_improvements.md` sections 1–2 (turn manual tests into e2e tests)
 
 ## Goal
@@ -10,7 +10,7 @@ Give the e2e harness a fixture that builds and runs the real `effect_emu` throug
 
 ## Sprint Tasks
 
-### [ ] feat: Add the gated test API and the real-emulator fixture (FR-TEST-6)
+### [x] feat: Add the gated test API and the real-emulator fixture (FR-TEST-6)
 
 **Affected files:** `src/extension.ts`, `src/test/e2e/test-api.ts`, `.vscode-test.mjs`, `src/test/e2e/fixtures/real-emulator-project/`, `src/test/e2e/real-emulator/inner-loop.test.ts`
 
@@ -24,7 +24,7 @@ Give the e2e harness a fixture that builds and runs the real `effect_emu` throug
 
 ---
 
-### [ ] test: Cover pot, NaN, generators, scope/spectrum and sample rate on the real emulator (FR-TEST-7)
+### [x] test: Cover pot, NaN, generators, scope/spectrum and sample rate on the real emulator (FR-TEST-7)
 
 **Affected files:** `src/test/e2e/real-emulator/signal-path.test.ts`, `src/test/e2e/real-emulator/sample-rate.test.ts`, `src/test/e2e/helpers/scope-analysis.ts`, `src/test/e2e/fixtures/real-emulator-project/`
 
@@ -38,7 +38,7 @@ Give the e2e harness a fixture that builds and runs the real `effect_emu` throug
 
 ---
 
-### [ ] test: Cover MIDI clock and keyboard, OLED, SD card and record/replay on the real emulator (FR-TEST-8)
+### [x] test: Cover MIDI clock and keyboard, OLED, SD card and record/replay on the real emulator (FR-TEST-8)
 
 **Affected files:** `src/test/e2e/real-emulator/midi.test.ts`, `src/test/e2e/real-emulator/oled-sd.test.ts`, `src/test/e2e/real-emulator/record-replay.test.ts`, `src/test/e2e/fixtures/real-emulator-project/`
 

@@ -3,7 +3,9 @@
 CheckBoardVersion() returns it; DaisySeed::PrintLine and Logger<LOGGER_UART>
 print to the effect's stdout and Logger<LOGGER_NONE> prints nothing.
 
-The effect's stdout is read after a SIGTERM: the shutdown path flushes stdio.
+The effect's stdout is read after a SIGTERM (the shutdown path flushes stdio), and
+once after a hard kill (no flush at exit): each line has to be written when it is
+printed, or the extension shows it late.
 """
 import os
 import signal
@@ -29,7 +31,7 @@ CASES = [
 ]
 
 
-def run_and_collect(exe: str, board):
+def run_and_collect(exe: str, board, hard_kill: bool = False):
     if os.path.exists(SOCKET):
         os.unlink(SOCKET)
     args = [exe, SOCKET] + (["--board-version", board] if board else [])
@@ -39,7 +41,10 @@ def run_and_collect(exe: str, board):
         while not os.path.exists(SOCKET) and time.time() < deadline and proc.poll() is None:
             time.sleep(0.05)
         time.sleep(0.5)
-        proc.send_signal(signal.SIGTERM)
+        if hard_kill:
+            proc.kill()
+        else:
+            proc.send_signal(signal.SIGTERM)
         out, err = proc.communicate(timeout=5)
     finally:
         if proc.poll() is None:
@@ -63,6 +68,9 @@ def main() -> int:
         if board == "NOT_A_BOARD":
             assert "unknown --board-version" in err, f"no stderr note for an unknown board: {err!r}"
         print(f"  PASS  {label}: CheckBoardVersion() = {want}, PrintLine and Logger<LOGGER_UART> printed")
+    out, _ = run_and_collect(exe, None, hard_kill=True)
+    assert "BOARD=1\r\n" in out and "UART_BOARD=1\r\n" in out, f"output held back until exit, stdout {out!r}"
+    print("  PASS  PrintLine and Logger output is written as it is printed")
     return 0
 
 

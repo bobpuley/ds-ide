@@ -3,7 +3,8 @@ import * as vscode from 'vscode';
 // The extension's prompts and notifications, replaced on the `vscode.window`
 // object. Tests and extension get the same `vscode` API object, because the
 // compiled specs live inside the extension's own folder (Bet B4).
-const METHODS = ['showQuickPick', 'showInformationMessage', 'showWarningMessage', 'showErrorMessage'] as const;
+const NOTIFICATIONS = ['showInformationMessage', 'showWarningMessage', 'showErrorMessage'] as const;
+const METHODS = ['showQuickPick', 'showOpenDialog', 'showSaveDialog', ...NOTIFICATIONS] as const;
 type Method = (typeof METHODS)[number];
 
 /** Gets the arguments of the call; what it returns is the user's answer (undefined = dismissed). */
@@ -13,7 +14,7 @@ export interface WindowStub {
   /** The arguments of every call to each method, oldest first. */
   readonly calls: Readonly<Record<Method, unknown[][]>>;
   /** The message text of every call to a notification method. */
-  messages(method: Exclude<Method, 'showQuickPick'>): string[];
+  messages(method: (typeof NOTIFICATIONS)[number]): string[];
   restore(): void;
 }
 
@@ -21,7 +22,7 @@ export interface WindowStub {
 export function stubWindow(answers: Partial<Record<Method, Answer>> = {}): WindowStub {
   const target = vscode.window as unknown as Record<Method, Answer>;
   const calls: Record<Method, unknown[][]> = {
-    showQuickPick: [], showInformationMessage: [], showWarningMessage: [], showErrorMessage: [],
+    showQuickPick: [], showOpenDialog: [], showSaveDialog: [], showInformationMessage: [], showWarningMessage: [], showErrorMessage: [],
   };
   const originals = METHODS.map((method) => [method, target[method]] as const);
   for (const method of METHODS) {

@@ -134,6 +134,9 @@ void logger_detail::vprint(const char* format, va_list va, bool newline) {
     // Hardware's UART/USB-CDC logger terminates lines with \r\n, not a bare
     // \n (FR-QA-EMU-7).
     if (newline) std::fputs(LOGGER_NEWLINE, stdout);
+    // stdout is a pipe to the extension, hence fully buffered: without this,
+    // the text appeared only once 4 KB had piled up or the emulator exited.
+    std::fflush(stdout);
 }
 
 void DaisySeed::PrintLine(const char* fmt, ...) {

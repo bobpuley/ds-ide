@@ -1144,7 +1144,28 @@ function createSaveListener(deps: SaveListenerDeps): vscode.Disposable {
   });
 }
 
-export function activate(context: vscode.ExtensionContext): void {
+/** What activate() returns in the e2e test host (FR-TEST-6). */
+export interface DsIdeTestApi {
+  /** Every message received from the running emulator, across redeploys. */
+  onMessage(listener: (msg: IpcMessage) => void): vscode.Disposable;
+  /** Sends one message to the running emulator. */
+  send(msg: IpcMessage): void;
+}
+
+// Only when the e2e runner asks for it (.vscode-test.mjs sets DS_IDE_E2E=1), so
+// no other extension can drive the emulator through this extension's exports.
+function createTestApi(manager: EmulatorManager): DsIdeTestApi | undefined {
+  if (process.env['DS_IDE_E2E'] !== '1') return undefined;
+  return {
+    onMessage(listener) {
+      manager.on('message', listener);
+      return { dispose: () => { manager.off('message', listener); } };
+    },
+    send: (msg) => manager.send(msg),
+  };
+}
+
+export function activate(context: vscode.ExtensionContext): DsIdeTestApi | undefined {
   const potStore    = new PotStore(context.workspaceState);
   const buttonStore = new ButtonStore(context.workspaceState);
   const toggleStore = new ToggleStore(context.workspaceState);
@@ -1576,6 +1597,8 @@ export function activate(context: vscode.ExtensionContext): void {
       hostMidiBridge?.stop();
     } },
   );
+
+  return createTestApi(manager);
 }
 
 export function deactivate(): void {
