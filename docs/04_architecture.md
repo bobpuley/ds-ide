@@ -61,4 +61,11 @@
 - New fixture `src/test/e2e/fixtures/real-emulator-project/` (effect source + `controllers.yaml`). The real-emulator specs (`src/test/e2e/real-emulator/`) open it in a second test-cli configuration (*decided in M108, 2026-12-22*), not as a second workspace folder: a multi-root window would change which folder and which settings scope the M107 specs run against, and those specs stub `spawn`, which the real build needs. `vscode-test` runs both configurations (`stubbed`, `real-emulator`), each in its own VS Code and test profile.
 - e2e stays out of `.github/workflows/test.yml` (Risk R6).
 
+## Clipping, generator and sample-rate tests — architecture impact (intake 2026-12-23)
+
+**M109 (FR-TEST-9/10/11) — no product architecture change.** Test-only:
+- New dev dependency `happy-dom`, enabled per test file (`// @vitest-environment happy-dom`); the default vitest environment stays `node`. It is not bundled into the extension or the VSIX.
+- Test split: e2e specs check what the emulator sends and what the extension posts to the webview; unit tests check what the webview does with those messages. The e2e harness still does not read the webview DOM.
+- The real-emulator fixture effect gets more Program Change commands (output boost for clipping, 8 kHz, 192 kHz). No new IPC message.
+
 *Other v31 architecture not yet defined.*
