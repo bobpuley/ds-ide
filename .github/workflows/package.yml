@@ -4,11 +4,15 @@
 # (scripts/electron-target-version.txt). Never publishes — publish.yml does.
 name: Package VSIX
 
+# docs/** is not in the VSIX. paths-ignore is safe here only because this
+# workflow is not a required check (see test.yml).
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**']
   pull_request:
     branches: [main]
+    paths-ignore: ['docs/**']
   workflow_dispatch:
 
 jobs:

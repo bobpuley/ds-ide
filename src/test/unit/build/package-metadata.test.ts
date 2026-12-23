@@ -3,48 +3,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../package.json'), 'utf8'));
-const changelog = fs.readFileSync(path.join(__dirname, '../../../../CHANGELOG.md'), 'utf8');
-
-/**
- * FR-REL-1: the changelog is for end users — no requirement IDs, milestone IDs or
- * milestone names. Entries are rewritten in batches (M101); every section above the
- * `FIRST_UNREWRITTEN` heading is guarded. Set it to null once the whole file is
- * rewritten so the guard covers everything.
- */
-const FIRST_UNREWRITTEN: string | null = null;
-
-function internalIds(text: string): string[] {
-  return [...text.matchAll(/\b(?:N?FR-[A-Z0-9-]+|M\d+)\b/g)].map(m => m[0]);
-}
-
-describe('CHANGELOG.md is written for end users (FR-REL-1)', () => {
-  it('internalIds spots requirement and milestone IDs', () => {
-    expect(internalIds('Board polish (M99) — FR-WE-14, NFR-QA-3 and M101.')).toEqual(['M99', 'FR-WE-14', 'NFR-QA-3', 'M101']);
-    expect(internalIds('Pin D15 and MIDI 1.0 notes')).toEqual([]);
-  });
-
-  it('contains no requirement or milestone IDs in the rewritten entries', () => {
-    const guarded = FIRST_UNREWRITTEN === null
-      ? changelog
-      : changelog.slice(0, changelog.indexOf(`## ${FIRST_UNREWRITTEN} `));
-    expect(guarded.length).toBeGreaterThan(0);
-    expect(internalIds(guarded)).toEqual([]);
-  });
-});
 
 describe('package.json marketplace metadata (FR-QA-EXT-6)', () => {
-  it('version matches the latest CHANGELOG entry', () => {
-    const latest = changelog.match(/^## (\S+)/m)?.[1];
-    expect(latest).toBeDefined();
-    expect(pkg.version).toBe(latest);
-  });
-
-  it('engines.vscode is the tested version, and the README and CONTRIBUTING say the same (FR-PRE-5)', () => {
+  it('engines.vscode is the tested version (FR-PRE-5)', () => {
     expect(pkg.engines.vscode).toBe('^1.140.0');
-    const readme = fs.readFileSync(path.join(__dirname, '../../../../README.md'), 'utf8');
-    expect(readme).toContain('**VS Code** 1.140 or later');
-    const contributing = fs.readFileSync(path.join(__dirname, '../../../../CONTRIBUTING.md'), 'utf8');
-    expect(contributing).toMatch(/engines/);
   });
 
   it('is flagged as a preview and carries Marketplace-ready metadata (FR-MKT-1)', () => {
@@ -270,12 +232,6 @@ describe('workspace trust (FR-REL-1)', () => {
     expect(cap.supported).toBe(false);
     expect(typeof cap.description).toBe('string');
     expect(cap.description.trim().length).toBeGreaterThan(20);
-  });
-
-  it('tells the user to trust the folder in the README quick start', () => {
-    const readme = fs.readFileSync(path.join(__dirname, '../../../../README.md'), 'utf8');
-    const quickstart = readme.match(/^## Quickstart[\s\S]*?(?=^## )/m)?.[0] ?? '';
-    expect(quickstart).toMatch(/trust/i);
   });
 });
 

@@ -499,6 +499,8 @@
     "compile:watch": "npm run gen:pins && node esbuild.js --watch",
     "typecheck": "npm run gen:pins && tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
     "test": "npm run gen:pins && vitest run",
+    "test:unit": "npm run gen:pins && vitest run --exclude \"src/test/unit/docs/**\"",
+    "test:docs": "npm run gen:pins && vitest run src/test/unit/docs",
     "test:watch": "npm run gen:pins && vitest",
     "test:e2e": "npm run compile && tsc -p tsconfig.e2e.json && vscode-test",
     "test:hardware-build": "npm run gen:pins && bash scripts/hardware-build-examples.sh",

@@ -1,7 +1,12 @@
 # Test: every check that gates main, on both platforms.
+#   changes                           — is this change confined to docs/**?
+#   docs                              — README/changelog/guide consistency; always runs
 #   unit-macos / unit-windows         — TypeScript unit suite (lint once, on macOS)
 #   emulator-macos / emulator-windows — native C++ emulator build and tests
 #   hardware-build-macos              — examples + device probes built for the real board
+# When only docs/** changed, every job except `changes` and `docs` is skipped.
+# This is a job-level `if`, not `paths-ignore`: GitHub counts a skipped job as a
+# passed required check, but a workflow that never starts blocks the PR forever.
 # Packaging lives in package.yml; Marketplace releases in publish.yml.
 name: Test
 
@@ -13,10 +18,51 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Any doubt (no base commit, failed diff, empty diff) leaves docs_only false,
+  # so everything runs. The other jobs also run if this one fails.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: diff
+        env:
+          # On a pull request HEAD is the merge commit; its first parent is main.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          docs_only=false
+          # --no-renames: a file moved from src/ into docs/ must list both paths.
+          if [ -n "$BASE" ] && files="$(git diff --name-only --no-renames "$BASE" HEAD)" \
+             && [ -n "$files" ] && ! grep -qv '^docs/' <<< "$files"; then
+            docs_only=true
+          fi
+          echo "docs_only=$docs_only" | tee -a "$GITHUB_OUTPUT"
+
+  # README, CHANGELOG, CONTRIBUTING, LICENSES and the AI guide agree with the
+  # code and with each other (src/test/unit/docs). Never skipped.
+  docs:
+    name: docs consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:docs
+
   # Lint and unit tests on macOS (primary target). Full `npm ci`, so the
   # postinstall rebuild of the midi native addon is exercised too.
   unit-macos:
     name: unit (macos)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,12 +72,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - run: npm run test:unit
 
   # FR-WIN-BLD-1: the unit tests stub fs and child_process, so a green macOS
   # run says nothing about Windows paths.
   unit-windows:
     name: unit (windows)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,13 +89,15 @@ jobs:
           cache: npm
       # --ignore-scripts: postinstall rebuilds the midi native addon (Node script, M83); skipped here to keep the unit job fast. The shape test skips when the addon is absent.
       - run: npm ci --ignore-scripts
-      - run: npm test
+      - run: npm run test:unit
 
   # Native emulator on macOS: every shim/engine test runner, then the runtime
   # suite that builds effect_emu and drives it over IPC. DaisySP comes from the
   # vendored submodule so the Osc/inout tests run instead of skipping.
   emulator-macos:
     name: emulator (macos)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: macos-latest
     env:
       DAISYSP_DIR: ${{ github.workspace }}/vendor/DaisySP/Source
@@ -78,6 +128,8 @@ jobs:
   # Makefile it ships, exactly as Build for Hardware runs it.
   hardware-build-macos:
     name: hardware-build (macos)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: macos-latest
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
@@ -149,6 +201,8 @@ jobs:
   # FR-WIN-IPC-1: effect_emu.exe links and serves IPC over TCP loopback.
   emulator-windows:
     name: emulator (windows)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: windows-latest
     env:
       CMAKE_GENERATOR: Ninja
