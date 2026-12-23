@@ -83,25 +83,6 @@
 
 <div class="test">
   <div class="test-header">
-    <h2 class="test-title">Clipping is flagged, not just inaudible</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Clipping is easy to miss by ear but must be surfaced explicitly (AC-5). NaN is covered by <code>npm run test:e2e</code> (FR-TEST-7).</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Introduce a deliberate feedback-runaway bug into a test effect's audio path, so its output exceeds ±1.</li>
-    <li>Run the effect in the emulator and observe the output panel/diagnostics, not just by listening.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">ds-ide flags the clipping explicitly (scope event and meter marker) even if the resulting audio glitch would be easy to miss by ear alone.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
     <h2 class="test-title">Real audio I/O: live host input + speaker output</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>
@@ -422,25 +403,6 @@
   </ol>
   <p class="section-label">Expected result</p>
   <p class="expected">Entries, the ✓, group titles and dimmed entries are legible in all three themes, and the plot behind the popover does not show through.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">Input generators: waveform and spectrum of each generator (FR-GEN-2)</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Each generator in the Input select's Generators group produces its signal on the Scope and the spectrum.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Deploy a bypass effect and start audio; open the Scope.</li>
-    <li>Select Sine, Noise (White, then Pink), Log sweep, Impulse, Step, Silence and Two-tone in turn, leaving Time, Gain, Scale and Trigger alone.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">Sine is a clean sine at its Freq. White noise has a flat spectrum, Pink slopes down about 3 dB per octave. The sweep is a chirp rising from From to To and restarting after Time. Impulse shows single spikes, Step a square wave between 0 and Amp. Silence is a flat line. Two-tone shows peaks at 60 Hz and 7 kHz at about 4:1. Selecting a generator changes none of Time, Gain, Scale or Trigger.</p>
 </div>
 
 <div class="test">

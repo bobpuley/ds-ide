@@ -5,13 +5,14 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { IpcMessage } from '../../../emulator/ipc-client';
 import {
-  collectFor, collectUntil, NAN_BUTTON, POT, realEmulatorSuite, redeploy, selectInput, send, setControl, sleep, waitForMessage, waitUntil,
+  BOOST, collectFor, collectUntil, NAN_BUTTON, POT, PROGRAM, programChange, realEmulatorSuite, redeploy, selectInput, send, setControl, sleep,
+  waitForMessage, waitUntil,
 } from '../helpers/emulator';
 import {
-  type Capture, frequencyOf, innerRuns, peak, risingZeroCrossings, scopeFrames, spectra, spectrumPeakHz,
+  type Capture, fitTones, frequencyOf, innerRuns, octaveLevels, peak, risingZeroCrossings, scopeFrames, type Spectrum, spectra, spectrumPeakHz,
 } from '../helpers/scope-analysis';
 import { stubWindow } from '../helpers/stub-window';
-import { postToExtension } from '../helpers/webview-tap';
+import { postToExtension, waitForPost } from '../helpers/webview-tap';
 
 const RATE = 48_000;
 const SCOPE_RATE = RATE / 4; // the scope sends every 4th sample at 48 kHz
@@ -30,6 +31,15 @@ async function captureInput(amp: number): Promise<Capture> {
   const captured = waitForMessage('scope_capture', (m) => m['type'] === 'scope_capture');
   send({ type: 'scopeCapture', action: 'arm', source: 'in', edge: 'rise', level: amp / 2 });
   return (await captured) as unknown as Capture;
+}
+
+/** The cycles of a running sweep, and the indexes of the first cycle after each restart. */
+async function sweepCycles(ms: number): Promise<{ cycles: { start: number; hz: number }[]; restarts: number[] }> {
+  const crossings = risingZeroCrossings(scopeFrames(await settledFrames(ms)).flatMap((f) => f.in));
+  const cycles = crossings.slice(1).map((end, i) => ({ start: crossings[i]!, hz: SCOPE_RATE / (end - crossings[i]!) }));
+  const restarts = cycles.flatMap((c, i) => (i >= 1 && c.hz < 1000 && cycles[i - 1]!.hz > 1500 ? [i] : []));
+  assert.ok(restarts.length >= 2, `expected at least two restarts in ${ms} ms, got ${restarts.length}`);
+  return { cycles, restarts };
 }
 
 const near = (actual: number, expected: number, tolerance: number, what: string): void =>
@@ -54,10 +64,11 @@ function constantWav(value: number, frames: number): Buffer {
   return wav;
 }
 
-realEmulatorSuite('Signal path on the real emulator (FR-TEST-7)', () => {
+realEmulatorSuite('Signal path on the real emulator (FR-TEST-7, FR-TEST-10)', () => {
   teardown(() => {
     setControl(POT, 1);
     setControl(NAN_BUTTON, 0);
+    programChange(PROGRAM.boostOff);
     selectInput('sine');
   });
 
@@ -86,6 +97,65 @@ realEmulatorSuite('Signal path on the real emulator (FR-TEST-7)', () => {
     } finally {
       window.restore();
     }
+  });
+
+  test('output above full scale raises the clip event and reaches the Scope panel, and stops with its cause', async () => {
+    const event = waitForMessage('clip event', (m) => m['type'] === 'event' && m['kind'] === 'clip');
+    const posted = waitForPost('clip event in the Scope panel', (m) => m.command === 'event' && m['kind'] === 'clip');
+    // The samples the panel's meter reads: above full scale, not limited to it.
+    const samples = waitForPost('samples above 1 in the Scope panel', (m) => m.command === 'scope' && peak(m['out'] as number[]) > 1);
+    programChange(PROGRAM.boostOn);
+    await Promise.all([event, posted, samples]);
+    near(peak(scopeFrames(await settledFrames(300)).flatMap((f) => f.out)), 0.5 * BOOST, 0.02, 'output peak with the boost on');
+
+    programChange(PROGRAM.boostOff);
+    const after = await settledFrames(300);
+    near(peak(scopeFrames(after).flatMap((f) => f.out)), 0.5, 0.01, 'output peak with the boost off');
+    assert.ok(!after.some((m) => m['kind'] === 'clip'), 'clip events went on after the boost was switched off');
+  });
+
+  test('Sine is a clean sine of the set Freq and Amp', async () => {
+    selectInput('sine', { freq: 997, amp: 0.6 });
+    const { in: samples, rate } = await captureInput(0.6);
+    const { amps, maxError } = fitTones(samples, rate, [997]);
+    near(amps[0]!, 0.6, 1e-4, 'amplitude');
+    assert.ok(maxError < 1e-4, `the signal differs from an ideal 997 Hz sine by up to ${maxError}`);
+  });
+
+  test('White noise is flat; Pink falls by 3 dB per octave', async () => {
+    for (const { color, slope } of [{ color: 'white', slope: 0 }, { color: 'pink', slope: -3.01 }] as const) {
+      selectInput('noise', { color, amp: 0.5 });
+      const frames = spectra(await settledFrames(4000));
+      assert.ok(frames.length >= 100, `only ${frames.length} spectrum frames to average`);
+      const levels = octaveLevels(frames);
+      levels.forEach((level, octave) => near(level - levels[0]!, slope * octave, 1.5, `${color}: dB from the lowest octave to octave ${octave}`));
+    }
+  });
+
+  test('Two-tone is 60 Hz and 7 kHz at 4:1', async () => {
+    selectInput('twotone', { amp: 0.5 });
+    const { in: samples, rate } = await captureInput(0.5);
+    const { amps: [low, high], maxError } = fitTones(samples, rate, [60, 7000]);
+    near(low! / high!, 4, 0.01, 'amplitude ratio');
+    assert.ok(maxError < 1e-4, `the signal differs from the two tones by up to ${maxError}`);
+    const spectrum = (await waitForMessage('spectrum', (m) => m['type'] === 'spectrum')) as unknown as Spectrum;
+    near(spectrumPeakHz(spectrum, 0, 1000), 60, spectrum.binHz, 'low peak (Hz)');
+    near(spectrumPeakHz(spectrum, 1000), 7000, spectrum.binHz, 'high peak (Hz)');
+  });
+
+  test('Log sweep rises from From to To', async () => {
+    selectInput('sweep', { from: 100, to: 2000, time: 1, amp: 0.5 });
+    const { cycles, restarts } = await sweepCycles(3500);
+    // The last cycle of a sweep can be cut short by the restart.
+    const sweep = cycles.slice(restarts[0], restarts[1]! - 1);
+    near(sweep[0]!.hz, 100, 15, 'first cycle (Hz)');
+    near(sweep.at(-1)!.hz, 2000, 60, 'last cycle (Hz)');
+    for (let i = 1; i < sweep.length; i++) {
+      assert.ok(sweep[i]!.hz > sweep[i - 1]!.hz * 0.99, `the frequency falls from ${sweep[i - 1]!.hz} to ${sweep[i]!.hz} Hz`);
+    }
+    // Logarithmic: half way through the time, half way through the octaves.
+    const middle = sweep.find((c) => c.start >= sweep[0]!.start + SCOPE_RATE / 2)!;
+    near(middle.hz, Math.sqrt(100 * 2000), 25, 'frequency half way (Hz)');
   });
 
   test('Impulse is one sample of Amp every Period', async () => {
@@ -117,11 +187,8 @@ realEmulatorSuite('Signal path on the real emulator (FR-TEST-7)', () => {
 
   test('a sweep restarts at its start frequency', async () => {
     selectInput('sweep', { from: 100, to: 2000, time: 0.5, amp: 0.5 });
-    const samples = scopeFrames(await settledFrames(2000)).flatMap((f) => f.in);
-    const crossings = risingZeroCrossings(samples);
-    const cycles = crossings.slice(1).map((end, i) => ({ start: crossings[i]!, hz: SCOPE_RATE / (end - crossings[i]!) }));
-    const restarts = cycles.filter((c, i) => i >= 1 && c.hz < 1000 && cycles[i - 1]!.hz > 1500);
-    assert.ok(restarts.length >= 2, `expected at least two restarts in 2 s, got ${restarts.length}`);
+    const { cycles, restarts: indexes } = await sweepCycles(2000);
+    const restarts = indexes.map((i) => cycles[i]!);
     // That cycle can include the rest of the one the restart cut short (at most 0.5 ms).
     for (const r of restarts) near(r.hz, 100, 15, 'first cycle after a restart (Hz)');
     near((restarts[1]!.start - restarts[0]!.start) / SCOPE_RATE, 0.5, 0.02, 'time between restarts (s)');
