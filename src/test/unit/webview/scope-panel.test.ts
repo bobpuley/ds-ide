@@ -1059,7 +1059,7 @@ describe('ScopePanel', () => {
   });
 });
 
-describe('ScopePanel input generators (FR-GEN-1, FR-GEN-4, FR-GEN-5)', () => {
+describe('ScopePanel input generators (FR-GEN-1, FR-GEN-4)', () => {
   const GEN_IDS = ['sine', 'noise', 'sweep', 'impulse', 'step', 'silence', 'twotone'] as const;
   let manager: EmulatorManager;
   let sourceSpy: ReturnType<typeof vi.fn>;
@@ -1163,15 +1163,5 @@ describe('ScopePanel input generators (FR-GEN-1, FR-GEN-4, FR-GEN-5)', () => {
     send({ command: 'generator', kind: 'noise', params: { amp: 'loud' } });
     expect(manager.sendGenerator).not.toHaveBeenCalled();
     expect(generatorSpy).not.toHaveBeenCalled();
-  });
-
-  it('does not touch Time, Gain, Scale or Trigger when a generator is selected (FR-GEN-5)', () => {
-    const { html } = open();
-    const script = /<script[^>]*src=/.test(html);
-    expect(script).toBe(true);
-    // the chips and time select are independent of the Input select markup
-    expect(html).toContain('id="timebase"');
-    expect(html).toContain('id="chip-gain"');
-    expect(html).not.toMatch(/audio-source-select[^>]*data-(time|gain|trigger)/);
   });
 });

@@ -10,7 +10,7 @@ Automate three more cases of the manual checklist by splitting each one: e2e tes
 
 ## Sprint Tasks
 
-### [ ] test: Cover the CLIP chip and the Scope settings in a simulated DOM (FR-TEST-9)
+### [x] test: Cover the CLIP chip and the Scope settings in a simulated DOM (FR-TEST-9)
 
 No unit test runs the Scope webview script today: the clip latch is tested only as a class, and the FR-GEN-5 test only reads the initial HTML. Start here, since it checks Bet B7.
 

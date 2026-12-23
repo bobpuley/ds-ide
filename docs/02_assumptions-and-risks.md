@@ -70,7 +70,7 @@
 ## Clipping, generator and sample-rate tests (intake 2026-12-23)
 
 **Bet B7 — the real Scope webview script runs in a simulated DOM.**
-> ⚠️ ASSUMPTION: `src/webview/scope-webview.ts` can be imported in a vitest file that uses the `happy-dom` environment, with the HTML body from `ScopePanel`, a stubbed `acquireVsCodeApi` and a stubbed canvas 2D context, without changing production code. Not tried yet; it is the first thing the milestone checks.
+*Confirmed in M109 (2026-12-23):* `src/webview/scope-webview.ts` runs unchanged in a vitest file that uses the `happy-dom` environment, on the HTML body from `ScopePanel`, with `acquireVsCodeApi`, the canvas 2D context, the canvas size and `requestAnimationFrame` stubbed. One workaround: happy-dom 21 ignores the `selected` attribute when it parses a list and always picks the second option, so the test applies the attribute itself.
 
 **Risk R8 — a simulated DOM has no layout or painting.** Tests in it prove classes, text, attributes and posted messages, not colours, sizes or positions. *Mitigation:* the manual cases on chip layout, popover flipping and theme legibility stay manual.
 
