@@ -32,8 +32,43 @@ export function frequencyOf(samples: readonly number[], sampleRate: number): num
   return ((crossings.length - 1) * sampleRate) / (crossings.at(-1)! - crossings[0]!);
 }
 
-/** The frequency of the highest spectrum bin. */
-export const spectrumPeakHz = ({ in_fft, binHz }: Spectrum): number => in_fft.indexOf(Math.max(...in_fft)) * binHz;
+/** The frequency of the highest spectrum bin, optionally looking only at [fromHz, toHz). */
+export function spectrumPeakHz({ in_fft, binHz }: Spectrum, fromHz = 0, toHz = Infinity): number {
+  const inRange = in_fft.map((level, i) => (i * binHz >= fromHz && i * binHz < toHz ? level : -1));
+  return inRange.indexOf(Math.max(...inRange)) * binHz;
+}
+
+/** Mean power per bin in dB, over all frames, in the octaves of bins 4-7, 8-15, ... 256-511. */
+export function octaveLevels(frames: readonly Spectrum[]): number[] {
+  const levels: number[] = [];
+  for (let first = 4; first < 512; first *= 2) {
+    const powers = frames.flatMap((f) => f.in_fft.slice(first, 2 * first).map((magnitude) => magnitude ** 2));
+    levels.push(10 * Math.log10(powers.reduce((sum, p) => sum + p, 0) / powers.length));
+  }
+  return levels;
+}
+
+/**
+ * Least-squares fit of a sum of sines of known frequencies and unknown phases: the
+ * amplitude of each, and the largest difference between the signal and the fit.
+ */
+export function fitTones(samples: readonly number[], sampleRate: number, freqs: readonly number[]): { amps: number[]; maxError: number } {
+  const basis = freqs.flatMap((hz) => [Math.sin, Math.cos].map((wave) => samples.map((_s, i) => wave((2 * Math.PI * hz * i) / sampleRate))));
+  const dot = (a: readonly number[], b: readonly number[]): number => a.reduce((sum, v, i) => sum + v * b[i]!, 0);
+  // Normal equations, solved by Gauss-Jordan elimination (positive definite: no pivoting).
+  const rows = basis.map((b) => [...basis.map((other) => dot(b, other)), dot(b, samples)]);
+  rows.forEach((pivotRow, p) => {
+    const pivot = pivotRow[p]!;
+    pivotRow.forEach((v, c) => { pivotRow[c] = v / pivot; });
+    rows.forEach((row, r) => {
+      const factor = row[p]!;
+      if (r !== p) row.forEach((v, c) => { row[c] = v - factor * pivotRow[c]!; });
+    });
+  });
+  const weights = rows.map((row) => row.at(-1)!);
+  const errors = samples.map((s, i) => s - weights.reduce((sum, w, k) => sum + w * basis[k]![i]!, 0));
+  return { amps: freqs.map((_hz, k) => Math.hypot(weights[2 * k]!, weights[2 * k + 1]!)), maxError: peak(errors) };
+}
 
 /** Lengths of the runs of equal samples, without the first and last one (cut by the window). */
 export function innerRuns(samples: readonly number[]): { value: number; length: number }[] {

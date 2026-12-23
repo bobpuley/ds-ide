@@ -6,6 +6,8 @@
 //                       echoed through both MIDI outputs
 //   Program Change 1/2  switch the sample rate to 48 / 96 kHz and print it
 //   Program Change 3    writes e2e.txt to the SD card
+//   Program Change 4/5  switch a x3 output boost on / off, to go above full scale
+//   Program Change 6/7  switch the sample rate to 8 / 192 kHz and print it
 //   OLED                a fixed drawing (oled-sd.test.ts draws the same one)
 #include "daisy_seed.h"
 #include "dev/oled_ssd130x.h"
@@ -32,21 +34,17 @@ Switch nanBtn; // ds-ide: id=nanBtn, kind=button, pin=28
 // inner-loop.test.ts edits this line.
 static constexpr float kTrim = 1.0f;
 
+// Written by the main loop, read by the audio callback.
+static std::atomic<float> outputBoost{1.0f};
+
 static void AudioCallback(AudioHandle::InterleavingInputBuffer  in,
                           AudioHandle::InterleavingOutputBuffer out,
                           size_t                                size)
 {
     nanBtn.Debounce();
     const float gain = nanBtn.Pressed() ? std::numeric_limits<float>::quiet_NaN()
-                                        : hardware.adc.GetFloat(0) * kTrim;
+                                        : hardware.adc.GetFloat(0) * kTrim * outputBoost.load(std::memory_order_relaxed);
     for (size_t i = 0; i < size; i++) out[i] = in[i] * gain;
-}
-
-static void PrintRates()
-{
-    hardware.PrintLine("rate %d / %d",
-                       static_cast<int>(hardware.AudioSampleRate()),
-                       static_cast<int>(hardware.AudioCallbackRate()));
 }
 
 static void WriteFileToCard()
@@ -57,6 +55,35 @@ static void WriteFileToCard()
     if (f_open(&file, "e2e.txt", FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return;
     f_write(&file, kText, sizeof(kText) - 1, &written);
     f_close(&file);
+}
+
+static void PrintRates()
+{
+    hardware.PrintLine("rate %d / %d",
+                       static_cast<int>(hardware.AudioSampleRate()),
+                       static_cast<int>(hardware.AudioCallbackRate()));
+}
+
+static void SwitchRate(SaiHandle::Config::SampleRate rate)
+{
+    hardware.SetAudioSampleRate(rate);
+    PrintRates();
+}
+
+static void RunProgram(uint8_t program)
+{
+    using SampleRate = SaiHandle::Config::SampleRate;
+    switch (program)
+    {
+        case 1: SwitchRate(SampleRate::SAI_48KHZ); break;
+        case 2: SwitchRate(SampleRate::SAI_96KHZ); break;
+        case 3: WriteFileToCard(); break;
+        case 4: outputBoost.store(3.0f, std::memory_order_relaxed); break;
+        case 5: outputBoost.store(1.0f, std::memory_order_relaxed); break;
+        case 6: SwitchRate(SampleRate::SAI_8KHZ); break;
+        case 7: SwitchRate(SampleRate::SAI_192KHZ); break;
+        default: break;
+    }
 }
 
 static void DrawFixedPicture()
@@ -96,13 +123,7 @@ static void HandleMidi(MidiEvent ev)
         {
             uint8_t bytes[2] = {static_cast<uint8_t>(0xC0 | channel), ev.data[0]};
             Echo(bytes, 2);
-            if (ev.data[0] == 1 || ev.data[0] == 2)
-            {
-                hardware.SetAudioSampleRate(ev.data[0] == 1 ? SaiHandle::Config::SampleRate::SAI_48KHZ
-                                                            : SaiHandle::Config::SampleRate::SAI_96KHZ);
-                PrintRates();
-            }
-            if (ev.data[0] == 3) WriteFileToCard();
+            RunProgram(ev.data[0]);
             break;
         }
         case SystemRealTime:

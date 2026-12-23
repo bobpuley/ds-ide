@@ -119,4 +119,12 @@ Source: raw note `docs/raw/e2e_improvements.md` (sections 1 and 2 only; section 
 
 - Turn the manual test checklist into real end-to-end tests: (1) now, with the existing e2e harness (stubbed VS Code commands + the fixture's fake toolchain): hardware-variant prompt and persistence, hardware memory-budget alerting, DFU flash dispatch; (2) once an e2e fixture builds and runs a real `effect_emu`: build→run inner loop (< 30 s), pot→output, NaN/clipping diagnostic, sample rate (FR-DEV-52 steps 1, 5, 6), MIDI clock, on-screen keyboard→effect, OLED framebuffer, session record/replay determinism, SD card viewer, input generators, scope/spectrum follow the audio.
 
+## Intake 2026-12-23 — Move three more manual tests to automated tests (feature)
+
+Source: owner request, after comparing `src/test/manual/manual-tests.html` with the e2e specs (none of its 21 remaining cases is fully covered by e2e).
+
+- Automate the clipping, input-generator waveform/spectrum and 8/192 kHz sample-rate manual cases. The signal is checked by e2e tests on the real emulator, the Scope panel's UI by unit tests ("unit + e2e"); no webview DOM access is added to the e2e harness.
+
+Owner decisions at intake (2026-12-23): all three cases are in scope; the UI unit tests run in a simulated DOM (`happy-dom`, dev dependency only) instead of moving webview code into pure functions.
+
 *Other v31 ideas not yet captured.*

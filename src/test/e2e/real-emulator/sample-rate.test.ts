@@ -6,9 +6,9 @@ import {
   collectUntil, emulatorOutput, PROGRAM, programChange, realEmulatorSuite, selectInput, sleep, waitForMessage, waitUntil,
 } from '../helpers/emulator';
 import { isReplayDone, startRecording, startReplay, stopRecording } from '../helpers/recording';
-import { frequencyOf, type ScopeFrame, scopeFrames } from '../helpers/scope-analysis';
+import { frequencyOf, scopeFrames, spectra, spectrumPeakHz } from '../helpers/scope-analysis';
 
-realEmulatorSuite('Effect sample rate on the real emulator (FR-TEST-7)', () => {
+realEmulatorSuite('Effect sample rate on the real emulator (FR-TEST-7, FR-TEST-11)', () => {
   /** Has the running effect call SetAudioSampleRate(). */
   async function switchRate(program: number, rate: number): Promise<void> {
     const status = waitForMessage(`status with ${rate} Hz`, (m) => m['type'] === 'status' && m['sampleRate'] === rate);
@@ -29,14 +29,38 @@ realEmulatorSuite('Effect sample rate on the real emulator (FR-TEST-7)', () => {
     await waitUntil('PrintLine output "rate 96000 / 2000"', () => /^rate 96000 \/ 2000\r?$/m.test(emulatorOutput()), 3000);
   });
 
-  for (const { program, rate } of [{ program: PROGRAM.rate48k, rate: 48_000 }, { program: PROGRAM.rate96k, rate: 96_000 }]) {
-    test(`the scope shows the generator's frequency at ${rate / 1000} kHz`, async () => {
+  for (const { program, rate, callbackRate } of [
+    { program: PROGRAM.rate8k, rate: 8_000, callbackRate: 166 },
+    { program: PROGRAM.rate192k, rate: 192_000, callbackRate: 4_000 },
+  ]) {
+    test(`a change to ${rate / 1000} kHz is reported and printed`, async () => {
+      const printedBefore = emulatorOutput().length;
+      await switchRate(program, rate);
+      const line = new RegExp(`^rate ${rate} / ${callbackRate}\\r?$`, 'm');
+      await waitUntil(`PrintLine output "rate ${rate} / ${callbackRate}"`, () => line.test(emulatorOutput().slice(printedBefore)), 3000);
+    });
+  }
+
+  for (const { program, rate } of [
+    { program: PROGRAM.rate8k, rate: 8_000 },
+    { program: PROGRAM.rate48k, rate: 48_000 },
+    { program: PROGRAM.rate96k, rate: 96_000 },
+    { program: PROGRAM.rate192k, rate: 192_000 },
+  ]) {
+    test(`the scope and the spectrum show the generator's frequency at ${rate / 1000} kHz`, async () => {
       if (rate !== 48_000) await switchRate(program, rate);
       selectInput('sine', { freq: 1000, amp: 0.5 });
       await sleep(300);
-      const frame = (await waitForMessage('scope frame', (m) => m['type'] === 'scope')) as unknown as ScopeFrame;
+      // The first message of each can still hold samples from before the change.
+      const messages = await collectUntil('two scope and two spectrum frames', (_m, all) => scopeFrames(all).length >= 2 && spectra(all).length >= 2);
+      const frame = scopeFrames(messages).at(-1)!;
       const measured = frequencyOf(frame.in, rate / frame.step);
       assert.ok(Math.abs(measured - 1000) < 5, `measured ${measured} Hz, expected 1000 ± 5`);
+      assert.ok(rate / frame.step >= 8_000, `only ${rate / frame.step / 1000} points per cycle: the waveform looks jagged`);
+      const spectrum = spectra(messages).at(-1)!;
+      assert.ok(Math.abs(spectrum.binHz - rate / 1024) < 0.001, `${spectrum.binHz} Hz per bin at ${rate} Hz`);
+      const peakHz = spectrumPeakHz(spectrum);
+      assert.ok(Math.abs(peakHz - 1000) <= spectrum.binHz, `the spectrum peaks at ${peakHz} Hz, expected 1000 ± ${spectrum.binHz}`);
     });
   }
 

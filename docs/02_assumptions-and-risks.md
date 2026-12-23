@@ -67,4 +67,13 @@
 
 **Risk R7 — timing and signal assertions can flake.** The warm build→run budget (< 30 s), clock counts at 24 PPQN and scope-measured frequencies depend on machine load. *Mitigation:* tolerances are stated in each DoD (counts and frequencies within a range, not exact), and the cold first build only has to finish within the suite timeout.
 
+## Clipping, generator and sample-rate tests (intake 2026-12-23)
+
+**Bet B7 — the real Scope webview script runs in a simulated DOM.**
+*Confirmed in M109 (2026-12-23):* `src/webview/scope-webview.ts` runs unchanged in a vitest file that uses the `happy-dom` environment, on the HTML body from `ScopePanel`, with `acquireVsCodeApi`, the canvas 2D context, the canvas size and `requestAnimationFrame` stubbed. One workaround: happy-dom 21 ignores the `selected` attribute when it parses a list and always picks the second option, so the test applies the attribute itself.
+
+**Risk R8 — a simulated DOM has no layout or painting.** Tests in it prove classes, text, attributes and posted messages, not colours, sizes or positions. *Mitigation:* the manual cases on chip layout, popover flipping and theme legibility stay manual.
+
+**Risk R9 — spectrum assertions are coarse and noisy.** The emulator's spectrum has 1024 points: bins are 46.9 Hz wide at 48 kHz (60 Hz falls between two bins) and 187.5 Hz at 192 kHz, and one noise frame varies a lot from bin to bin. *Mitigation:* noise slopes are measured on many averaged frames over octave bands; the two-tone 4:1 ratio is measured on full-rate captured samples, not on bins; tolerances are stated in the specs.
+
 *Other v31 bets and risks to be defined during planning.*

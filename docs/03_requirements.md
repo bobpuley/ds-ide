@@ -147,4 +147,24 @@ Through the test API and the scope/telemetry data:
 - SD card: a file written by the fixture appears in the SD card viewer's tree without a restart.
 - Session recording/replay: record, replay, and the replayed output matches the recorded output exactly.
 
+## Clipping, generator and sample-rate tests (intake 2026-12-23)
+
+Source: owner request (`01_input-ideas.md`). A manual case leaves the checklist only when every point of its "Expected result" is checked by an automated test, unit or e2e. Same limits as FR-TEST-6: real-emulator specs run on macOS, locally, not in CI (Risk R6). The unit tests run in CI with `npm test`.
+
+Facts checked at intake: the audio engine sends `{"type":"event","kind":"clip"}` when an output sample exceeds ±1; by design it shows no notification (`extension.test.ts`). The `Meters` class has unit tests for the clip latch, but no test checks that the CLIP chip lights up in the panel. The FR-GEN-5 unit test in `scope-panel.test.ts` only looks at the initial HTML, so it does not prove that selecting a generator leaves the Scope settings alone.
+
+### M109 — Tests: Clipping, Generators & Sample Rates
+
+**FR-TEST-9 — Scope panel behaviour is tested in a simulated DOM.**
+The real `scope-webview.ts` runs against the panel's real HTML in `happy-dom` (dev dependency, not shipped):
+- Clipping: a `scope` message with a full-scale output sample lights the CLIP chip of that channel only; it stays lit when the signal recovers and clears on click and on Reset peaks. A `clip` event appears in the events strip and in the history.
+- Generators: with Time, Gain, Scale and Trigger set to non-default values, selecting each of the seven generators changes none of them.
+
+**FR-TEST-10 — Clipping and every generator's signal are tested against the real emulator.**
+- Clipping: when the fixture effect's output exceeds ±1, the `clip` event arrives and is posted to the Scope panel, and the scope frames carry the samples above full scale that the meter reads; the events stop when the cause is removed.
+- Sine is a clean sine at its Freq; White noise has a flat spectrum; Pink falls by about 3 dB per octave; the log sweep rises from From to To; Two-tone has its peaks at 60 Hz and 7 kHz at about 4:1. Impulse, Step, Silence and the sweep restart are already covered by FR-TEST-7.
+
+**FR-TEST-11 — The lowest and highest effect sample rates are tested against the real emulator.**
+At 8 kHz and 192 kHz, as FR-TEST-7 does at 48 and 96 kHz: the status and `PrintLine` report the rate, and a 1 kHz sine measures 1 kHz on the scope and on the spectrum. Listening, WAV pitch, glitches/xruns and Live mode stay manual.
+
 *Other v31 requirements not yet defined.*

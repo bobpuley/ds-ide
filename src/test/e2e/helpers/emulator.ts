@@ -16,7 +16,9 @@ const BUILD_TIMEOUT_MS = 5 * 60_000;
 export const POT = 'pot0';
 export const NAN_BUTTON = 'btn28';
 /** Program Change numbers the fixture effect acts on. */
-export const PROGRAM = { rate48k: 1, rate96k: 2, writeSdFile: 3 } as const;
+export const PROGRAM = { rate48k: 1, rate96k: 2, writeSdFile: 3, boostOn: 4, boostOff: 5, rate8k: 6, rate192k: 7 } as const;
+/** Output gain while the boost is on. */
+export const BOOST = 3;
 
 let api: DsIdeTestApi;
 let child: cp.ChildProcess | undefined;
@@ -136,12 +138,13 @@ export function selectInput(input: GeneratorId, params?: Partial<GeneratorParams
   postToExtension({ command: 'audioSource', input, sampleRate: 48000, bufferSize: 256, wavLoop: true });
 }
 
-/** Audio running, input a 440 Hz sine at 0.5, pot fully up, button released, 48 kHz. */
+/** Audio running, input a 440 Hz sine at 0.5, pot fully up, button released, no boost, 48 kHz. */
 async function resetState(): Promise<void> {
   await vscode.commands.executeCommand('ds-ide.start');
   selectInput('sine');
   setControl(POT, 1);
   setControl(NAN_BUTTON, 0);
+  programChange(PROGRAM.boostOff);
   programChange(PROGRAM.rate48k);
   await waitForMessage('audio', (m) => m['type'] === 'scope');
 }

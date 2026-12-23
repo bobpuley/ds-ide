@@ -83,25 +83,6 @@
 
 <div class="test">
   <div class="test-header">
-    <h2 class="test-title">Clipping is flagged, not just inaudible</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Clipping is easy to miss by ear but must be surfaced explicitly (AC-5). NaN is covered by <code>npm run test:e2e</code> (FR-TEST-7).</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Introduce a deliberate feedback-runaway bug into a test effect's audio path, so its output exceeds ±1.</li>
-    <li>Run the effect in the emulator and observe the output panel/diagnostics, not just by listening.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">ds-ide flags the clipping explicitly (scope event and meter marker) even if the resulting audio glitch would be easy to miss by ear alone.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
     <h2 class="test-title">Real audio I/O: live host input + speaker output</h2>
     <select class="status status-pending" onchange="updateTestStatus(this)">
       <option value="pending" selected>pending</option>
@@ -228,17 +209,17 @@
       <option value="fail">fail</option>
     </select>
   </div>
-  <p class="description">FR-DEV-52 (M104): the effect runs at the rate it sets with <code>SetAudioSampleRate</code>; host audio is resampled to and from the device; scope, spectrum, generators, WAV and recording follow the effect rate. The printed rates, the rate warnings and the measured frequency are covered by <code>npm run test:e2e</code> (FR-TEST-7); what is left needs ears or a look at the scope.</p>
+  <p class="description">FR-DEV-52 (M104): the effect runs at the rate it sets with <code>SetAudioSampleRate</code>; host audio is resampled to and from the device; scope, spectrum, generators, WAV and recording follow the effect rate. The reported and printed rates, the rate warnings and the frequency on the scope and the spectrum are covered by <code>npm run test:e2e</code> (FR-TEST-7, FR-TEST-11); what is left needs ears, a WAV file or a live device.</p>
   <p class="section-label">Steps</p>
   <ol class="steps">
     <li>In a passthrough effect, call <code>hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ)</code> before <code>StartAudio()</code> and run it.</li>
-    <li>Select the Sine generator at 1 kHz: the scope shows 1 ms per cycle at every time base, the spectrum peaks at 1 kHz, and the speaker tone sounds the same as at 48 kHz.</li>
-    <li>Repeat with <code>SAI_8KHZ</code> and <code>SAI_192KHZ</code>: same 1 kHz on the scope and the spectrum, a smooth waveform at 8 kHz (no jagged 2-point cycles), and no glitches or xruns in either mode (Simulated and Live).</li>
+    <li>Select the Sine generator at 1 kHz: the speaker tone sounds the same as at 48 kHz.</li>
+    <li>Repeat with <code>SAI_8KHZ</code> and <code>SAI_192KHZ</code>: the same tone, and no glitches or xruns in either mode (Simulated and Live).</li>
     <li>Switch the audio source to a 48 kHz WAV file with a known pitch at 8 kHz and at 192 kHz: it plays at the right pitch.</li>
     <li>Run <code>tests/resampler/run_tests.sh</code>, <code>tests/audio-engine/run_tests.sh</code> and <code>SANITIZE=thread bash tests/audio-engine/run_tests.sh</code>: all pass.</li>
   </ol>
   <p class="section-label">Expected result</p>
-  <p class="expected">At every libDaisy 9 rate the effect reports and hears that rate, audio stays clean at the device, and the scope time base and spectrum axis read the true frequency.</p>
+  <p class="expected">At every libDaisy 9 rate audio stays clean at the device, in Simulated and Live mode, and tones and WAV files keep their pitch.</p>
 </div>
 
 <div class="test">
@@ -422,25 +403,6 @@
   </ol>
   <p class="section-label">Expected result</p>
   <p class="expected">Entries, the ✓, group titles and dimmed entries are legible in all three themes, and the plot behind the popover does not show through.</p>
-</div>
-
-<div class="test">
-  <div class="test-header">
-    <h2 class="test-title">Input generators: waveform and spectrum of each generator (FR-GEN-2)</h2>
-    <select class="status status-pending" onchange="updateTestStatus(this)">
-      <option value="pending" selected>pending</option>
-      <option value="success">success</option>
-      <option value="fail">fail</option>
-    </select>
-  </div>
-  <p class="description">Each generator in the Input select's Generators group produces its signal on the Scope and the spectrum.</p>
-  <p class="section-label">Steps</p>
-  <ol class="steps">
-    <li>Deploy a bypass effect and start audio; open the Scope.</li>
-    <li>Select Sine, Noise (White, then Pink), Log sweep, Impulse, Step, Silence and Two-tone in turn, leaving Time, Gain, Scale and Trigger alone.</li>
-  </ol>
-  <p class="section-label">Expected result</p>
-  <p class="expected">Sine is a clean sine at its Freq. White noise has a flat spectrum, Pink slopes down about 3 dB per octave. The sweep is a chirp rising from From to To and restarting after Time. Impulse shows single spikes, Step a square wave between 0 and Amp. Silence is a flat line. Two-tone shows peaks at 60 Hz and 7 kHz at about 4:1. Selecting a generator changes none of Time, Gain, Scale or Trigger.</p>
 </div>
 
 <div class="test">
