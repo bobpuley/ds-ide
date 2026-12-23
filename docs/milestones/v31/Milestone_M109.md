@@ -1,7 +1,7 @@
 # M109 — Tests: Clipping, Generators & Sample Rates
 
 **Version:** 0.29.6
-**Status:** in progress
+**Status:** released
 **Source:** feature intake 2026-12-23 — owner request (move three more manual tests to unit + e2e tests)
 
 ## Goal
