@@ -3,6 +3,10 @@
 All notable changes to ds-ide are documented here.
 Versions follow [Semantic Versioning](https://semver.org/). Entries describe what a user can notice in each release, in plain language.
 
+## 0.29.6 — 2026-12-23
+
+- No changes to how Daisy IDE works. This release extends the automated tests behind the scenes: the clipping warning in the Scope, the signal of every input generator, and effects running at 8 kHz and 192 kHz are now checked automatically.
+
 ## 0.29.5 — 2026-12-22
 
 - Fixed: text your effect prints with `PrintLine` or `Logger` now appears in the output as soon as it is printed. Before, it could stay hidden until a lot of text had piled up or the emulator stopped.
