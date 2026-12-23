@@ -36,6 +36,22 @@ def collect_spectrum_binhz(client, n: int, max_msgs: int = 800) -> list[float]:
     return bins
 
 
+def collect_until_binhz(client, expected: float, max_frames: int = 60) -> list[float]:
+    """binHz of every spectrum frame up to the first with `expected`, plus the next two.
+
+    Frames computed before the change can still be on their way, and how many
+    depends on machine load, so the new rate is not expected at a fixed frame.
+    """
+    bins = []
+    while len(bins) < max_frames:
+        frame = collect_spectrum_binhz(client, 1)
+        assert frame, "no spectrum frames received after config change"
+        bins += frame
+        if abs(bins[-1] - expected) < 1.0:
+            return bins + collect_spectrum_binhz(client, 2)
+    return bins
+
+
 def test_config_reload_mid_session(exe: str) -> None:
     with run_emulator(exe, SOCKET) as client:
         client.send({"type": "config", "sampleRate": 48000, "blockSize": 48})
@@ -56,11 +72,11 @@ def test_config_reload_mid_session(exe: str) -> None:
         # active mode loop happened to restart for some unrelated reason.
         client.send({"type": "config", "sampleRate": 96000, "blockSize": 48})
 
-        after = collect_spectrum_binhz(client, 3)
-        assert after, "no spectrum frames received after config change"
         expected_after = 96000 / N_FFT
-        assert abs(after[-1] - expected_after) < 1.0, (
-            f"binHz={after[-1]:.4f} after config change, "
+        after = collect_until_binhz(client, expected_after)
+        # The new rate arrives, and stays.
+        assert all(abs(b - expected_after) < 1.0 for b in after[-3:]), (
+            f"binHz={after[-3:]} after config change, "
             f"expected ≈{expected_after:.4f} — config update did not take effect"
         )
 
