@@ -16,7 +16,7 @@ const BUILD_TIMEOUT_MS = 5 * 60_000;
 export const POT = 'pot0';
 export const NAN_BUTTON = 'btn28';
 /** Program Change numbers the fixture effect acts on. */
-export const PROGRAM = { rate48k: 1, rate96k: 2, writeSdFile: 3, boostOn: 4, boostOff: 5 } as const;
+export const PROGRAM = { rate48k: 1, rate96k: 2, writeSdFile: 3, boostOn: 4, boostOff: 5, rate8k: 6, rate192k: 7 } as const;
 /** Output gain while the boost is on. */
 export const BOOST = 3;
 

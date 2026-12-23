@@ -43,7 +43,7 @@ No unit test runs the Scope webview script today: the clip latch is tested only 
 
 ---
 
-### [ ] test: Cover the 8 kHz and 192 kHz effect rates on the real emulator (FR-TEST-11)
+### [x] test: Cover the 8 kHz and 192 kHz effect rates on the real emulator (FR-TEST-11)
 
 **Affected files:** `src/test/e2e/real-emulator/sample-rate.test.ts`, `src/test/e2e/helpers/emulator.ts`, `src/test/e2e/fixtures/real-emulator-project/effect.cpp`, `src/test/manual/manual-tests.html`
 

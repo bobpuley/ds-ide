@@ -209,17 +209,17 @@
       <option value="fail">fail</option>
     </select>
   </div>
-  <p class="description">FR-DEV-52 (M104): the effect runs at the rate it sets with <code>SetAudioSampleRate</code>; host audio is resampled to and from the device; scope, spectrum, generators, WAV and recording follow the effect rate. The printed rates, the rate warnings and the measured frequency are covered by <code>npm run test:e2e</code> (FR-TEST-7); what is left needs ears or a look at the scope.</p>
+  <p class="description">FR-DEV-52 (M104): the effect runs at the rate it sets with <code>SetAudioSampleRate</code>; host audio is resampled to and from the device; scope, spectrum, generators, WAV and recording follow the effect rate. The reported and printed rates, the rate warnings and the frequency on the scope and the spectrum are covered by <code>npm run test:e2e</code> (FR-TEST-7, FR-TEST-11); what is left needs ears, a WAV file or a live device.</p>
   <p class="section-label">Steps</p>
   <ol class="steps">
     <li>In a passthrough effect, call <code>hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ)</code> before <code>StartAudio()</code> and run it.</li>
-    <li>Select the Sine generator at 1 kHz: the scope shows 1 ms per cycle at every time base, the spectrum peaks at 1 kHz, and the speaker tone sounds the same as at 48 kHz.</li>
-    <li>Repeat with <code>SAI_8KHZ</code> and <code>SAI_192KHZ</code>: same 1 kHz on the scope and the spectrum, a smooth waveform at 8 kHz (no jagged 2-point cycles), and no glitches or xruns in either mode (Simulated and Live).</li>
+    <li>Select the Sine generator at 1 kHz: the speaker tone sounds the same as at 48 kHz.</li>
+    <li>Repeat with <code>SAI_8KHZ</code> and <code>SAI_192KHZ</code>: the same tone, and no glitches or xruns in either mode (Simulated and Live).</li>
     <li>Switch the audio source to a 48 kHz WAV file with a known pitch at 8 kHz and at 192 kHz: it plays at the right pitch.</li>
     <li>Run <code>tests/resampler/run_tests.sh</code>, <code>tests/audio-engine/run_tests.sh</code> and <code>SANITIZE=thread bash tests/audio-engine/run_tests.sh</code>: all pass.</li>
   </ol>
   <p class="section-label">Expected result</p>
-  <p class="expected">At every libDaisy 9 rate the effect reports and hears that rate, audio stays clean at the device, and the scope time base and spectrum axis read the true frequency.</p>
+  <p class="expected">At every libDaisy 9 rate audio stays clean at the device, in Simulated and Live mode, and tones and WAV files keep their pitch.</p>
 </div>
 
 <div class="test">
