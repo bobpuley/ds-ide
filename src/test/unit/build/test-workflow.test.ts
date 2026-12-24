@@ -33,6 +33,32 @@ describe('Test workflow', () => {
   });
 });
 
+describe('documentation-only changes', () => {
+  const yml = fs.readFileSync(WORKFLOW, 'utf8');
+  const jobs = new Map(yml.slice(yml.indexOf('\njobs:')).split(/^ {2}(?=[\w-]+:\s*$)/m).slice(1)
+    .map(j => [j.slice(0, j.indexOf(':')), j] as const));
+
+  it.each(['unit-macos', 'unit-windows', 'emulator-macos', 'emulator-windows', 'hardware-build-macos'])(
+    '%s is skipped by a job-level if, and still runs when the changes job fails', (id) => {
+      expect(jobs.get(id)).toMatch(/^ {4}needs: changes$/m);
+      expect(jobs.get(id)).toContain("if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}");
+    });
+
+  it('never filters the workflow by path: its jobs are required checks and would stay pending', () => {
+    expect(yml).not.toMatch(/^\s*paths(-ignore)?:/m);
+  });
+
+  it('counts only docs/ as documentation, and both sides of a rename', () => {
+    expect(jobs.get('changes')).toContain("grep -qv '^docs/'");
+    expect(jobs.get('changes')).toContain('--no-renames');
+  });
+
+  it('always runs the document consistency tests', () => {
+    expect(jobs.get('docs')).toMatch(/run: npm run test:docs$/m);
+    expect(jobs.get('docs')).not.toMatch(/^ {4}(if|needs):/m);
+  });
+});
+
 describe('Windows unit tests (FR-WIN-BLD-1)', () => {
   const yml = fs.existsSync(WORKFLOW) ? fs.readFileSync(WORKFLOW, 'utf8') : '';
 
@@ -54,7 +80,7 @@ describe('Windows unit tests (FR-WIN-BLD-1)', () => {
   });
 
   it('runs the vitest unit suite and lets a failure fail the job', () => {
-    expect(yml).toMatch(/run:\s*npm test\b/);
+    expect(yml).toMatch(/run:\s*npm run test:unit\b/);
     expect(yml).not.toMatch(/continue-on-error:\s*true/);
   });
 });
