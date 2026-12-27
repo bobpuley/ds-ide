@@ -521,10 +521,10 @@
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
-    "node-abi": "^4.43.0",
+    "node-abi": "^4.45.0",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
   "dependencies": {
